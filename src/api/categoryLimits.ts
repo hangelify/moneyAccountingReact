@@ -6,12 +6,22 @@ import type {
   CreateCategoryLimitRequest,
   UpdateCategoryLimitRequest,
 } from '@/types/categoryLimits';
+import type { LimitReport, LimitReportParams } from '@/types/limitReport';
 
 export const categoryLimitsApi = {
   /** Limits in force today (open and ending), one per category. */
   list: async (hid: string): Promise<CategoryLimit[]> => {
     const { data } = await apiClient.get<CategoryLimit[]>(
       householdPath(hid, CATEGORY_LIMITS_ENDPOINTS.LIST)
+    );
+    return data;
+  },
+
+  /** Limits versus spending for the period starting at `p.date`. */
+  report: async (hid: string, p: LimitReportParams): Promise<LimitReport> => {
+    const { data } = await apiClient.get<LimitReport>(
+      householdPath(hid, CATEGORY_LIMITS_ENDPOINTS.REPORT),
+      { params: { period_type: p.type, date: p.date } }
     );
     return data;
   },

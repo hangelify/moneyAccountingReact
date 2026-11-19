@@ -3,6 +3,7 @@ import MockAdapter from 'axios-mock-adapter';
 import { apiClient } from '@/auth/apiClient';
 import { ApiError } from '@/auth/apiError';
 import type { CategoryLimit } from '@/types/categoryLimits';
+import type { LimitReport } from '@/types/limitReport';
 import { categoryLimitsApi } from './categoryLimits';
 
 const limit = (overrides: Partial<CategoryLimit> = {}): CategoryLimit => ({
@@ -26,6 +27,37 @@ describe('categoryLimitsApi', () => {
   });
   afterEach(() => {
     mock.restore();
+  });
+
+  it('report GETs the period report with type and date', async () => {
+    const report: LimitReport = {
+      period_type: 'QUARTERLY',
+      start: '2026-10-01',
+      end: '2027-01-01',
+      currency: 'EUR',
+      categories: [],
+      total: {
+        base_limit: 0,
+        carried_in: 0,
+        limit: 0,
+        spent: 0,
+        remaining: 0,
+        percent: null,
+      },
+      other_spent: 0,
+      unconverted: [],
+    };
+    mock.onGet('/households/hh-1/category-limits/report').reply(200, report);
+    await expect(
+      categoryLimitsApi.report('hh-1', {
+        type: 'QUARTERLY',
+        date: '2026-10-01',
+      })
+    ).resolves.toEqual(report);
+    expect(mock.history.get[0]?.params).toEqual({
+      period_type: 'QUARTERLY',
+      date: '2026-10-01',
+    });
   });
 
   it('list GETs the household limits', async () => {
