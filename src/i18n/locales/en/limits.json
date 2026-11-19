@@ -67,6 +67,13 @@
     "unconvertedLines_one": "{{count}} line without an exchange rate — spending is incomplete",
     "unconvertedLines_other": "{{count}} lines without an exchange rate — spending is incomplete",
     "valueText": "{{name}}: {{state}}",
-    "percent": "{{value}}%"
+    "percent": "{{value}}%",
+    "periodType": "Period type",
+    "previous": "Previous period",
+    "next": "Next period",
+    "daysLeft_one": "{{count}} day left",
+    "daysLeft_other": "{{count}} days left",
+    "planned": "Planned, starts {{date}}",
+    "configure": "Set up limits"
   }
 }
