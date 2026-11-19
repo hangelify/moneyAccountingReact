@@ -26,7 +26,7 @@ describe('LimitReportRow', () => {
     expect(screen.getByText('112%')).toBeInTheDocument();
     const bar = screen.getByRole('progressbar', { name: 'Food' });
     expect(bar).toHaveAttribute('aria-valuenow', '100');
-    expect(bar.getAttribute('aria-valuetext')).toContain('Over by €12.00');
+    expect(bar.getAttribute('aria-valuetext')).toBe('112%, Over by €12.00');
     expect(bar.firstElementChild).toHaveClass('bg-destructive');
   });
 

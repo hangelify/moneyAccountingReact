@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { MemoryRouter, useLocation } from 'react-router-dom';
+import { MemoryRouter, useLocation, useNavigationType } from 'react-router-dom';
 import MockAdapter from 'axios-mock-adapter';
 import type { ReactElement } from 'react';
 import { apiClient } from '@/auth/apiClient';
@@ -28,7 +28,12 @@ const limit = (type: LimitPeriodType): CategoryLimit => ({
 
 function LocationProbe(): ReactElement {
   const { search } = useLocation();
-  return <output data-testid="search">{search}</output>;
+  const navType = useNavigationType();
+  return (
+    <output data-testid="search" data-nav={navType}>
+      {search}
+    </output>
+  );
 }
 
 function renderTab(search = ''): QueryClient {
@@ -47,6 +52,8 @@ function renderTab(search = ''): QueryClient {
 }
 
 const search = (): string => screen.getByTestId('search').textContent;
+const navType = (): string | null =>
+  screen.getByTestId('search').getAttribute('data-nav');
 
 describe('LimitsReportTab', () => {
   let mock: MockAdapter;
@@ -73,6 +80,7 @@ describe('LimitsReportTab', () => {
     mock.onGet(REPORT).reply(200, makeReport({ period_type: 'QUARTERLY' }));
     renderTab();
     await screen.findByRole('progressbar', { name: 'Food' });
+    expect(screen.getByRole('tabpanel')).toHaveAccessibleName('Quarter');
     expect(reportCalls()[0]?.params).toEqual({
       period_type: 'QUARTERLY',
       date: '2026-10-01',
@@ -86,6 +94,7 @@ describe('LimitsReportTab', () => {
     await waitFor(() => {
       expect(search()).toBe('?date=2026-11-01');
     });
+    expect(navType()).toBe('REPLACE');
     await screen.findByRole('progressbar', { name: 'Food' });
     expect(reportCalls().at(-1)?.params).toEqual({
       period_type: 'MONTHLY',

@@ -99,7 +99,12 @@ function LimitsReport({ hid }: { hid: string }): ReactElement | null {
         hid={hid}
         onChange={(p) => setSearchParams(toLimitReportSearchParams(p))}
       />
-      <div className="border-t pt-5">
+      <div
+        role="tabpanel"
+        id="limit-period-panel"
+        aria-labelledby={`limit-period-tab-${ptype}`}
+        className="border-t pt-5"
+      >
         {query.data ? (
           <ReportBody
             report={query.data}

@@ -66,7 +66,6 @@
     "spent": "Spent {{amount}}",
     "unconvertedLines_one": "{{count}} line without an exchange rate — spending is incomplete",
     "unconvertedLines_other": "{{count}} lines without an exchange rate — spending is incomplete",
-    "valueText": "{{name}}: {{state}}",
     "percent": "{{value}}%",
     "periodType": "Period type",
     "previous": "Previous period",

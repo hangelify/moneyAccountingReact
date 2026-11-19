@@ -73,10 +73,10 @@ function RowHeader({
   const { t } = useTranslation('limits');
   return (
     <div className="flex items-baseline justify-between gap-3">
-      <span className={cn('min-w-0 truncate', total && 'font-bold')}>
-        {name}
+      <span className="flex min-w-0 items-baseline gap-2">
+        <span className={cn('truncate', total && 'font-bold')}>{name}</span>
         {archived && (
-          <span className="ml-2 rounded bg-muted px-1.5 py-0.5 text-xs font-normal text-muted-foreground">
+          <span className="shrink-0 rounded bg-muted px-1.5 py-0.5 text-xs text-muted-foreground">
             {t('row.archived')}
           </span>
         )}
@@ -178,7 +178,7 @@ export function LimitReportRow({
           level={level}
           fill={fill}
           now={percent === null ? undefined : Math.round(fill)}
-          valueText={t('report.valueText', { name, state: valueText })}
+          valueText={valueText}
         />
       )}
 
