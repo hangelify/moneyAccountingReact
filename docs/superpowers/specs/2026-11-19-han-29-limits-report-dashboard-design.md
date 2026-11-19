@@ -4,7 +4,7 @@ Linear: [HAN-29](https://linear.app/hangelify/issue/HAN-29) · эпик HAN-21 �
 спека `accounting_node/accounting/docs/superpowers/specs/2026-11-17-han-25-limits-report-design.md`) ·
 настройка HAN-28 (Done, `docs/superpowers/specs/2026-11-18-han-28-category-limits-settings-design.md`) ·
 перенос остатка HAN-148 · клик по категории HAN-149.
-Дата: 2026-11-19 · Статус: черновик, на согласовании у владельца.
+Дата: 2026-11-19 · Статус: одобрено владельцем 2026-11-19.
 Размер: небольшой проект (вложенные маршруты дашборда, вкладка отчёта, переключатель периодов
 лимитов, строки с баром, API и хук отчёта).
 
