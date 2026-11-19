@@ -56,5 +56,17 @@
     "loadFailed": "Couldn't load limits",
     "retry": "Retry",
     "empty": "This budget has no categories"
+  },
+  "report": {
+    "spentOf": "Spent {{spent}} of {{limit}}",
+    "left": "Left {{amount}}",
+    "over": "Over by {{amount}}",
+    "carried": "Includes carry-over {{amount}}",
+    "noRate": "Limit {{amount}} — no exchange rate",
+    "spent": "Spent {{amount}}",
+    "unconvertedLines_one": "{{count}} line without an exchange rate — spending is incomplete",
+    "unconvertedLines_other": "{{count}} lines without an exchange rate — spending is incomplete",
+    "valueText": "{{name}}: {{state}}",
+    "percent": "{{value}}%"
   }
 }
