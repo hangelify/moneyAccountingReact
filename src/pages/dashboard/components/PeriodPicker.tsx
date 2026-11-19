@@ -1,9 +1,8 @@
 import type { ReactElement } from 'react';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
-import { Button } from '@/components/ui/button';
 import { DateRangePicker } from '@/components/common/DateRangePicker';
+import { PeriodStepper } from '@/components/common/PeriodStepper';
 import { SPENDING_PERIODS } from '@/const/dashboard';
 import { addDays } from '@/lib/isoDate';
 import { cn } from '@/lib/utils';
@@ -76,34 +75,14 @@ export function PeriodPicker({
           })}
         </div>
 
-        {/* The arrows hug a fixed-width label so they stay put while the
-            label changes length. Full width on mobile, under the periods. */}
-        <div className="flex w-full items-center rounded-md border md:inline-flex md:w-auto md:shrink-0 md:self-center">
-          <Button
-            type="button"
-            size="icon"
-            variant="ghost"
-            className="h-10 w-10 rounded-r-none md:h-9 md:w-9"
-            aria-label={t('previous')}
-            onClick={() => onChange(shiftParams(params, range, -1))}
-          >
-            <ChevronLeft />
-          </Button>
-          <span className="min-w-0 flex-1 truncate whitespace-nowrap border-x px-3 text-center text-sm font-medium tabular-nums leading-10 md:min-w-[11rem] md:flex-none md:leading-9">
-            {label}
-          </span>
-          <Button
-            type="button"
-            size="icon"
-            variant="ghost"
-            className="h-10 w-10 rounded-l-none md:h-9 md:w-9"
-            aria-label={t('next')}
-            disabled={!canGoNext(range)}
-            onClick={() => onChange(shiftParams(params, range, 1))}
-          >
-            <ChevronRight />
-          </Button>
-        </div>
+        <PeriodStepper
+          label={label}
+          onPrev={() => onChange(shiftParams(params, range, -1))}
+          onNext={() => onChange(shiftParams(params, range, 1))}
+          nextDisabled={!canGoNext(range)}
+          prevLabel={t('previous')}
+          nextLabel={t('next')}
+        />
       </div>
 
       {params.period === 'custom' && (
