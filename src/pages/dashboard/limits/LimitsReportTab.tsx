@@ -43,8 +43,10 @@ function LimitsReport({ hid }: { hid: string }): ReactElement | null {
   );
   const limitsQuery = useCategoryLimitsQuery(hid);
   const limits = limitsQuery.data;
+  // A failed list still lets the report load, as monthly.
+  const fallbackType = limitsQuery.isError ? 'MONTHLY' : null;
   const type: LimitPeriodType | null =
-    parsed.type ?? (limits ? defaultLimitType(limits) : null);
+    parsed.type ?? (limits ? defaultLimitType(limits) : fallbackType);
   const period =
     type === null
       ? null

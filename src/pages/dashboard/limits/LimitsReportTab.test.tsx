@@ -220,4 +220,17 @@ describe('LimitsReportTab', () => {
     ).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument();
   });
+
+  it('falls back to monthly when the limits list fails', async () => {
+    mock.onGet(LIST).reply(500);
+    mock.onGet(REPORT).reply(200, makeReport({ categories: [] }));
+    renderTab();
+    expect(
+      await screen.findByText('No monthly limits for November 2026')
+    ).toBeInTheDocument();
+    expect(reportCalls()[0]?.params).toEqual({
+      period_type: 'MONTHLY',
+      date: '2026-11-01',
+    });
+  });
 });
