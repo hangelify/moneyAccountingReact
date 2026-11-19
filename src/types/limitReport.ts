@@ -2,7 +2,7 @@ import type { LimitPeriodType } from '@/lib/limitPeriods';
 import type { UnconvertedBucket } from '@/types/dashboard';
 
 /** Limit-versus-spent numbers shared by a category row. */
-export interface LimitReportFigures {
+interface LimitReportFigures {
   limit: number | null;
   spent: number;
   remaining: number | null;
@@ -10,7 +10,7 @@ export interface LimitReportFigures {
   carried_in: number;
 }
 
-export interface LimitReportCategory extends LimitReportFigures {
+interface LimitReportCategory extends LimitReportFigures {
   category_id: string;
   category_name: string;
   category_archived: boolean;
@@ -26,7 +26,7 @@ export interface LimitReportCategory extends LimitReportFigures {
   unconverted_lines: number;
 }
 
-export interface LimitReportTotal {
+interface LimitReportTotal {
   base_limit: number;
   carried_in: number;
   limit: number;
