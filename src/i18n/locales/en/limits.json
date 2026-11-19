@@ -74,6 +74,19 @@
     "daysLeft_one": "{{count}} day left",
     "daysLeft_other": "{{count}} days left",
     "planned": "Planned, starts {{date}}",
-    "configure": "Set up limits"
+    "configure": "Set up limits",
+    "total": "Total",
+    "totalMissing_one": "{{count}} category without an exchange rate is not in the total",
+    "totalMissing_other": "{{count}} categories without an exchange rate are not in the total",
+    "other": "Spending in categories without limits: {{amount}}",
+    "otherHint": "Categories with limits for another period are on their own tabs.",
+    "emptyNone": "No limits yet",
+    "setLimits": "Set limits",
+    "emptyType_MONTHLY": "No monthly limits for {{period}}",
+    "emptyType_QUARTERLY": "No quarterly limits for {{period}}",
+    "emptyType_SEMI_ANNUAL": "No half-year limits for {{period}}",
+    "emptyType_YEARLY": "No yearly limits for {{period}}",
+    "error": "Couldn't load limits for this period",
+    "retry": "Retry"
   }
 }
