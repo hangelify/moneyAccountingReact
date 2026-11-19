@@ -1,3 +1,5 @@
+import { diffDays } from '@/lib/isoDate';
+
 /**
  * Calendar periods of category limits, mirroring the server
  * (`src/common/utils/period-range.ts`). Dates are `YYYY-MM-DD` strings,
@@ -71,4 +73,64 @@ export function periodStartsBetween(
 /** Today's date in UTC, as the server computes it. */
 export function todayUtcIsoDate(now: Date = new Date()): string {
   return now.toISOString().slice(0, 10);
+}
+
+/** Start of the previous (`-1`) or next (`1`) period relative to `start`. */
+export function shiftLimitPeriod(
+  type: LimitPeriodType,
+  start: string,
+  dir: -1 | 1
+): string {
+  return firstDayOf(startIndex(type, start) + dir * MONTHS_IN[type]);
+}
+
+/** Whether stepping forward from `start` does not pass the period after today's. */
+export function canGoNextLimitPeriod(
+  type: LimitPeriodType,
+  start: string,
+  today: string
+): boolean {
+  return start <= limitPeriodStart(type, today);
+}
+
+/** Where the period starting at `start` sits relative to `today`. */
+export function periodTiming(
+  type: LimitPeriodType,
+  start: string,
+  today: string
+):
+  | { kind: 'past' }
+  | { kind: 'current'; daysLeft: number }
+  | { kind: 'future' } {
+  const currentStart = limitPeriodStart(type, today);
+  if (start < currentStart) return { kind: 'past' };
+  if (start > currentStart) return { kind: 'future' };
+  return {
+    kind: 'current',
+    daysLeft: diffDays(today, limitPeriodEnd(type, start)),
+  };
+}
+
+/** "November 2026", "Q4 2026", "H2 2026" or "2026". */
+export function formatPeriod(
+  type: LimitPeriodType,
+  isoStart: string,
+  lang: string
+): string {
+  const year = isoStart.slice(0, 4);
+  const month = Number(isoStart.slice(5, 7));
+  switch (type) {
+    case 'MONTHLY':
+      return new Intl.DateTimeFormat(lang, {
+        month: 'long',
+        year: 'numeric',
+        timeZone: 'UTC',
+      }).format(new Date(`${isoStart}T00:00:00Z`));
+    case 'QUARTERLY':
+      return `Q${String(Math.floor((month - 1) / 3) + 1)} ${year}`;
+    case 'SEMI_ANNUAL':
+      return `H${month < 7 ? '1' : '2'} ${year}`;
+    case 'YEARLY':
+      return year;
+  }
 }

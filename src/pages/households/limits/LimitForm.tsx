@@ -14,12 +14,13 @@ import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import {
   LIMIT_PERIOD_TYPES,
+  formatPeriod,
   todayUtcIsoDate,
   type LimitPeriodType,
 } from '@/lib/limitPeriods';
 import type { CategoryLimit } from '@/types/categoryLimits';
 import { SaveButton } from '../SaveButton';
-import { formatPeriod, limitHint, type LimitHint } from './limitHint';
+import { limitHint, type LimitHint } from './limitHint';
 import { useLimitForm, type LimitFormApi } from './useLimitForm';
 
 interface LimitFormProps {

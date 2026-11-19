@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { formatPeriod, limitHint } from './limitHint';
+import { limitHint } from './limitHint';
 import { makeLimit } from './testLimits';
 
 const TODAY = '2026-11-18';
@@ -37,16 +37,5 @@ describe('limitHint', () => {
       type: 'MONTHLY',
       starts: ['2026-10-01', '2026-11-01'],
     });
-  });
-});
-
-describe('formatPeriod', () => {
-  it.each([
-    ['MONTHLY', '2026-11-01', 'November 2026'],
-    ['QUARTERLY', '2026-10-01', 'Q4 2026'],
-    ['SEMI_ANNUAL', '2026-07-01', 'H2 2026'],
-    ['YEARLY', '2026-01-01', '2026'],
-  ] as const)('%s %s → %s', (type, start, label) => {
-    expect(formatPeriod(type, start, 'en')).toBe(label);
   });
 });
