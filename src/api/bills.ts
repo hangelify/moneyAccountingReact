@@ -5,7 +5,6 @@ import type {
   BillBatch,
   BillDetailResponseDto,
   BillResponseDto,
-  BillsByCategoryResponse,
   ConfirmBillRequest,
   CreateBillRequest,
   DraftBillDto,
@@ -16,6 +15,7 @@ import type {
   ParsePhotoResponse,
   UpdateBillRequest,
 } from '@/types/bills';
+import type { BillsByCategoryResponse } from '@/types/billsByCategory';
 import type { Paginated } from '@/types/pagination';
 import type { AxiosRequestConfig } from 'axios';
 import {

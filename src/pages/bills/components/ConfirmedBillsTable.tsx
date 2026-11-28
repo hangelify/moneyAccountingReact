@@ -2,6 +2,8 @@ import type { KeyboardEvent, ReactElement } from 'react';
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import { HouseholdAmount } from '@/components/currency/HouseholdAmount';
+import type { ListCategory } from '@/types/billsByCategory';
+import { BillCategoryShare } from './CategoryShare';
 import { cn } from '@/lib/utils';
 import {
   Table,
@@ -23,6 +25,8 @@ export interface ConfirmedBillsTableProps {
   onRowClick: (id: string) => void;
   // Set while bills are being picked: a row toggles instead of opening.
   selection?: BillSelectionView | undefined;
+  // Set on the by-category list: each row shows the category's share.
+  category?: ListCategory | undefined;
 }
 
 function formatAmount(b: BillResponseDto): string {
@@ -74,6 +78,7 @@ export function ConfirmedBillsTable({
   bills,
   onRowClick,
   selection,
+  category,
 }: ConfirmedBillsTableProps): ReactElement {
   const { t } = useTranslation('bills');
   return (
@@ -120,6 +125,11 @@ export function ConfirmedBillsTable({
             <TableCell className="font-mono">
               {formatAmount(b)}
               <HouseholdAmount bill={b} className="block text-xs" />
+              <BillCategoryShare
+                bill={b}
+                category={category}
+                className="block text-xs"
+              />
             </TableCell>
             <TableCell>
               {b.market?.name ?? t('confirmed.table.noMarket')}

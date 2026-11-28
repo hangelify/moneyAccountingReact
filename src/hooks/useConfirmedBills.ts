@@ -3,7 +3,8 @@ import { useActiveHouseholdId } from '@/contexts/HouseholdContext';
 import { billsApi } from '@/api/bills';
 import type { ConfirmedBillsFilters } from '@/api/buildBillsQueryParams';
 import type { Paginated } from '@/types/pagination';
-import type { BillResponseDto, BillsByCategoryResponse } from '@/types/bills';
+import type { BillResponseDto } from '@/types/bills';
+import type { BillsByCategoryResponse } from '@/types/billsByCategory';
 
 export function useConfirmedBills(
   filters: ConfirmedBillsFilters,

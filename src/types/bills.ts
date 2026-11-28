@@ -1,5 +1,4 @@
 import type { Currency } from '@/const/currency';
-import type { Paginated } from '@/types/pagination';
 
 type BillUnit = 'kg' | 'g' | 'l' | 'ml' | 'piece';
 
@@ -211,25 +210,6 @@ export interface BillResponseDto {
   // Confirmed-list rows only; drafts have their own status.
   status?: 'draft' | 'confirmed' | 'duplicate' | 'failed';
   duplicate_of_id?: string | null;
-}
-
-// A row of the by-category list: category_amount is the category's share in
-// the household currency, null when the bill has no rate.
-export type BillByCategoryItem = BillResponseDto & {
-  category_amount: number | null;
-};
-
-export type BillsByCategoryResponse = Paginated<BillByCategoryItem> & {
-  category: { id: string; name: string; archived: boolean };
-  category_total: number;
-  household_currency: Currency;
-  unconverted_lines: number;
-};
-
-export function isByCategory(
-  data: Paginated<BillResponseDto> | BillsByCategoryResponse
-): data is BillsByCategoryResponse {
-  return 'category_total' in data;
 }
 
 interface DraftBillItem {
