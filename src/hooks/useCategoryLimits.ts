@@ -148,8 +148,9 @@ export function useSetCarryOver(
         toast({ title: t('carry.errors.failed') });
       }
     },
-    onSettled: () => {
-      void client.invalidateQueries({ queryKey: limitReportKey(hid) });
-    },
+    // Returning the refetch keeps the mutation pending (and the button
+    // disabled) until the report shows the new state.
+    onSettled: () =>
+      client.invalidateQueries({ queryKey: limitReportKey(hid) }),
   });
 }

@@ -429,6 +429,38 @@ describe('LimitsReportTab', () => {
       });
     });
 
+    it('keeps the button disabled until the report has refreshed', async () => {
+      let releaseReport: ((v: [number, unknown]) => void) | undefined;
+      mock
+        .onGet(REPORT)
+        .replyOnce(200, october())
+        .onGet(REPORT)
+        .reply(
+          () =>
+            new Promise<[number, unknown]>((r) => {
+              releaseReport = r;
+            })
+        );
+      mock.onPut(PUT).reply(200, makeReportCategory());
+      renderTab('?type=MONTHLY&date=2026-10-01');
+      const button = await screen.findByRole('button', {
+        name: "Don't carry over the balance of Food",
+      });
+      fireEvent.click(button);
+      await waitFor(() => {
+        expect(reportCalls()).toHaveLength(2);
+      });
+      expect(button).toBeDisabled();
+      fireEvent.click(button);
+      expect(mock.history.put).toHaveLength(1);
+      releaseReport?.([200, october({ carry_over: false })]);
+      expect(
+        await screen.findByRole('button', {
+          name: 'Carry over the balance of Food',
+        })
+      ).toBeEnabled();
+    });
+
     it('archived category can be marked', async () => {
       mock.onGet(REPORT).reply(200, october({ category_archived: true }));
       renderTab('?type=MONTHLY&date=2026-10-01');
