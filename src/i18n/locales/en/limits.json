@@ -88,5 +88,14 @@
     "emptyType_YEARLY": "No yearly limits for {{period}}",
     "error": "Couldn't load limits for this period",
     "retry": "Retry"
+  },
+  "carry": {
+    "saved": "{{period}} limit: {{amount}}",
+    "savedNoRate": "Saved",
+    "errors": {
+      "invalid": "This period can't be changed",
+      "gone": "The limit for this period no longer exists — the report was refreshed",
+      "failed": "Couldn't save. Please try again."
+    }
   }
 }

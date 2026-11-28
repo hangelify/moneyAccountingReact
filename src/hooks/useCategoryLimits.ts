@@ -6,11 +6,20 @@ import {
   type UseMutationResult,
   type UseQueryResult,
 } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
 import { categoryLimitsApi } from '@/api/categoryLimits';
+import { ApiError } from '@/auth/apiError';
+import { isHouseholdForbidden } from '@/auth/isHouseholdForbidden';
+import { toast } from '@/components/ui/use-toast';
+import { formatAmount } from '@/lib/format';
 import type {
   CategoryLimit,
   UpdateCategoryLimitRequest,
 } from '@/types/categoryLimits';
+import type {
+  CarryOverRequest,
+  LimitReportCategory,
+} from '@/types/limitReport';
 import { limitReportKey } from './useLimitReport';
 
 /** Cache key of a household's limits (the report has its own key). */
@@ -91,6 +100,56 @@ export function useRemoveCategoryLimit(
     mutationFn: (categoryId) => categoryLimitsApi.remove(hid, categoryId),
     onSuccess: (saved) => {
       storeLimit(client, hid, saved);
+    },
+  });
+}
+
+export interface SetCarryOverVars {
+  categoryId: string;
+  body: CarryOverRequest;
+  /** formatPeriod(...) of the period after body.period_start, for the toast. */
+  nextLabel: string;
+  /** Budget currency, for the toast amount. */
+  currency: string;
+}
+
+/** Marks a period "don't carry over" or clears the mark. The server
+ *  recomputes the whole chain, so the report is always refetched. */
+export function useSetCarryOver(
+  hid: string
+): UseMutationResult<LimitReportCategory, unknown, SetCarryOverVars> {
+  const { t, i18n } = useTranslation('limits');
+  const client = useQueryClient();
+  return useMutation<LimitReportCategory, unknown, SetCarryOverVars>({
+    mutationFn: ({ categoryId, body }) =>
+      categoryLimitsApi.setCarryOver(hid, categoryId, body),
+    onSuccess: (next, { nextLabel, currency }) => {
+      toast({
+        title:
+          next.limit === null
+            ? t('carry.savedNoRate')
+            : t('carry.saved', {
+                period: nextLabel,
+                amount: formatAmount(next.limit, currency, i18n.language),
+              }),
+      });
+    },
+    onError: (err, { body }) => {
+      // The household provider handles 403 for every mutation.
+      if (isHouseholdForbidden(err)) return;
+      const status = err instanceof ApiError ? err.status : undefined;
+      if (status === 400) {
+        // The UI only offers past and current period starts, so a 400 is a bug.
+        console.error('carry-over rejected', body, err);
+        toast({ title: t('carry.errors.invalid') });
+      } else if (status === 404) {
+        toast({ title: t('carry.errors.gone') });
+      } else {
+        toast({ title: t('carry.errors.failed') });
+      }
+    },
+    onSettled: () => {
+      void client.invalidateQueries({ queryKey: limitReportKey(hid) });
     },
   });
 }
