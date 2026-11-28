@@ -1,3 +1,4 @@
+import '@/i18n';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -5,11 +6,19 @@ import { MemoryRouter, useLocation, useNavigationType } from 'react-router-dom';
 import MockAdapter from 'axios-mock-adapter';
 import type { ReactElement } from 'react';
 import { apiClient } from '@/auth/apiClient';
+import { toast } from '@/components/ui/use-toast';
+import type * as UseToastModule from '@/components/ui/use-toast';
 import { HouseholdTestProvider } from '@/test/household';
 import { makeReport, makeReportCategory } from '@/test/limitReport';
 import type { CategoryLimit } from '@/types/categoryLimits';
+import type { LimitReport } from '@/types/limitReport';
 import type { LimitPeriodType } from '@/lib/limitPeriods';
 import { LimitsReportTab } from './LimitsReportTab';
+
+vi.mock('@/components/ui/use-toast', async (importOriginal) => {
+  const actual = await importOriginal<typeof UseToastModule>();
+  return { ...actual, toast: vi.fn() };
+});
 
 const REPORT = '/households/hh-1/category-limits/report';
 const LIST = '/households/hh-1/category-limits';
@@ -295,6 +304,164 @@ describe('LimitsReportTab', () => {
     expect(reportCalls()[0]?.params).toEqual({
       period_type: 'MONTHLY',
       date: '2026-11-01',
+    });
+  });
+
+  describe('carry-over', () => {
+    const PUT = '/households/hh-1/category-limits/c-food/carry-over';
+    const october = (
+      o: Parameters<typeof makeReportCategory>[0] = {}
+    ): LimitReport =>
+      makeReport({
+        start: '2026-10-01',
+        end: '2026-11-01',
+        categories: [
+          makeReportCategory({
+            spent: 110,
+            remaining: -10,
+            percent: 110,
+            ...o,
+          }),
+        ],
+      });
+    const november = (
+      o: Parameters<typeof makeReportCategory>[0] = {}
+    ): LimitReport =>
+      makeReport({
+        start: '2026-11-01',
+        end: '2026-12-01',
+        categories: [makeReportCategory(o)],
+      });
+
+    beforeEach(() => {
+      vi.mocked(toast).mockClear();
+    });
+
+    it('marks a past period and refetches the report', async () => {
+      mock.onGet(REPORT).reply(200, october());
+      mock.onPut(PUT).reply(200, makeReportCategory({ limit: 90 }));
+      renderTab('?type=MONTHLY&date=2026-10-01');
+      fireEvent.click(
+        await screen.findByRole('button', {
+          name: "Don't carry over the balance of Food",
+        })
+      );
+      await waitFor(() => {
+        expect(reportCalls()).toHaveLength(2);
+      });
+      expect(JSON.parse(String(mock.history.put[0]?.data))).toEqual({
+        period_type: 'MONTHLY',
+        period_start: '2026-10-01',
+        carry_over: false,
+      });
+      expect(vi.mocked(toast).mock.calls.map((c) => c[0].title)).toEqual([
+        'November 2026 limit: €90.00',
+      ]);
+    });
+
+    it('no carry-over action in a future period', async () => {
+      mock.onGet(REPORT).reply(
+        200,
+        makeReport({
+          start: '2026-12-01',
+          end: '2027-01-01',
+          categories: [
+            makeReportCategory({ spent: 0, remaining: 100, percent: 0 }),
+          ],
+        })
+      );
+      renderTab('?type=MONTHLY&date=2026-12-01');
+      await screen.findByRole('progressbar', { name: 'Food' });
+      expect(
+        screen.queryByRole('button', { name: /carry over the balance/i })
+      ).not.toBeInTheDocument();
+    });
+
+    it('removed limit in the current period', async () => {
+      mock.onGet(LIST).reply(200, [
+        {
+          ...limit('MONTHLY'),
+          category_id: 'c-food',
+          effective_to: '2026-12-01',
+        },
+      ]);
+      mock.onGet(REPORT).reply(200, november({ carry_over: false }));
+      renderTab('?type=MONTHLY&date=2026-11-01');
+      expect(
+        await screen.findByText("Limit removed — the balance won't carry over")
+      ).toBeInTheDocument();
+    });
+
+    it("without the limits list the marked row says won't carry over", async () => {
+      mock.onGet(LIST).reply(500);
+      mock.onGet(REPORT).reply(200, november({ carry_over: false }));
+      renderTab('?type=MONTHLY&date=2026-11-01');
+      expect(
+        await screen.findByText("Balance won't carry over to December 2026")
+      ).toBeInTheDocument();
+      expect(
+        screen.getByRole('button', { name: 'Carry over the balance of Food' })
+      ).toBeInTheDocument();
+    });
+
+    it('a second click while saving sends one request', async () => {
+      mock.onGet(REPORT).reply(200, october());
+      let release: ((v: [number, unknown]) => void) | undefined;
+      mock.onPut(PUT).reply(
+        () =>
+          new Promise<[number, unknown]>((r) => {
+            release = r;
+          })
+      );
+      renderTab('?type=MONTHLY&date=2026-10-01');
+      const button = await screen.findByRole('button', {
+        name: "Don't carry over the balance of Food",
+      });
+      fireEvent.click(button);
+      await waitFor(() => {
+        expect(button).toBeDisabled();
+      });
+      fireEvent.click(button);
+      expect(mock.history.put).toHaveLength(1);
+      release?.([200, makeReportCategory()]);
+      await waitFor(() => {
+        expect(reportCalls()).toHaveLength(2);
+      });
+    });
+
+    it('archived category can be marked', async () => {
+      mock.onGet(REPORT).reply(200, october({ category_archived: true }));
+      renderTab('?type=MONTHLY&date=2026-10-01');
+      expect(
+        await screen.findByRole('button', {
+          name: "Don't carry over the balance of Food",
+        })
+      ).toBeInTheDocument();
+    });
+
+    it('shows the breakdown and inaccurate note', async () => {
+      mock.onGet(REPORT).reply(
+        200,
+        november({
+          base_limit: 100,
+          carried_in: -10,
+          limit: 90,
+          remaining: 40,
+          percent: 55.56,
+          carry_incomplete: true,
+        })
+      );
+      renderTab('?type=MONTHLY&date=2026-11-01');
+      expect(
+        await screen.findByText(
+          'Limit €90.00 = base €100.00 + carry-over -€10.00'
+        )
+      ).toBeInTheDocument();
+      expect(
+        screen.getByText(
+          'Carry-over may be inaccurate: earlier periods have lines without an exchange rate'
+        )
+      ).toBeInTheDocument();
     });
   });
 });
