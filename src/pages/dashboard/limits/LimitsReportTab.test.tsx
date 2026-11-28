@@ -141,27 +141,57 @@ describe('LimitsReportTab', () => {
     expect(screen.getAllByRole('progressbar')[0]).toHaveAccessibleName('Rent');
   });
 
+  const noRate = makeReportCategory({
+    category_id: 'c-trip',
+    category_name: 'Trip',
+    limit_id: 'l-trip',
+    limit: null,
+    remaining: null,
+    percent: null,
+    base_limit: null,
+    limit_currency: 'USD',
+  });
+
   it('counts categories missing from the total', async () => {
-    mock.onGet(REPORT).reply(
-      200,
-      makeReport({
-        categories: [
-          makeReportCategory({
-            limit: null,
-            remaining: null,
-            percent: null,
-            base_limit: null,
-            limit_currency: 'USD',
-          }),
-        ],
-      })
-    );
+    mock
+      .onGet(REPORT)
+      .reply(200, makeReport({ categories: [makeReportCategory(), noRate] }));
     renderTab();
     expect(
       await screen.findByText(
         '1 category without an exchange rate is not in the total'
       )
     ).toBeInTheDocument();
+    expect(
+      screen.getByRole('progressbar', { name: 'Total' })
+    ).toBeInTheDocument();
+  });
+
+  it('hides the total when no limit has an exchange rate', async () => {
+    mock.onGet(REPORT).reply(
+      200,
+      makeReport({
+        categories: [noRate],
+        total: {
+          base_limit: 0,
+          carried_in: 0,
+          limit: 0,
+          spent: 0,
+          remaining: 0,
+          percent: null,
+        },
+      })
+    );
+    renderTab();
+    expect(
+      await screen.findByText(
+        'No total: none of the limits has an exchange rate'
+      )
+    ).toBeInTheDocument();
+    expect(screen.queryByText('Total')).not.toBeInTheDocument();
+    expect(screen.queryByRole('progressbar')).not.toBeInTheDocument();
+    expect(screen.queryByText(/not in the total/)).not.toBeInTheDocument();
+    expect(screen.getByText('Trip')).toBeInTheDocument();
   });
 
   it('shows spending outside limits', async () => {

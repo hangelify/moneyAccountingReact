@@ -20,6 +20,7 @@ import type { LimitReport } from '@/types/limitReport';
 import { UnconvertedNote } from '../components/UnconvertedNote';
 import { LimitPeriodControls } from './LimitPeriodControls';
 import { LimitReportRow } from './LimitReportRow';
+import { ReportTotal } from './ReportTotal';
 import { sortReportCategories } from './limitLevel';
 import {
   defaultLimitType,
@@ -141,7 +142,6 @@ function ReportBody({
   onRetry,
 }: ReportBodyProps): ReactElement {
   const { t, i18n } = useTranslation('limits');
-  const missing = report.categories.filter((c) => c.limit === null).length;
   return (
     <div
       className={cn(
@@ -167,17 +167,7 @@ function ReportBody({
               unconvertedLines={c.unconverted_lines}
             />
           ))}
-          <LimitReportRow
-            total
-            name={t('report.total')}
-            figures={report.total}
-            currency={report.currency}
-          />
-          {missing > 0 && (
-            <p className="text-sm text-muted-foreground">
-              {t('report.totalMissing', { count: missing })}
-            </p>
-          )}
+          <ReportTotal report={report} />
         </>
       )}
       {report.other_spent > 0 && (
