@@ -14,6 +14,7 @@ const fig = (over: Partial<LimitReportFigures> = {}): LimitReportFigures => ({
   remaining: 100,
   percent: 0,
   carried_in: 0,
+  base_limit: 100,
   ...over,
 });
 
@@ -61,8 +62,7 @@ const cat = (
   limit_id: `l-${id}`,
   limit_amount: 100,
   limit_currency: 'USD',
-  base_limit: 100,
-  carry_over: false,
+  carry_over: true,
   carry_incomplete: false,
   unconverted_lines: 0,
   ...fig(over),

@@ -6,7 +6,12 @@ import type {
   CreateCategoryLimitRequest,
   UpdateCategoryLimitRequest,
 } from '@/types/categoryLimits';
-import type { LimitReport, LimitReportParams } from '@/types/limitReport';
+import type {
+  CarryOverRequest,
+  LimitReport,
+  LimitReportCategory,
+  LimitReportParams,
+} from '@/types/limitReport';
 
 export const categoryLimitsApi = {
   /** Limits in force today (open and ending), one per category. */
@@ -44,6 +49,20 @@ export const categoryLimitsApi = {
   ): Promise<CategoryLimit> => {
     const { data } = await apiClient.put<CategoryLimit>(
       householdPath(hid, CATEGORY_LIMITS_ENDPOINTS.ONE(categoryId)),
+      body
+    );
+    return data;
+  },
+
+  /** Marks a period "don't carry over" (or clears the mark); returns the
+   *  category for the next period. */
+  setCarryOver: async (
+    hid: string,
+    categoryId: string,
+    body: CarryOverRequest
+  ): Promise<LimitReportCategory> => {
+    const { data } = await apiClient.put<LimitReportCategory>(
+      householdPath(hid, CATEGORY_LIMITS_ENDPOINTS.CARRY_OVER(categoryId)),
       body
     );
     return data;

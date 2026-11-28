@@ -1,6 +1,6 @@
-import type { ReactElement } from 'react';
+import type { ReactElement, ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { formatAmount } from '@/lib/format';
+import { formatAmount, formatSignedAmount } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import type { LimitReportFigures } from '@/types/limitReport';
 import { barPercent, limitLevel } from './limitLevel';
@@ -14,6 +14,10 @@ interface LimitReportRowProps {
   /** The limit is in a currency with no exchange rate to the budget's. */
   noRate?: { amount: number; currency: string };
   unconvertedLines?: number;
+  /** Carry-over was computed from incomplete data. */
+  carryIncomplete?: boolean;
+  /** Rendered last, e.g. the carry-over line. */
+  footer?: ReactNode;
   /** The summary row: bold name, top border. */
   total?: boolean;
 }
@@ -88,18 +92,22 @@ function RowHeader({
 
 interface RowNotesProps {
   noRate: { amount: number; currency: string } | undefined;
-  carriedIn: number;
+  figures: LimitReportFigures;
+  carryIncomplete: boolean;
   unconvertedLines: number;
+  currency: string;
   money: (value: number, currency?: string) => string;
 }
 
 function RowNotes({
   noRate,
-  carriedIn,
+  figures,
+  carryIncomplete,
   unconvertedLines,
+  currency,
   money,
 }: RowNotesProps): ReactElement {
-  const { t } = useTranslation('limits');
+  const { t, i18n } = useTranslation('limits');
   return (
     <>
       {noRate && (
@@ -109,11 +117,24 @@ function RowNotes({
           })}
         </p>
       )}
-      {carriedIn !== 0 && (
+      {figures.carried_in !== 0 &&
+        figures.base_limit !== null &&
+        figures.limit !== null && (
+          <p className="text-sm text-muted-foreground">
+            {t('report.breakdown', {
+              limit: money(figures.limit),
+              base: money(figures.base_limit),
+              carried: formatSignedAmount(
+                figures.carried_in,
+                currency,
+                i18n.language
+              ),
+            })}
+          </p>
+        )}
+      {carryIncomplete && (
         <p className="text-sm text-muted-foreground">
-          {t('report.carried', {
-            amount: `${carriedIn > 0 ? '+' : ''}${money(carriedIn)}`,
-          })}
+          {t('report.carryIncomplete')}
         </p>
       )}
       {unconvertedLines > 0 && (
@@ -133,6 +154,8 @@ export function LimitReportRow({
   archived = false,
   noRate,
   unconvertedLines = 0,
+  carryIncomplete = false,
+  footer,
   total = false,
 }: LimitReportRowProps): ReactElement {
   const { t, i18n } = useTranslation('limits');
@@ -196,10 +219,13 @@ export function LimitReportRow({
 
       <RowNotes
         noRate={noRate}
-        carriedIn={figures.carried_in}
+        figures={figures}
+        carryIncomplete={carryIncomplete}
         unconvertedLines={unconvertedLines}
+        currency={currency}
         money={money}
       />
+      {footer}
     </div>
   );
 }

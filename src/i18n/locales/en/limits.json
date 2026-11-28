@@ -61,7 +61,8 @@
     "spentOf": "Spent {{spent}} of {{limit}}",
     "left": "Left {{amount}}",
     "over": "Over by {{amount}}",
-    "carried": "Includes carry-over {{amount}}",
+    "breakdown": "Limit {{limit}} = base {{base}} + carry-over {{carried}}",
+    "carryIncomplete": "Carry-over may be inaccurate: earlier periods have lines without an exchange rate",
     "noRate": "Limit {{amount}} — no exchange rate",
     "spent": "Spent {{amount}}",
     "unconvertedLines_one": "{{count}} line without an exchange rate — spending is incomplete",
@@ -88,5 +89,22 @@
     "emptyType_YEARLY": "No yearly limits for {{period}}",
     "error": "Couldn't load limits for this period",
     "retry": "Retry"
+  },
+  "carry": {
+    "next": "Balance {{amount}} carries over to {{period}}",
+    "nextSoFar": "Balance so far {{amount}} carries over to {{period}}",
+    "stopped": "Balance won't carry over to {{period}}",
+    "removed": "Limit removed — the balance won't carry over",
+    "stop": "Don't carry over",
+    "resume": "Carry over",
+    "stopLabel": "Don't carry over the balance of {{name}}",
+    "resumeLabel": "Carry over the balance of {{name}}",
+    "saved": "{{period}} limit: {{amount}}",
+    "savedNoRate": "Saved",
+    "errors": {
+      "invalid": "This period can't be changed",
+      "gone": "The limit for this period no longer exists — the report was refreshed",
+      "failed": "Couldn't save. Please try again."
+    }
   }
 }

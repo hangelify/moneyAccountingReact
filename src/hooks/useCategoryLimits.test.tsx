@@ -1,13 +1,20 @@
+import '@/i18n';
 import type { ReactNode } from 'react';
 import { beforeEach, describe, it, expect, vi } from 'vitest';
-import { renderHook } from '@testing-library/react';
+import { renderHook, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { categoryLimitsApi } from '@/api/categoryLimits';
+import { ApiError } from '@/auth/apiError';
+import { toast } from '@/components/ui/use-toast';
+import type * as UseToastModule from '@/components/ui/use-toast';
+import { makeReportCategory } from '@/test/limitReport';
 import type { CategoryLimit } from '@/types/categoryLimits';
 import {
   categoryLimitsKey,
   useRemoveCategoryLimit,
   useSaveCategoryLimit,
+  useSetCarryOver,
+  type SetCarryOverVars,
 } from './useCategoryLimits';
 import { limitReportKey } from './useLimitReport';
 
@@ -17,8 +24,17 @@ vi.mock('@/api/categoryLimits', () => ({
     create: vi.fn(),
     update: vi.fn(),
     remove: vi.fn(),
+    setCarryOver: vi.fn(),
   },
 }));
+
+vi.mock('@/components/ui/use-toast', async (importOriginal) => {
+  const actual = await importOriginal<typeof UseToastModule>();
+  return { ...actual, toast: vi.fn() };
+});
+
+const toastTitles = (): unknown[] =>
+  vi.mocked(toast).mock.calls.map((c) => c[0].title);
 
 const limit = (overrides: Partial<CategoryLimit> = {}): CategoryLimit => ({
   id: 'l1',
@@ -148,5 +164,104 @@ describe('useRemoveCategoryLimit', () => {
       ending,
       OTHER,
     ]);
+  });
+});
+
+describe('useSetCarryOver', () => {
+  const VARS: SetCarryOverVars = {
+    categoryId: 'c1',
+    body: {
+      period_type: 'MONTHLY',
+      period_start: '2026-10-01',
+      carry_over: false,
+    },
+    nextLabel: 'November 2026',
+    currency: 'EUR',
+  };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  const run = async (): Promise<ReturnType<typeof setup>> => {
+    const env = setup();
+    const { result } = renderHook(() => useSetCarryOver('hh-1'), {
+      wrapper: env.wrapper,
+    });
+    result.current.mutate(VARS);
+    await waitFor(() => {
+      expect(result.current.isIdle).toBe(false);
+      expect(result.current.isPending).toBe(false);
+    });
+    return env;
+  };
+
+  it('calls the API and toasts the next period limit', async () => {
+    vi.mocked(categoryLimitsApi.setCarryOver).mockResolvedValue(
+      makeReportCategory({ limit: 90 })
+    );
+    await run();
+    expect(categoryLimitsApi.setCarryOver).toHaveBeenCalledWith(
+      'hh-1',
+      'c1',
+      VARS.body
+    );
+    expect(toastTitles()).toEqual(['November 2026 limit: €90.00']);
+  });
+
+  it('toasts Saved when the next limit has no rate', async () => {
+    vi.mocked(categoryLimitsApi.setCarryOver).mockResolvedValue(
+      makeReportCategory({ base_limit: null, limit: null })
+    );
+    await run();
+    expect(toastTitles()).toEqual(['Saved']);
+  });
+
+  it('invalidates the report on success and on error', async () => {
+    const spy = vi.spyOn(QueryClient.prototype, 'invalidateQueries');
+    vi.mocked(categoryLimitsApi.setCarryOver).mockResolvedValueOnce(
+      makeReportCategory()
+    );
+    await run();
+    expect(spy).toHaveBeenCalledWith({ queryKey: limitReportKey('hh-1') });
+    spy.mockClear();
+    vi.mocked(categoryLimitsApi.setCarryOver).mockRejectedValueOnce(
+      new ApiError(500, {})
+    );
+    await run();
+    expect(spy).toHaveBeenCalledWith({ queryKey: limitReportKey('hh-1') });
+    spy.mockRestore();
+  });
+
+  it('maps 400, 404 and other errors to toasts', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    for (const status of [400, 404, 500]) {
+      vi.mocked(categoryLimitsApi.setCarryOver).mockRejectedValueOnce(
+        new ApiError(status, {}, {}, undefined, {
+          url: '/households/hh-1/category-limits/c1/carry-over',
+        })
+      );
+      await run();
+    }
+    expect(toastTitles()).toEqual([
+      "This period can't be changed",
+      'The limit for this period no longer exists — the report was refreshed',
+      "Couldn't save. Please try again.",
+    ]);
+    expect(log).toHaveBeenCalledTimes(1);
+    log.mockRestore();
+  });
+
+  it('shows no toast on 403', async () => {
+    const spy = vi.spyOn(QueryClient.prototype, 'invalidateQueries');
+    vi.mocked(categoryLimitsApi.setCarryOver).mockRejectedValue(
+      new ApiError(403, {}, {}, undefined, {
+        url: '/households/hh-1/category-limits/c1/carry-over',
+      })
+    );
+    await run();
+    expect(toast).not.toHaveBeenCalled();
+    expect(spy).toHaveBeenCalledWith({ queryKey: limitReportKey('hh-1') });
+    spy.mockRestore();
   });
 });
