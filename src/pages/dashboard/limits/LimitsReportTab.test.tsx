@@ -102,11 +102,36 @@ describe('LimitsReportTab', () => {
     });
   });
 
-  it('drops an unknown type from the URL', async () => {
+  it('pulls a far-future date back to the current period', async () => {
     mock.onGet(REPORT).reply(200, makeReport());
-    renderTab('?type=WEEKLY');
+    renderTab('?type=MONTHLY&date=2099-01-01');
     await waitFor(() => {
-      expect(search()).toBe('');
+      expect(search()).toBe('?type=MONTHLY&date=2026-11-01');
+    });
+    expect(navType()).toBe('REPLACE');
+    await screen.findByRole('progressbar', { name: 'Food' });
+    expect(reportCalls().map((r) => r.params)).not.toContainEqual(
+      expect.objectContaining({ date: '2099-01-01' })
+    );
+  });
+
+  it.each([
+    [
+      'pulls a far-future date back without a type',
+      '?date=2099-01-01',
+      '?date=2026-11-01',
+    ],
+    [
+      'keeps a date in the next period',
+      '?type=MONTHLY&date=2026-12-15',
+      '?type=MONTHLY&date=2026-12-01',
+    ],
+    ['drops an unknown type from the URL', '?type=WEEKLY', ''],
+  ])('%s', async (_name, from, to) => {
+    mock.onGet(REPORT).reply(200, makeReport());
+    renderTab(from);
+    await waitFor(() => {
+      expect(search()).toBe(to);
     });
   });
 
@@ -141,27 +166,57 @@ describe('LimitsReportTab', () => {
     expect(screen.getAllByRole('progressbar')[0]).toHaveAccessibleName('Rent');
   });
 
+  const noRate = makeReportCategory({
+    category_id: 'c-trip',
+    category_name: 'Trip',
+    limit_id: 'l-trip',
+    limit: null,
+    remaining: null,
+    percent: null,
+    base_limit: null,
+    limit_currency: 'USD',
+  });
+
   it('counts categories missing from the total', async () => {
-    mock.onGet(REPORT).reply(
-      200,
-      makeReport({
-        categories: [
-          makeReportCategory({
-            limit: null,
-            remaining: null,
-            percent: null,
-            base_limit: null,
-            limit_currency: 'USD',
-          }),
-        ],
-      })
-    );
+    mock
+      .onGet(REPORT)
+      .reply(200, makeReport({ categories: [makeReportCategory(), noRate] }));
     renderTab();
     expect(
       await screen.findByText(
         '1 category without an exchange rate is not in the total'
       )
     ).toBeInTheDocument();
+    expect(
+      screen.getByRole('progressbar', { name: 'Total' })
+    ).toBeInTheDocument();
+  });
+
+  it('hides the total when no limit has an exchange rate', async () => {
+    mock.onGet(REPORT).reply(
+      200,
+      makeReport({
+        categories: [noRate],
+        total: {
+          base_limit: 0,
+          carried_in: 0,
+          limit: 0,
+          spent: 0,
+          remaining: 0,
+          percent: null,
+        },
+      })
+    );
+    renderTab();
+    expect(
+      await screen.findByText(
+        'No total: none of the limits has an exchange rate'
+      )
+    ).toBeInTheDocument();
+    expect(screen.queryByText('Total')).not.toBeInTheDocument();
+    expect(screen.queryByRole('progressbar')).not.toBeInTheDocument();
+    expect(screen.queryByText(/not in the total/)).not.toBeInTheDocument();
+    expect(screen.getByText('Trip')).toBeInTheDocument();
   });
 
   it('shows spending outside limits', async () => {

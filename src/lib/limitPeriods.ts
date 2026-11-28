@@ -93,6 +93,16 @@ export function canGoNextLimitPeriod(
   return start <= limitPeriodStart(type, today);
 }
 
+/** `start`, unless it is past the period after today's: then today's period. */
+export function clampLimitPeriodStart(
+  type: LimitPeriodType,
+  start: string,
+  today: string
+): string {
+  const current = limitPeriodStart(type, today);
+  return start <= shiftLimitPeriod(type, current, 1) ? start : current;
+}
+
 /** Where the period starting at `start` sits relative to `today`. */
 export function periodTiming(
   type: LimitPeriodType,

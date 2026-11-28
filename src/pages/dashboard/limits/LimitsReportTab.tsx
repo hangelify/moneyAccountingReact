@@ -10,6 +10,7 @@ import { useCategoryLimitsQuery } from '@/hooks/useCategoryLimits';
 import { useLimitReport } from '@/hooks/useLimitReport';
 import { formatAmount } from '@/lib/format';
 import {
+  clampLimitPeriodStart,
   formatPeriod,
   limitPeriodStart,
   todayUtcIsoDate,
@@ -20,6 +21,7 @@ import type { LimitReport } from '@/types/limitReport';
 import { UnconvertedNote } from '../components/UnconvertedNote';
 import { LimitPeriodControls } from './LimitPeriodControls';
 import { LimitReportRow } from './LimitReportRow';
+import { ReportTotal } from './ReportTotal';
 import { sortReportCategories } from './limitLevel';
 import {
   defaultLimitType,
@@ -31,6 +33,17 @@ import {
 export function LimitsReportTab(): ReactElement {
   const hid = useActiveHouseholdId();
   return hid === null ? <Skeleton /> : <LimitsReport hid={hid} />;
+}
+
+/** The period to show for a URL date; one past the next period (e.g. a
+ *  hand-edited URL) falls back to today's. */
+function reportPeriod(
+  type: LimitPeriodType,
+  date: string | null
+): { type: LimitPeriodType; date: string } {
+  const today = todayUtcIsoDate();
+  const start = limitPeriodStart(type, date ?? today);
+  return { type, date: clampLimitPeriodStart(type, start, today) };
 }
 
 function LimitsReport({ hid }: { hid: string }): ReactElement | null {
@@ -47,13 +60,7 @@ function LimitsReport({ hid }: { hid: string }): ReactElement | null {
   const fallbackType = limitsQuery.isError ? 'MONTHLY' : null;
   const type: LimitPeriodType | null =
     parsed.type ?? (limits ? defaultLimitType(limits) : fallbackType);
-  const period =
-    type === null
-      ? null
-      : {
-          type,
-          date: limitPeriodStart(type, parsed.date ?? todayUtcIsoDate()),
-        };
+  const period = type === null ? null : reportPeriod(type, parsed.date);
   const start = period?.date ?? null;
 
   useEffect(() => {
@@ -141,7 +148,6 @@ function ReportBody({
   onRetry,
 }: ReportBodyProps): ReactElement {
   const { t, i18n } = useTranslation('limits');
-  const missing = report.categories.filter((c) => c.limit === null).length;
   return (
     <div
       className={cn(
@@ -167,17 +173,7 @@ function ReportBody({
               unconvertedLines={c.unconverted_lines}
             />
           ))}
-          <LimitReportRow
-            total
-            name={t('report.total')}
-            figures={report.total}
-            currency={report.currency}
-          />
-          {missing > 0 && (
-            <p className="text-sm text-muted-foreground">
-              {t('report.totalMissing', { count: missing })}
-            </p>
-          )}
+          <ReportTotal report={report} />
         </>
       )}
       {report.other_spent > 0 && (

@@ -77,6 +77,7 @@
     "total": "Total",
     "totalMissing_one": "{{count}} category without an exchange rate is not in the total",
     "totalMissing_other": "{{count}} categories without an exchange rate are not in the total",
+    "totalNone": "No total: none of the limits has an exchange rate",
     "other": "Spending in categories without limits: {{amount}}",
     "otherHint": "Categories with limits for another period are on their own tabs.",
     "emptyNone": "No limits yet",
