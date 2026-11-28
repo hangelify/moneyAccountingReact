@@ -87,7 +87,10 @@ function RowHeader({
         {href ? (
           <Link
             to={href}
-            className={cn(nameClass, 'underline-offset-4 hover:underline')}
+            className={cn(
+              nameClass,
+              'underline decoration-muted-foreground/50 underline-offset-4 hover:decoration-current'
+            )}
           >
             {name}
           </Link>

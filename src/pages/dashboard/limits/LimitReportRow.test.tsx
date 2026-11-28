@@ -174,6 +174,8 @@ describe('LimitReportRow', () => {
       'href',
       '/bills/confirmed?category_id=c1'
     );
+    // Visible as a link without hover (touch screens).
+    expect(screen.getByRole('link', { name: 'Food' })).toHaveClass('underline');
   });
 
   it('keeps the name as text without an href', () => {
