@@ -22,6 +22,21 @@ const Home = lazy(() =>
 const Dashboard = lazy(() =>
   import('@/pages/dashboard/Dashboard').then((m) => ({ default: m.Dashboard }))
 );
+const DashboardIndexRedirect = lazy(() =>
+  import('@/pages/dashboard/DashboardIndexRedirect').then((m) => ({
+    default: m.DashboardIndexRedirect,
+  }))
+);
+const LimitsReportTab = lazy(() =>
+  import('@/pages/dashboard/limits/LimitsReportTab').then((m) => ({
+    default: m.LimitsReportTab,
+  }))
+);
+const SpendingBreakdownCard = lazy(() =>
+  import('@/pages/dashboard/components/SpendingBreakdownCard').then((m) => ({
+    default: m.SpendingBreakdownCard,
+  }))
+);
 const Login = lazy(() =>
   import('@/pages/auth/Login').then((m) => ({ default: m.Login }))
 );
@@ -81,7 +96,12 @@ function App(): ReactElement {
         <Suspense fallback={<LoadingFallback />}>
           <Routes>
             <Route path="/" element={<Home />} />
-            <Route path="/dashboard" element={guard(<Dashboard />)} />
+            <Route path="/dashboard" element={guard(<Dashboard />)}>
+              <Route index element={<DashboardIndexRedirect />} />
+              <Route path="limits" element={<LimitsReportTab />} />
+              <Route path="spending" element={<SpendingBreakdownCard />} />
+              <Route path="*" element={<Navigate to="/dashboard" replace />} />
+            </Route>
             <Route path="/bills/review" element={guard(<NewBillReview />)} />
             <Route path="/bills/confirmed" element={guard(<ConfirmedBills />)}>
               <Route path=":id" element={<BillDetailRoute />} />

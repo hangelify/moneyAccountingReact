@@ -1,9 +1,13 @@
 import { describe, it, expect } from 'vitest';
 import {
   LIMIT_PERIOD_TYPES,
+  canGoNextLimitPeriod,
+  formatPeriod,
   limitPeriodEnd,
   limitPeriodStart,
   periodStartsBetween,
+  periodTiming,
+  shiftLimitPeriod,
   todayUtcIsoDate,
   type LimitPeriodType,
 } from './limitPeriods';
@@ -65,5 +69,57 @@ describe('todayUtcIsoDate', () => {
     expect(todayUtcIsoDate(new Date('2026-12-01T00:30:00+02:00'))).toBe(
       '2026-11-30'
     );
+  });
+});
+
+describe('formatPeriod', () => {
+  it.each([
+    ['MONTHLY', '2026-11-01', 'November 2026'],
+    ['QUARTERLY', '2026-10-01', 'Q4 2026'],
+    ['SEMI_ANNUAL', '2026-07-01', 'H2 2026'],
+    ['YEARLY', '2026-01-01', '2026'],
+  ] as const)('%s %s → %s', (type, start, label) => {
+    expect(formatPeriod(type, start, 'en')).toBe(label);
+  });
+});
+
+describe('period stepping', () => {
+  it('shiftLimitPeriod steps over year and half boundaries', () => {
+    expect(shiftLimitPeriod('MONTHLY', '2026-01-01', -1)).toBe('2025-12-01');
+    expect(shiftLimitPeriod('QUARTERLY', '2026-10-01', 1)).toBe('2027-01-01');
+    expect(shiftLimitPeriod('SEMI_ANNUAL', '2026-07-01', -1)).toBe(
+      '2026-01-01'
+    );
+    expect(shiftLimitPeriod('SEMI_ANNUAL', '2026-07-01', 1)).toBe('2027-01-01');
+    expect(shiftLimitPeriod('YEARLY', '2026-01-01', -1)).toBe('2025-01-01');
+  });
+
+  it('canGoNextLimitPeriod allows one period past the current one', () => {
+    expect(canGoNextLimitPeriod('MONTHLY', '2026-11-01', '2026-11-19')).toBe(
+      true
+    );
+    expect(canGoNextLimitPeriod('MONTHLY', '2026-12-01', '2026-11-19')).toBe(
+      false
+    );
+    expect(canGoNextLimitPeriod('MONTHLY', '2020-01-01', '2026-11-19')).toBe(
+      true
+    );
+  });
+
+  it('periodTiming', () => {
+    expect(periodTiming('MONTHLY', '2026-11-01', '2026-11-19')).toEqual({
+      kind: 'current',
+      daysLeft: 12,
+    });
+    expect(periodTiming('MONTHLY', '2026-11-01', '2026-11-30')).toEqual({
+      kind: 'current',
+      daysLeft: 1,
+    });
+    expect(periodTiming('MONTHLY', '2026-12-01', '2026-11-19')).toEqual({
+      kind: 'future',
+    });
+    expect(periodTiming('QUARTERLY', '2026-07-01', '2026-11-19')).toEqual({
+      kind: 'past',
+    });
   });
 });

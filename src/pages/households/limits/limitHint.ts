@@ -39,27 +39,3 @@ export function limitHint(
     },
   };
 }
-
-/** "November 2026", "Q4 2026", "H2 2026" or "2026". */
-export function formatPeriod(
-  type: LimitPeriodType,
-  isoStart: string,
-  lang: string
-): string {
-  const year = isoStart.slice(0, 4);
-  const month = Number(isoStart.slice(5, 7));
-  switch (type) {
-    case 'MONTHLY':
-      return new Intl.DateTimeFormat(lang, {
-        month: 'long',
-        year: 'numeric',
-        timeZone: 'UTC',
-      }).format(new Date(`${isoStart}T00:00:00Z`));
-    case 'QUARTERLY':
-      return `Q${String(Math.floor((month - 1) / 3) + 1)} ${year}`;
-    case 'SEMI_ANNUAL':
-      return `H${month < 7 ? '1' : '2'} ${year}`;
-    case 'YEARLY':
-      return year;
-  }
-}

@@ -9,6 +9,7 @@ import {
   useRemoveCategoryLimit,
   useSaveCategoryLimit,
 } from './useCategoryLimits';
+import { limitReportKey } from './useLimitReport';
 
 vi.mock('@/api/categoryLimits', () => ({
   categoryLimitsApi: {
@@ -80,6 +81,29 @@ describe('useSaveCategoryLimit', () => {
       OTHER,
       created,
     ]);
+  });
+
+  it('invalidates a cached limits report after a save', async () => {
+    const { client, wrapper } = setup();
+    const key = [
+      ...limitReportKey('hh-1'),
+      { type: 'MONTHLY', date: '2026-11-01' },
+    ];
+    client.setQueryData(key, { categories: [] });
+    vi.mocked(categoryLimitsApi.create).mockResolvedValue(
+      limit({ id: 'l3', category_id: 'c3' })
+    );
+    const { result } = renderHook(() => useSaveCategoryLimit('hh-1'), {
+      wrapper,
+    });
+
+    await result.current.mutateAsync({
+      categoryId: 'c3',
+      hasOpenLimit: false,
+      body: { period_type: 'MONTHLY', amount: 400 },
+    });
+
+    expect(client.getQueryState(key)?.isInvalidated).toBe(true);
   });
 
   it('PUTs when the category has an open limit and replaces it', async () => {

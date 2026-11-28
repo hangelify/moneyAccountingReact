@@ -1,5 +1,10 @@
 {
   "title": "Spending",
+  "tabs": {
+    "label": "Dashboard sections",
+    "limits": "Budget limits",
+    "spending": "Spending analysis"
+  },
   "period": {
     "week": "Week",
     "month": "Month",

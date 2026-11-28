@@ -11,8 +11,9 @@ import type {
   CategoryLimit,
   UpdateCategoryLimitRequest,
 } from '@/types/categoryLimits';
+import { limitReportKey } from './useLimitReport';
 
-/** Cache key of a household's limits; the HAN-29 report shares the prefix. */
+/** Cache key of a household's limits (the report has its own key). */
 export const categoryLimitsKey = (hid: string) =>
   ['households', hid, 'category-limits'] as const;
 
@@ -43,11 +44,12 @@ function storeLimit(
       ? list.map((l) => (l.category_id === saved.category_id ? saved : l))
       : [...list, saved]
   );
-  // Marks the report (same prefix) stale without refetching this list.
+  // Marks the list stale without refetching it; the report refetches if shown.
   void client.invalidateQueries({
     queryKey: categoryLimitsKey(hid),
     refetchType: 'none',
   });
+  void client.invalidateQueries({ queryKey: limitReportKey(hid) });
 }
 
 /** Refetches the limits (and the categories, after a 404) of `hid`. */
@@ -57,6 +59,7 @@ export function useRefreshCategoryLimits(
   const client = useQueryClient();
   return (withCategories) => {
     void client.invalidateQueries({ queryKey: categoryLimitsKey(hid) });
+    void client.invalidateQueries({ queryKey: limitReportKey(hid) });
     if (withCategories) {
       void client.invalidateQueries({
         queryKey: ['households', hid, 'categories'],

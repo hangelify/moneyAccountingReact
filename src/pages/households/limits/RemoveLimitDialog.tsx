@@ -7,9 +7,9 @@ import {
   useRefreshCategoryLimits,
   useRemoveCategoryLimit,
 } from '@/hooks/useCategoryLimits';
+import { formatLongDate } from '@/lib/format';
 import { limitPeriodEnd, todayUtcIsoDate } from '@/lib/limitPeriods';
 import type { CategoryLimit } from '@/types/categoryLimits';
-import { formatLongDate } from './formatDate';
 
 /** Confirms removing a limit, which lives to the end of its period. */
 export function RemoveLimitDialog({

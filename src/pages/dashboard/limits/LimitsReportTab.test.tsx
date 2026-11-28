@@ -1,0 +1,245 @@
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { MemoryRouter, useLocation, useNavigationType } from 'react-router-dom';
+import MockAdapter from 'axios-mock-adapter';
+import type { ReactElement } from 'react';
+import { apiClient } from '@/auth/apiClient';
+import { HouseholdTestProvider } from '@/test/household';
+import { makeReport, makeReportCategory } from '@/test/limitReport';
+import type { CategoryLimit } from '@/types/categoryLimits';
+import type { LimitPeriodType } from '@/lib/limitPeriods';
+import { LimitsReportTab } from './LimitsReportTab';
+
+const REPORT = '/households/hh-1/category-limits/report';
+const LIST = '/households/hh-1/category-limits';
+
+const limit = (type: LimitPeriodType): CategoryLimit => ({
+  id: 'l1',
+  category_id: 'c1',
+  category_name: 'Food',
+  category_archived: false,
+  period_type: type,
+  amount: 100,
+  currency: 'EUR',
+  effective_from: '2026-01-01',
+  effective_to: null,
+});
+
+function LocationProbe(): ReactElement {
+  const { search } = useLocation();
+  const navType = useNavigationType();
+  return (
+    <output data-testid="search" data-nav={navType}>
+      {search}
+    </output>
+  );
+}
+
+function renderTab(search = ''): QueryClient {
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(
+    <QueryClientProvider client={qc}>
+      <HouseholdTestProvider>
+        <MemoryRouter initialEntries={[`/dashboard/limits${search}`]}>
+          <LimitsReportTab />
+          <LocationProbe />
+        </MemoryRouter>
+      </HouseholdTestProvider>
+    </QueryClientProvider>
+  );
+  return qc;
+}
+
+const search = (): string => screen.getByTestId('search').textContent;
+const navType = (): string | null =>
+  screen.getByTestId('search').getAttribute('data-nav');
+
+describe('LimitsReportTab', () => {
+  let mock: MockAdapter;
+
+  const reportCalls = (): { params?: unknown }[] =>
+    mock.history.get.filter((r) => r.url === REPORT);
+
+  beforeEach(() => {
+    vi.useFakeTimers({
+      now: new Date('2026-11-19T12:00:00Z'),
+      toFake: ['Date'],
+    });
+    mock = new MockAdapter(apiClient);
+    mock.onGet(LIST).reply(200, [limit('MONTHLY')]);
+  });
+  afterEach(() => {
+    mock.restore();
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  it('defaults to the first type with limits and writes nothing to the URL', async () => {
+    mock.onGet(LIST).reply(200, [limit('QUARTERLY')]);
+    mock.onGet(REPORT).reply(200, makeReport({ period_type: 'QUARTERLY' }));
+    renderTab();
+    await screen.findByRole('progressbar', { name: 'Food' });
+    expect(screen.getByRole('tabpanel')).toHaveAccessibleName('Quarter');
+    expect(reportCalls()[0]?.params).toEqual({
+      period_type: 'QUARTERLY',
+      date: '2026-10-01',
+    });
+    expect(search()).toBe('');
+  });
+
+  it('normalises a mid-period date to the period start', async () => {
+    mock.onGet(REPORT).reply(200, makeReport());
+    renderTab('?date=2026-11-15');
+    await waitFor(() => {
+      expect(search()).toBe('?date=2026-11-01');
+    });
+    expect(navType()).toBe('REPLACE');
+    await screen.findByRole('progressbar', { name: 'Food' });
+    expect(reportCalls().at(-1)?.params).toEqual({
+      period_type: 'MONTHLY',
+      date: '2026-11-01',
+    });
+  });
+
+  it('drops an unknown type from the URL', async () => {
+    mock.onGet(REPORT).reply(200, makeReport());
+    renderTab('?type=WEEKLY');
+    await waitFor(() => {
+      expect(search()).toBe('');
+    });
+  });
+
+  it('writes both params when stepping to the previous period', async () => {
+    mock.onGet(REPORT).reply(200, makeReport());
+    renderTab();
+    await screen.findByRole('progressbar', { name: 'Food' });
+    fireEvent.click(screen.getByRole('button', { name: 'Previous period' }));
+    await waitFor(() => {
+      expect(search()).toBe('?type=MONTHLY&date=2026-10-01');
+    });
+  });
+
+  it('puts the worst row first', async () => {
+    mock.onGet(REPORT).reply(
+      200,
+      makeReport({
+        categories: [
+          makeReportCategory({ category_name: 'Food' }),
+          makeReportCategory({
+            category_id: 'c-rent',
+            category_name: 'Rent',
+            spent: 120,
+            remaining: -20,
+            percent: 120,
+          }),
+        ],
+      })
+    );
+    renderTab();
+    await screen.findByRole('progressbar', { name: 'Rent' });
+    expect(screen.getAllByRole('progressbar')[0]).toHaveAccessibleName('Rent');
+  });
+
+  it('counts categories missing from the total', async () => {
+    mock.onGet(REPORT).reply(
+      200,
+      makeReport({
+        categories: [
+          makeReportCategory({
+            limit: null,
+            remaining: null,
+            percent: null,
+            base_limit: null,
+            limit_currency: 'USD',
+          }),
+        ],
+      })
+    );
+    renderTab();
+    expect(
+      await screen.findByText(
+        '1 category without an exchange rate is not in the total'
+      )
+    ).toBeInTheDocument();
+  });
+
+  it('shows spending outside limits', async () => {
+    mock.onGet(REPORT).reply(200, makeReport({ other_spent: 30 }));
+    renderTab();
+    expect(
+      await screen.findByText('Spending in categories without limits: €30.00')
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/Categories with limits for another period/)
+    ).toBeInTheDocument();
+  });
+
+  it('shows the unconverted note', async () => {
+    mock.onGet(REPORT).reply(
+      200,
+      makeReport({
+        unconverted: [{ currency: 'USD', bill_count: 2, amount: 10 }],
+      })
+    );
+    renderTab();
+    expect(await screen.findByText(/US\$10\.00|\$10\.00/)).toBeInTheDocument();
+  });
+
+  it('invites to set limits when there are none', async () => {
+    mock.onGet(LIST).reply(200, []);
+    mock.onGet(REPORT).reply(200, makeReport({ categories: [] }));
+    renderTab();
+    expect(await screen.findByText('No limits yet')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Set limits' })).toHaveAttribute(
+      'href',
+      '/households/hh-1/limits'
+    );
+  });
+
+  it('says there are no limits for the period when other types have some', async () => {
+    mock.onGet(REPORT).reply(200, makeReport({ categories: [] }));
+    renderTab();
+    expect(
+      await screen.findByText('No monthly limits for November 2026')
+    ).toBeInTheDocument();
+  });
+
+  it('shows an error with retry', async () => {
+    mock.onGet(REPORT).replyOnce(500).onGet(REPORT).reply(200, makeReport());
+    renderTab();
+    expect(
+      await screen.findByText("Couldn't load limits for this period")
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    await screen.findByRole('progressbar', { name: 'Food' });
+    expect(reportCalls()).toHaveLength(2);
+  });
+
+  it('keeps the rows next to the banner when a refetch fails', async () => {
+    mock.onGet(REPORT).replyOnce(200, makeReport()).onGet(REPORT).reply(500);
+    const qc = renderTab();
+    await screen.findByRole('progressbar', { name: 'Food' });
+    await qc.invalidateQueries({ queryKey: ['households'] });
+    expect(
+      await screen.findByText("Couldn't load limits for this period")
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('progressbar', { name: 'Food' })
+    ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument();
+  });
+
+  it('falls back to monthly when the limits list fails', async () => {
+    mock.onGet(LIST).reply(500);
+    mock.onGet(REPORT).reply(200, makeReport({ categories: [] }));
+    renderTab();
+    expect(
+      await screen.findByText('No monthly limits for November 2026')
+    ).toBeInTheDocument();
+    expect(reportCalls()[0]?.params).toEqual({
+      period_type: 'MONTHLY',
+      date: '2026-11-01',
+    });
+  });
+});
