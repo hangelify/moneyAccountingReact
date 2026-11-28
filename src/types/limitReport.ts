@@ -8,6 +8,8 @@ export interface LimitReportFigures {
   remaining: number | null;
   percent: number | null;
   carried_in: number;
+  /** In the budget currency; null when there is no rate. */
+  base_limit: number | null;
 }
 
 export interface LimitReportCategory extends LimitReportFigures {
@@ -18,8 +20,6 @@ export interface LimitReportCategory extends LimitReportFigures {
   /** The limit version's amount, in `limit_currency`. */
   limit_amount: number;
   limit_currency: string;
-  /** In the budget currency; null when there is no rate. */
-  base_limit: number | null;
   carry_over: boolean;
   carry_incomplete: boolean;
   /** > 0: the spent figure is incomplete. */

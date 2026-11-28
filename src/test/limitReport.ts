@@ -10,7 +10,7 @@ export const makeReportCategory = (
   limit_amount: 100,
   limit_currency: 'EUR',
   base_limit: 100,
-  carry_over: false,
+  carry_over: true,
   carry_incomplete: false,
   unconverted_lines: 0,
   limit: 100,

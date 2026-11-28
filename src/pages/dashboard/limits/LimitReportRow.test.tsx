@@ -10,6 +10,7 @@ const figures = (o: Partial<LimitReportFigures>): LimitReportFigures => ({
   remaining: 60,
   percent: 40,
   carried_in: 0,
+  base_limit: 100,
   ...o,
 });
 
@@ -39,27 +40,73 @@ describe('LimitReportRow', () => {
     expect(bar.firstElementChild).toHaveClass('bg-success');
   });
 
-  it('shows the carry-over only when it is not zero', () => {
+  it('shows the breakdown only when the carry-over is not zero', () => {
     const { rerender } = render(
       <LimitReportRow
         name="Food"
         currency="EUR"
-        figures={figures({ carried_in: -10 })}
+        figures={figures({ limit: 90, base_limit: 100, carried_in: -10 })}
       />
     );
-    expect(screen.getByText('Includes carry-over -€10.00')).toBeInTheDocument();
+    expect(
+      screen.getByText('Limit €90.00 = base €100.00 + carry-over -€10.00')
+    ).toBeInTheDocument();
     rerender(
       <LimitReportRow
         name="Food"
         currency="EUR"
-        figures={figures({ carried_in: 20 })}
+        figures={figures({ limit: 120, base_limit: 100, carried_in: 20 })}
       />
     );
-    expect(screen.getByText('Includes carry-over +€20.00')).toBeInTheDocument();
+    expect(
+      screen.getByText('Limit €120.00 = base €100.00 + carry-over +€20.00')
+    ).toBeInTheDocument();
     rerender(
       <LimitReportRow name="Food" currency="EUR" figures={figures({})} />
     );
     expect(screen.queryByText(/carry-over/)).not.toBeInTheDocument();
+    rerender(
+      <LimitReportRow
+        name="Food"
+        currency="EUR"
+        figures={figures({
+          base_limit: null,
+          limit: null,
+          remaining: null,
+          percent: null,
+          carried_in: 5,
+        })}
+      />
+    );
+    expect(screen.queryByText(/carry-over/)).not.toBeInTheDocument();
+  });
+
+  it('shows the inaccurate carry-over note', () => {
+    render(
+      <LimitReportRow
+        name="Food"
+        currency="EUR"
+        carryIncomplete
+        figures={figures({})}
+      />
+    );
+    expect(
+      screen.getByText(
+        'Carry-over may be inaccurate: earlier periods have lines without an exchange rate'
+      )
+    ).toBeInTheDocument();
+  });
+
+  it('renders the footer', () => {
+    render(
+      <LimitReportRow
+        name="Food"
+        currency="EUR"
+        figures={figures({})}
+        footer={<p>footer here</p>}
+      />
+    );
+    expect(screen.getByText('footer here')).toBeInTheDocument();
   });
 
   it('shows a limit without an exchange rate and no bar', () => {
