@@ -53,3 +53,12 @@ export interface LimitReportParams {
   /** A period start (YYYY-MM-DD). */
   date: string;
 }
+
+/** Body of `PUT /category-limits/:categoryId/carry-over`. */
+export interface CarryOverRequest {
+  period_type: LimitPeriodType;
+  /** First day of the period to mark (YYYY-MM-DD). */
+  period_start: string;
+  /** false: the period's balance does not carry over to the next one. */
+  carry_over: boolean;
+}

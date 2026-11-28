@@ -4,6 +4,7 @@ import { apiClient } from '@/auth/apiClient';
 import { ApiError } from '@/auth/apiError';
 import type { CategoryLimit } from '@/types/categoryLimits';
 import type { LimitReport } from '@/types/limitReport';
+import { makeReportCategory } from '@/test/limitReport';
 import { categoryLimitsApi } from './categoryLimits';
 
 const limit = (overrides: Partial<CategoryLimit> = {}): CategoryLimit => ({
@@ -100,6 +101,22 @@ describe('categoryLimitsApi', () => {
     await expect(categoryLimitsApi.remove('hh-1', 'c1')).resolves.toEqual(
       ending
     );
+  });
+
+  it('setCarryOver PUTs the mark and returns the next period category', async () => {
+    const next = makeReportCategory({ limit: 90 });
+    mock
+      .onPut('/households/hh-1/category-limits/c1/carry-over')
+      .reply(200, next);
+    const body = {
+      period_type: 'MONTHLY',
+      period_start: '2026-10-01',
+      carry_over: false,
+    } as const;
+    await expect(
+      categoryLimitsApi.setCarryOver('hh-1', 'c1', body)
+    ).resolves.toEqual(next);
+    expect(JSON.parse(String(mock.history.put[0]?.data))).toEqual(body);
   });
 
   it('rejects a conflict with ApiError 409', async () => {
