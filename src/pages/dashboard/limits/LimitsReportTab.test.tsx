@@ -175,6 +175,39 @@ describe('LimitsReportTab', () => {
     expect(screen.getAllByRole('progressbar')[0]).toHaveAccessibleName('Rent');
   });
 
+  it('links each category row to its bills for the period', async () => {
+    mock.onGet(REPORT).reply(
+      200,
+      makeReport({
+        categories: [
+          makeReportCategory({ category_id: 'c-food', category_name: 'Food' }),
+          makeReportCategory({
+            category_id: 'c-old',
+            category_name: 'Old',
+            limit_id: 'l-old',
+            category_archived: true,
+          }),
+        ],
+        other_spent: 12,
+      })
+    );
+    renderTab();
+    const food = await screen.findByRole('link', { name: 'Food' });
+    expect(food).toHaveAttribute(
+      'href',
+      '/bills/confirmed?category_id=c-food&date_from=2026-11-01&date_to=2026-11-30'
+    );
+    expect(screen.getByRole('link', { name: 'Old' })).toHaveAttribute(
+      'href',
+      '/bills/confirmed?category_id=c-old&date_from=2026-11-01&date_to=2026-11-30'
+    );
+    // The total and "other spending" have no link (HAN-152).
+    const billLinks = screen
+      .getAllByRole('link')
+      .filter((a) => a.getAttribute('href')?.startsWith('/bills'));
+    expect(billLinks.map((a) => a.textContent)).toEqual(['Food', 'Old']);
+  });
+
   const noRate = makeReportCategory({
     category_id: 'c-trip',
     category_name: 'Trip',

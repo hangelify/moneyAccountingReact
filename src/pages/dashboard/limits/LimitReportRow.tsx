@@ -1,5 +1,6 @@
 import type { ReactElement, ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router-dom';
 import { formatAmount, formatSignedAmount } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import type { LimitReportFigures } from '@/types/limitReport';
@@ -20,6 +21,8 @@ interface LimitReportRowProps {
   footer?: ReactNode;
   /** The summary row: bold name, top border. */
   total?: boolean;
+  /** Where the name leads: the category's bills for the period. */
+  href?: string | undefined;
 }
 
 const FILL = {
@@ -66,6 +69,7 @@ interface RowHeaderProps {
   archived: boolean;
   total: boolean;
   percentText: string | null;
+  href: string | undefined;
 }
 
 function RowHeader({
@@ -73,12 +77,23 @@ function RowHeader({
   archived,
   total,
   percentText,
+  href,
 }: RowHeaderProps): ReactElement {
   const { t } = useTranslation('limits');
+  const nameClass = cn('truncate', total && 'font-bold');
   return (
     <div className="flex items-baseline justify-between gap-3">
       <span className="flex min-w-0 items-baseline gap-2">
-        <span className={cn('truncate', total && 'font-bold')}>{name}</span>
+        {href ? (
+          <Link
+            to={href}
+            className={cn(nameClass, 'underline-offset-4 hover:underline')}
+          >
+            {name}
+          </Link>
+        ) : (
+          <span className={nameClass}>{name}</span>
+        )}
         {archived && (
           <span className="shrink-0 rounded bg-muted px-1.5 py-0.5 text-xs text-muted-foreground">
             {t('row.archived')}
@@ -157,6 +172,7 @@ export function LimitReportRow({
   carryIncomplete = false,
   footer,
   total = false,
+  href,
 }: LimitReportRowProps): ReactElement {
   const { t, i18n } = useTranslation('limits');
   const money = (value: number, cur = currency): string =>
@@ -193,6 +209,7 @@ export function LimitReportRow({
         archived={archived}
         total={total}
         percentText={percentText}
+        href={href}
       />
 
       {showBar && (

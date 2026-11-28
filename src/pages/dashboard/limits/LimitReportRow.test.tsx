@@ -1,6 +1,7 @@
 import '@/i18n';
 import { describe, it, expect } from 'vitest';
 import { render, screen } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 import type { LimitReportFigures } from '@/types/limitReport';
 import { LimitReportRow } from './LimitReportRow';
 
@@ -156,5 +157,28 @@ describe('LimitReportRow', () => {
       />
     );
     expect(screen.getByText('Archived')).toBeInTheDocument();
+  });
+
+  it('links the name when given an href', () => {
+    render(
+      <MemoryRouter>
+        <LimitReportRow
+          name="Food"
+          currency="EUR"
+          figures={figures({})}
+          href="/bills/confirmed?category_id=c1"
+        />
+      </MemoryRouter>
+    );
+    expect(screen.getByRole('link', { name: 'Food' })).toHaveAttribute(
+      'href',
+      '/bills/confirmed?category_id=c1'
+    );
+  });
+
+  it('keeps the name as text without an href', () => {
+    render(<LimitReportRow name="Food" currency="EUR" figures={figures({})} />);
+    expect(screen.queryByRole('link')).toBeNull();
+    expect(screen.getByText('Food')).toBeInTheDocument();
   });
 });
