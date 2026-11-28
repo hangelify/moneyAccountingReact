@@ -332,11 +332,6 @@
       "count": 1
     }
   },
-  "src/hooks/useConfirmedBills.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 1
-    }
-  },
   "src/hooks/useConfirmedBillsFilters.test.tsx": {
     "@typescript-eslint/explicit-function-return-type": {
       "count": 1

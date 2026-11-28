@@ -6,6 +6,7 @@ export const BILLS_ENDPOINTS = {
   RETRY: (id: string): string => `/bills/${id}/retry`,
   DRAFT_IMAGE: (id: string): string => `/bills/drafts/${id}/image`,
   LIST: '/bills',
+  BY_CATEGORY: (id: string): string => `/bills/by-category/${id}`,
   DRAFTS: '/bills/drafts',
   DETAIL: (id: string): string => `/bills/${id}`,
   CONFIRM: (id: string): string => `/bills/${id}/confirm`,

@@ -181,6 +181,7 @@ describe('billsApi.list', () => {
     amount_max: null,
     currency: null,
     include_duplicates: false,
+    category_id: null,
   };
 
   it('GETs /bills with default page=1 and limit=20', async () => {
@@ -221,6 +222,7 @@ describe('billsApi.list', () => {
         amount_max: 500,
         currency: 'EUR',
         include_duplicates: false,
+        category_id: null,
       },
       2,
       20
@@ -254,6 +256,59 @@ describe('billsApi.list', () => {
       1,
       20
     );
+  });
+});
+
+describe('billsApi.listByCategory', () => {
+  let mock: MockAdapter;
+  beforeEach(() => {
+    mock = new MockAdapter(apiClient);
+  });
+  afterEach(() => {
+    mock.restore();
+  });
+
+  const filters: ConfirmedBillsFilters & { category_id: string } = {
+    date_from: '2026-10-01',
+    date_to: '2026-10-31',
+    market_names: [],
+    amount_min: null,
+    amount_max: null,
+    currency: null,
+    include_duplicates: false,
+    category_id: '11111111-2222-4333-8444-555555555555',
+  };
+
+  it('puts the category in the path and keeps it out of the query', async () => {
+    let url = '';
+    mock
+      .onGet(
+        '/households/h1/bills/by-category/11111111-2222-4333-8444-555555555555'
+      )
+      .reply((config) => {
+        url = apiClient.getUri(config);
+        return [
+          200,
+          {
+            data: [],
+            meta: { total: 0, page: 1, limit: 20, total_pages: 0 },
+            category: {
+              id: '11111111-2222-4333-8444-555555555555',
+              name: 'Еда',
+              archived: false,
+            },
+            category_total: 0,
+            household_currency: 'EUR',
+            unconverted_lines: 0,
+          },
+        ];
+      });
+    const r = await billsApi.listByCategory('h1', filters, 1, 20);
+    expect(r.category.name).toBe('Еда');
+    expect(url).toContain(
+      '/households/h1/bills/by-category/11111111-2222-4333-8444-555555555555?date_from=2026-10-01&date_to=2026-10-31&page=1&limit=20'
+    );
+    expect(url).not.toContain('category_id');
   });
 });
 

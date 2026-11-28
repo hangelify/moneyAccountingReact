@@ -17,6 +17,7 @@ describe('parseBillsSearchParams', () => {
         amount_max: null,
         currency: null,
         include_duplicates: false,
+        category_id: null,
       },
       page: 1,
       limit: 20,
@@ -40,6 +41,7 @@ describe('parseBillsSearchParams', () => {
         amount_max: 500,
         currency: 'EUR',
         include_duplicates: false,
+        category_id: null,
       },
       page: 2,
       limit: 50,
@@ -113,5 +115,37 @@ describe('parseBillsSearchParams include_duplicates', () => {
     const built = buildBillsQueryParams(filters, 1, 20);
     const sp = new URLSearchParams(built as Record<string, string>);
     expect(parseBillsSearchParams(sp).filters.include_duplicates).toBe(true);
+  });
+});
+
+describe('parseBillsSearchParams category_id', () => {
+  const ID = '11111111-2222-4333-8444-555555555555';
+
+  it('reads a UUID category_id', () => {
+    expect(
+      parseBillsSearchParams(p(`category_id=${ID}`)).filters.category_id
+    ).toBe(ID);
+  });
+
+  it('ignores a malformed category_id', () => {
+    expect(
+      parseBillsSearchParams(p('category_id=abc')).filters.category_id
+    ).toBeNull();
+  });
+
+  it('is null when absent', () => {
+    expect(parseBillsSearchParams(p('')).filters.category_id).toBeNull();
+  });
+
+  it('survives a build → parse round trip', () => {
+    const { filters } = parseBillsSearchParams(
+      p(`category_id=${ID}&date_from=2026-10-01`)
+    );
+    const built = buildBillsQueryParams(filters, 1, 20);
+    const back = parseBillsSearchParams(
+      new URLSearchParams(built as Record<string, string>)
+    );
+    expect(back.filters.category_id).toBe(ID);
+    expect(back.filters.date_from).toBe('2026-10-01');
   });
 });

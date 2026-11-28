@@ -24,6 +24,13 @@ function parseCurrency(v: string | null): Currency | null {
   return v in CURRENCY ? v : null;
 }
 
+const UUID_RE =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function parseUuid(v: string | null): string | null {
+  return v && UUID_RE.test(v) ? v : null;
+}
+
 function parsePositiveInt(v: string | null, fallback: number): number {
   if (!v) return fallback;
   const n = Number.parseInt(v, 10);
@@ -50,6 +57,7 @@ export function parseBillsSearchParams(sp: URLSearchParams): ParsedBillsSearch {
     amount_max,
     currency: parseCurrency(sp.get('currency')),
     include_duplicates: sp.get('include_duplicates') === 'true',
+    category_id: parseUuid(sp.get('category_id')),
   };
 
   const page = parsePositiveInt(sp.get('page'), DEFAULT_PAGE);

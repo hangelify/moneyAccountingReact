@@ -10,6 +10,7 @@ const empty: ConfirmedBillsFilters = {
   amount_max: null,
   currency: null,
   include_duplicates: false,
+  category_id: null,
 };
 
 describe('buildBillsQueryParams', () => {
@@ -103,6 +104,23 @@ describe('buildBillsQueryParams include_duplicates', () => {
     ).toBe('true');
     expect(buildBillsQueryParams(empty, 1, 20)).not.toHaveProperty(
       'include_duplicates'
+    );
+  });
+});
+
+describe('buildBillsQueryParams category_id', () => {
+  it('emits category_id when set', () => {
+    const out = buildBillsQueryParams(
+      { ...empty, category_id: '11111111-2222-4333-8444-555555555555' },
+      1,
+      20
+    );
+    expect(out.category_id).toBe('11111111-2222-4333-8444-555555555555');
+  });
+
+  it('omits category_id when null', () => {
+    expect(buildBillsQueryParams(empty, 1, 20)).not.toHaveProperty(
+      'category_id'
     );
   });
 });
