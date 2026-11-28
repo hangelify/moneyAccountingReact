@@ -327,5 +327,14 @@
     "saveFirst": "Save or cancel your changes first",
     "billGone": "This bill is no longer here",
     "selectNamed": "Select {{market}}, {{date}}, {{amount}}"
+  },
+  "category": {
+    "chip": "Category: {{name}}",
+    "unavailable": "Category unavailable",
+    "remove": "Remove category filter",
+    "total": "In {{name}}: {{amount}}",
+    "unconverted_one": "{{count}} line without an exchange rate is not in the total",
+    "unconverted_other": "{{count}} lines without an exchange rate are not in the total",
+    "share": "of which {{name}} {{amount}}"
   }
 }

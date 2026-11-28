@@ -20,9 +20,11 @@ import { cn } from '@/lib/utils';
 import type { CategoryLimit } from '@/types/categoryLimits';
 import type { LimitReport } from '@/types/limitReport';
 import { UnconvertedNote } from '../components/UnconvertedNote';
+import { billsLinkForCategory } from './billsLink';
 import { useCarryOverLine } from './useCarryOverLine';
 import { LimitPeriodControls } from './LimitPeriodControls';
 import { LimitReportRow } from './LimitReportRow';
+import { ReportSkeleton } from './ReportSkeleton';
 import { ReportTotal } from './ReportTotal';
 import { sortReportCategories } from './limitLevel';
 import {
@@ -34,7 +36,7 @@ import {
 /** Route element for `/dashboard/limits`. */
 export function LimitsReportTab(): ReactElement {
   const hid = useActiveHouseholdId();
-  return hid === null ? <Skeleton /> : <LimitsReport hid={hid} />;
+  return hid === null ? <ReportSkeleton /> : <LimitsReport hid={hid} />;
 }
 
 /** The period to show for a URL date; one past the next period (e.g. a
@@ -89,7 +91,7 @@ function LimitsReport({ hid }: { hid: string }): ReactElement | null {
 
   if (isHouseholdForbidden(query.error)) return null; // the provider redirects
   if (period === null || query.isPending) {
-    return <Skeleton />;
+    return <ReportSkeleton />;
   }
 
   const { type: ptype, date: pstart } = period;
@@ -181,6 +183,11 @@ function ReportBody({
               unconvertedLines={c.unconverted_lines}
               carryIncomplete={c.carry_incomplete}
               footer={carryLine(c)}
+              href={billsLinkForCategory(
+                c.category_id,
+                report.start,
+                report.end
+              )}
             />
           ))}
           <ReportTotal report={report} />
@@ -252,19 +259,6 @@ function ErrorBox({
       >
         {t('report.retry')}
       </Button>
-    </div>
-  );
-}
-
-function Skeleton(): ReactElement {
-  return (
-    <div className="flex animate-pulse flex-col gap-5" aria-busy="true">
-      {[0, 1, 2].map((i) => (
-        <div key={i} className="space-y-2">
-          <div className="h-4 w-1/3 rounded bg-muted" />
-          <div className="h-2 w-full rounded-full bg-muted" />
-        </div>
-      ))}
     </div>
   );
 }

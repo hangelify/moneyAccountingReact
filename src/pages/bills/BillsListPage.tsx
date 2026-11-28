@@ -3,8 +3,10 @@ import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
+import { CategoryHeader } from './components/CategoryHeader';
 import { ConfirmedBillsFilters } from './components/ConfirmedBillsFilters';
 import { Pagination } from './components/Pagination';
+import { categoryView } from './listCategory';
 import { useDetailOutlet } from './useDetailOutlet';
 import { useConfirmedBillsFilters } from '@/hooks/useConfirmedBillsFilters';
 import { useConfirmedBills } from '@/hooks/useConfirmedBills';
@@ -14,6 +16,7 @@ import {
 } from '@/contexts/HouseholdContext';
 import { buildBillsQueryParams } from '@/api/buildBillsQueryParams';
 import type { BillResponseDto } from '@/types/bills';
+import type { ListCategory } from '@/types/billsByCategory';
 import type { Household } from '@/types/households';
 import { MoveBillsDialog } from './move/MoveBillsDialog';
 import { MoveResultProvider, useMoveResult } from './move/MoveResultProvider';
@@ -35,11 +38,13 @@ export interface BillsListPageProps {
   // Replaces the default "no bills yet" state when nothing is filtered.
   emptyNoBills?: ReactNode;
   // Renders the current page of bills; openBill opens the nested detail route.
-  // `selection` is set only while bills are being picked.
+  // `selection` is set only while bills are being picked; `category` only on
+  // the by-category list.
   renderBills: (
     bills: BillResponseDto[],
     openBill: (id: string) => void,
-    selection?: BillSelectionView
+    selection?: BillSelectionView,
+    category?: ListCategory
   ) => ReactElement;
 }
 
@@ -105,11 +110,17 @@ function BillsListPageBody({
     !!filters.currency ||
     filters.market_names.length > 0 ||
     filters.amount_min != null ||
-    filters.amount_max != null;
+    filters.amount_max != null ||
+    !!filters.category_id;
+
+  const category = categoryView(filters.category_id, q);
+  // A category of another budget lists nothing, without an error.
+  const data = category?.unavailable ? undefined : q.data;
+  const isEmpty = category?.unavailable === true || data?.data.length === 0;
 
   const { outlet, pageMode, openBill } = useDetailOutlet();
 
-  const bills = q.data?.data ?? [];
+  const bills = data?.data ?? [];
   const movable = bills.filter(isMovableBill);
   const canSelect = households.length > 1 && movable.length > 0;
   const pickedCount = movable.filter((b) =>
@@ -167,6 +178,13 @@ function BillsListPageBody({
           onClear={clearFilters}
         />
 
+        {category && (
+          <CategoryHeader
+            view={category}
+            onRemove={() => setFilters({ ...filters, category_id: null })}
+          />
+        )}
+
         {canSelect && (
           <div className="flex justify-end">
             <Button
@@ -185,7 +203,7 @@ function BillsListPageBody({
           </p>
         )}
 
-        {q.isError && (
+        {q.isError && !category?.unavailable && (
           <div className="flex items-center gap-2">
             <p className="text-sm text-destructive">
               {t('confirmed.table.loadError')}
@@ -200,9 +218,9 @@ function BillsListPageBody({
           </div>
         )}
 
-        {q.data?.data.length === 0 && !hasActiveFilters && emptyNoBills}
+        {isEmpty && !hasActiveFilters && emptyNoBills}
 
-        {q.data?.data.length === 0 && (hasActiveFilters || !emptyNoBills) && (
+        {isEmpty && (hasActiveFilters || !emptyNoBills) && (
           <div className="flex flex-col items-start gap-3 rounded-lg border bg-card p-6">
             <p className="text-sm">
               {hasActiveFilters
@@ -221,10 +239,10 @@ function BillsListPageBody({
           </div>
         )}
 
-        {q.data && q.data.data.length > 0 && (
+        {data && data.data.length > 0 && (
           <>
-            {renderBills(q.data.data, openBill, selectionView)}
-            <Pagination meta={q.data.meta} onPageChange={setPage} />
+            {renderBills(data.data, openBill, selectionView, category?.rows)}
+            <Pagination meta={data.meta} onPageChange={setPage} />
           </>
         )}
 

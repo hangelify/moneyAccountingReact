@@ -10,6 +10,8 @@ export interface ConfirmedBillsFilters {
   currency: Currency | null;
   // Widens the list to duplicates; the API accepts only 'true' or 'false'.
   include_duplicates: boolean;
+  // Set only by a link from the limits report; selects the by-category list.
+  category_id: string | null;
 }
 
 export type BillsQueryParams = Record<string, string | string[]>;
@@ -35,6 +37,7 @@ export function buildBillsQueryParams(
 
   if (filters.currency) out.currency = filters.currency;
   if (filters.include_duplicates) out.include_duplicates = 'true';
+  if (filters.category_id) out.category_id = filters.category_id;
 
   const safePage = Math.max(1, Math.floor(page) || 1);
   const safeLimit = Math.min(MAX_LIMIT, Math.max(1, Math.floor(limit) || 1));

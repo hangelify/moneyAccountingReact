@@ -4,10 +4,12 @@ import { AlertTriangle, Copy } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { HouseholdAmount } from '@/components/currency/HouseholdAmount';
 import type { BillResponseDto, DraftBillDto } from '@/types/bills';
+import type { ListCategory } from '@/types/billsByCategory';
 import {
   selectBillLabel,
   type BillSelectionView,
 } from '../move/useBillSelection';
+import { BillCategoryShare } from './CategoryShare';
 import { SelectMark } from './SelectMark';
 
 // A confirmed summary, or a draft with its receipt fields and items.
@@ -21,6 +23,8 @@ export interface BillCardProps {
   onClick: (id: string) => void;
   // Set while bills are being picked: a click toggles instead of opening.
   selection?: BillSelectionView | undefined;
+  // Set on the by-category list: the card shows the category's share.
+  category?: ListCategory | undefined;
 }
 
 const badgeClass =
@@ -30,6 +34,7 @@ export function BillCard({
   bill,
   onClick,
   selection,
+  category,
 }: BillCardProps): ReactElement {
   const { t } = useTranslation('bills');
   const itemsCount = bill.items_count ?? bill.items?.length;
@@ -71,15 +76,7 @@ export function BillCard({
           {bill.bill_date.slice(0, 10)}
         </span>
       </div>
-      <div className="flex items-baseline gap-1.5">
-        <span className="font-mono text-xl font-semibold">
-          {bill.total_amount.toFixed(2)}
-        </span>
-        {bill.currency && (
-          <span className="text-sm text-muted-foreground">{bill.currency}</span>
-        )}
-      </div>
-      <HouseholdAmount bill={bill} className="-mt-2 text-sm" />
+      <BillCardAmounts bill={bill} category={category} />
       <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
         {itemsCount != null && (
           <span>{t('cards.itemsCount', { count: itemsCount })}</span>
@@ -104,5 +101,34 @@ export function BillCard({
         )}
       </div>
     </button>
+  );
+}
+
+// The bill's total, its household amount and, on the by-category list, the
+// category's share.
+function BillCardAmounts({
+  bill,
+  category,
+}: {
+  bill: BillCardBill;
+  category: ListCategory | undefined;
+}): ReactElement {
+  return (
+    <>
+      <div className="flex items-baseline gap-1.5">
+        <span className="font-mono text-xl font-semibold">
+          {bill.total_amount.toFixed(2)}
+        </span>
+        {bill.currency && (
+          <span className="text-sm text-muted-foreground">{bill.currency}</span>
+        )}
+      </div>
+      <HouseholdAmount bill={bill} className="-mt-2 text-sm" />
+      <BillCategoryShare
+        bill={bill}
+        category={category}
+        className="-mt-2 text-sm"
+      />
+    </>
   );
 }

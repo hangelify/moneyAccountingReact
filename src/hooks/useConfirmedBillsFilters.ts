@@ -24,6 +24,7 @@ const EMPTY: ConfirmedBillsFilters = {
   amount_max: null,
   currency: null,
   include_duplicates: false,
+  category_id: null,
 };
 
 export function useConfirmedBillsFilters(): UseConfirmedBillsFiltersResult {

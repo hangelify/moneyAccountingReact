@@ -15,6 +15,7 @@ import type {
   ParsePhotoResponse,
   UpdateBillRequest,
 } from '@/types/bills';
+import type { BillsByCategoryResponse } from '@/types/billsByCategory';
 import type { Paginated } from '@/types/pagination';
 import type { AxiosRequestConfig } from 'axios';
 import {
@@ -112,6 +113,28 @@ export const billsApi = {
       householdPath(hid, BILLS_ENDPOINTS.LIST),
       {
         params: buildBillsQueryParams(filters, page, limit),
+        paramsSerializer: billsParamsSerializer,
+      }
+    );
+    return data;
+  },
+
+  // Takes the category from filters.category_id: it goes in the path, never
+  // in the query.
+  listByCategory: async (
+    hid: string,
+    filters: ConfirmedBillsFilters & { category_id: string },
+    page: number,
+    limit: number
+  ): Promise<BillsByCategoryResponse> => {
+    const { data } = await apiClient.get<BillsByCategoryResponse>(
+      householdPath(hid, BILLS_ENDPOINTS.BY_CATEGORY(filters.category_id)),
+      {
+        params: buildBillsQueryParams(
+          { ...filters, category_id: null },
+          page,
+          limit
+        ),
         paramsSerializer: billsParamsSerializer,
       }
     );

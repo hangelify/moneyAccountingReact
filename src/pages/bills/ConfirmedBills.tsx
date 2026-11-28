@@ -9,11 +9,12 @@ export function ConfirmedBills(): ReactElement {
     <BillsListPage
       listPath="/bills/confirmed"
       title={t('confirmed.title')}
-      renderBills={(bills, openBill, selection) => (
+      renderBills={(bills, openBill, selection, category) => (
         <ConfirmedBillsTable
           bills={bills}
           onRowClick={openBill}
           selection={selection}
+          category={category}
         />
       )}
     />

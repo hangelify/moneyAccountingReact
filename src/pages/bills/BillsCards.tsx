@@ -28,11 +28,12 @@ export function BillsCards(): ReactElement {
           </div>
         ) : undefined
       }
-      renderBills={(bills, openBill, selection) => (
+      renderBills={(bills, openBill, selection, category) => (
         <BillCardGrid
           bills={bills}
           onCardClick={openBill}
           selection={selection}
+          category={category}
         />
       )}
     />
