@@ -10,6 +10,7 @@ import { useCategoryLimitsQuery } from '@/hooks/useCategoryLimits';
 import { useLimitReport } from '@/hooks/useLimitReport';
 import { formatAmount } from '@/lib/format';
 import {
+  clampLimitPeriodStart,
   formatPeriod,
   limitPeriodStart,
   todayUtcIsoDate,
@@ -34,6 +35,17 @@ export function LimitsReportTab(): ReactElement {
   return hid === null ? <Skeleton /> : <LimitsReport hid={hid} />;
 }
 
+/** The period to show for a URL date; one past the next period (e.g. a
+ *  hand-edited URL) falls back to today's. */
+function reportPeriod(
+  type: LimitPeriodType,
+  date: string | null
+): { type: LimitPeriodType; date: string } {
+  const today = todayUtcIsoDate();
+  const start = limitPeriodStart(type, date ?? today);
+  return { type, date: clampLimitPeriodStart(type, start, today) };
+}
+
 function LimitsReport({ hid }: { hid: string }): ReactElement | null {
   const { t, i18n } = useTranslation('limits');
   const [searchParams, setSearchParams] = useSearchParams();
@@ -48,13 +60,7 @@ function LimitsReport({ hid }: { hid: string }): ReactElement | null {
   const fallbackType = limitsQuery.isError ? 'MONTHLY' : null;
   const type: LimitPeriodType | null =
     parsed.type ?? (limits ? defaultLimitType(limits) : fallbackType);
-  const period =
-    type === null
-      ? null
-      : {
-          type,
-          date: limitPeriodStart(type, parsed.date ?? todayUtcIsoDate()),
-        };
+  const period = type === null ? null : reportPeriod(type, parsed.date);
   const start = period?.date ?? null;
 
   useEffect(() => {

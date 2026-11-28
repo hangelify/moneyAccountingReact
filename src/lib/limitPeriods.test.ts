@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
   LIMIT_PERIOD_TYPES,
   canGoNextLimitPeriod,
+  clampLimitPeriodStart,
   formatPeriod,
   limitPeriodEnd,
   limitPeriodStart,
@@ -103,6 +104,25 @@ describe('period stepping', () => {
     );
     expect(canGoNextLimitPeriod('MONTHLY', '2020-01-01', '2026-11-19')).toBe(
       true
+    );
+  });
+
+  it('clampLimitPeriodStart keeps up to the next period, else the current one', () => {
+    const today = '2026-11-19';
+    expect(clampLimitPeriodStart('MONTHLY', '2026-12-01', today)).toBe(
+      '2026-12-01'
+    );
+    expect(clampLimitPeriodStart('MONTHLY', '2027-01-01', today)).toBe(
+      '2026-11-01'
+    );
+    expect(clampLimitPeriodStart('MONTHLY', '2020-01-01', today)).toBe(
+      '2020-01-01'
+    );
+    expect(clampLimitPeriodStart('YEARLY', '2027-01-01', today)).toBe(
+      '2027-01-01'
+    );
+    expect(clampLimitPeriodStart('YEARLY', '2028-01-01', today)).toBe(
+      '2026-01-01'
     );
   });
 

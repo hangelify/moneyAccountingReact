@@ -102,11 +102,36 @@ describe('LimitsReportTab', () => {
     });
   });
 
-  it('drops an unknown type from the URL', async () => {
+  it('pulls a far-future date back to the current period', async () => {
     mock.onGet(REPORT).reply(200, makeReport());
-    renderTab('?type=WEEKLY');
+    renderTab('?type=MONTHLY&date=2099-01-01');
     await waitFor(() => {
-      expect(search()).toBe('');
+      expect(search()).toBe('?type=MONTHLY&date=2026-11-01');
+    });
+    expect(navType()).toBe('REPLACE');
+    await screen.findByRole('progressbar', { name: 'Food' });
+    expect(reportCalls().map((r) => r.params)).not.toContainEqual(
+      expect.objectContaining({ date: '2099-01-01' })
+    );
+  });
+
+  it.each([
+    [
+      'pulls a far-future date back without a type',
+      '?date=2099-01-01',
+      '?date=2026-11-01',
+    ],
+    [
+      'keeps a date in the next period',
+      '?type=MONTHLY&date=2026-12-15',
+      '?type=MONTHLY&date=2026-12-01',
+    ],
+    ['drops an unknown type from the URL', '?type=WEEKLY', ''],
+  ])('%s', async (_name, from, to) => {
+    mock.onGet(REPORT).reply(200, makeReport());
+    renderTab(from);
+    await waitFor(() => {
+      expect(search()).toBe(to);
     });
   });
 
