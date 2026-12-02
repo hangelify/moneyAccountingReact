@@ -38,10 +38,17 @@
     "until": "until {{date}}",
     "otherCurrency": "Changing it will use {{currency}}",
     "archived": "Archived",
+    "expired": "Limit no longer applies",
     "set": "Set limit",
     "setLabel": "Set limit for {{name}}",
     "editLabel": "Edit limit for {{name}}",
     "removeLabel": "Remove limit for {{name}}"
+  },
+  "history": {
+    "toggle": "History",
+    "toggleLabel": "Limit history for {{name}}",
+    "since": "Since {{month}}",
+    "gap": "No limit"
   },
   "remove": {
     "title": "Remove the limit for “{{name}}”?",
