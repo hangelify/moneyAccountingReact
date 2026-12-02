@@ -65,6 +65,8 @@ const cat = (
   carry_over: true,
   carry_incomplete: false,
   unconverted_lines: 0,
+  carries_to: null,
+  carried_from: null,
   ...fig(over),
 });
 

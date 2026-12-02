@@ -107,7 +107,7 @@ export function useRemoveCategoryLimit(
 export interface SetCarryOverVars {
   categoryId: string;
   body: CarryOverRequest;
-  /** formatPeriod(...) of the period after body.period_start, for the toast. */
+  /** formatPeriod(...) of the marked period's `carries_to`, for the toast. */
   nextLabel: string;
   /** Budget currency, for the toast amount. */
   currency: string;

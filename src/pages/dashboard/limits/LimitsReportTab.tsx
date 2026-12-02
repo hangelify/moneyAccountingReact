@@ -16,7 +16,6 @@ import {
   type LimitPeriodType,
 } from '@/lib/limitPeriods';
 import { cn } from '@/lib/utils';
-import type { CategoryLimit } from '@/types/categoryLimits';
 import type { LimitReport } from '@/types/limitReport';
 import { UnconvertedNote } from '../components/UnconvertedNote';
 import { billsLinkForCategory } from './billsLink';
@@ -120,7 +119,6 @@ function LimitsReport({ hid }: { hid: string }): ReactElement | null {
           <ReportBody
             report={query.data}
             hid={hid}
-            limits={limits}
             emptyText={emptyText}
             stale={query.isPlaceholderData}
             failed={query.isError}
@@ -137,8 +135,6 @@ function LimitsReport({ hid }: { hid: string }): ReactElement | null {
 interface ReportBodyProps {
   report: LimitReport;
   hid: string;
-  /** Limits in force today; undefined while loading or after an error. */
-  limits: CategoryLimit[] | undefined;
   /** Null when the budget has no limits at all. */
   emptyText: string | null;
   stale: boolean;
@@ -149,13 +145,12 @@ interface ReportBodyProps {
 function ReportBody({
   report,
   hid,
-  limits,
   emptyText,
   stale,
   failed,
   onRetry,
 }: ReportBodyProps): ReactElement {
-  const carryLine = useCarryOverLine(report, hid, limits);
+  const carryLine = useCarryOverLine(report, hid);
 
   return (
     <div

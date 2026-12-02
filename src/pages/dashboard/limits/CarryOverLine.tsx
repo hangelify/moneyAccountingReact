@@ -9,11 +9,9 @@ export interface CarryOverLineProps {
   carryOver: boolean;
   /** periodTiming(...).kind of the report period; never 'future'. */
   timing: 'past' | 'current';
-  /** formatPeriod of the next period of the same type. */
-  nextLabel: string;
+  /** formatPeriod of `carries_to`; null: the chain ends with this period. */
+  nextLabel: string | null;
   currency: string;
-  /** The limit ends with this (current) period — DELETE set the mark. */
-  removed: boolean;
   pending: boolean;
   onToggle: (carryOver: boolean) => void;
 }
@@ -26,13 +24,19 @@ export function CarryOverLine({
   timing,
   nextLabel,
   currency,
-  removed,
   pending,
   onToggle,
 }: CarryOverLineProps): ReactElement | null {
   const { t, i18n } = useTranslation('limits');
   // Nothing to carry and nothing to undo.
   if (carryOver && (remaining === null || remaining === 0)) return null;
+
+  // Nowhere to carry to: toggling the mark would change nothing.
+  if (nextLabel === null) {
+    return (
+      <div className="text-sm text-muted-foreground">{t('carry.ends')}</div>
+    );
+  }
 
   let text: string;
   if (carryOver && remaining !== null) {
@@ -41,9 +45,7 @@ export function CarryOverLine({
       period: nextLabel,
     });
   } else {
-    text = removed
-      ? t('carry.removed')
-      : t('carry.stopped', { period: nextLabel });
+    text = t('carry.stopped', { period: nextLabel });
   }
 
   return (

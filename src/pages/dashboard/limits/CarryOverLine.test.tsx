@@ -10,7 +10,6 @@ const props = (o: Partial<CarryOverLineProps> = {}): CarryOverLineProps => ({
   timing: 'past',
   nextLabel: 'December 2026',
   currency: 'EUR',
-  removed: false,
   pending: false,
   onToggle: vi.fn(),
   ...o,
@@ -50,14 +49,25 @@ describe('CarryOverLine', () => {
     expect(p.onToggle).toHaveBeenCalledWith(true);
   });
 
-  it('removed limit text', () => {
-    render(<CarryOverLine {...props({ carryOver: false, removed: true })} />);
-    expect(
-      screen.getByText("Limit removed — the balance won't carry over")
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole('button', { name: 'Carry over the balance of Food' })
-    ).toBeInTheDocument();
+  it('no next period: says so, without a button', () => {
+    const { rerender } = render(
+      <CarryOverLine {...props({ nextLabel: null })} />
+    );
+    const text = "Balance won't carry over — the limit ends with this period";
+    expect(screen.getByText(text)).toBeInTheDocument();
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
+    rerender(
+      <CarryOverLine {...props({ nextLabel: null, carryOver: false })} />
+    );
+    expect(screen.getByText(text)).toBeInTheDocument();
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
+  });
+
+  it('no next period and nothing to carry renders nothing', () => {
+    const { container } = render(
+      <CarryOverLine {...props({ nextLabel: null, remaining: 0 })} />
+    );
+    expect(container).toBeEmptyDOMElement();
   });
 
   it('renders nothing with nothing to carry', () => {

@@ -378,6 +378,7 @@ describe('LimitsReportTab', () => {
             spent: 110,
             remaining: -10,
             percent: 110,
+            carries_to: { period_type: 'MONTHLY', period_start: '2026-11-01' },
             ...o,
           }),
         ],
@@ -435,23 +436,58 @@ describe('LimitsReportTab', () => {
       ).not.toBeInTheDocument();
     });
 
-    it('removed limit in the current period', async () => {
-      mock.onGet(LIST).reply(200, [
-        {
-          ...limit('MONTHLY'),
-          category_id: 'c-food',
-          effective_to: '2026-12-01',
-        },
-      ]);
-      mock.onGet(REPORT).reply(200, november({ carry_over: false }));
-      renderTab('?type=MONTHLY&date=2026-11-01');
+    it('month to quarter: labels the next period by its own type', async () => {
+      mock.onGet(REPORT).reply(
+        200,
+        makeReport({
+          start: '2026-09-01',
+          end: '2026-10-01',
+          categories: [
+            makeReportCategory({
+              spent: 110,
+              remaining: -10,
+              percent: 110,
+              carries_to: {
+                period_type: 'QUARTERLY',
+                period_start: '2026-10-01',
+              },
+            }),
+          ],
+        })
+      );
+      mock.onPut(PUT).reply(200, makeReportCategory({ limit: 290 }));
+      renderTab('?type=MONTHLY&date=2026-09-01');
       expect(
-        await screen.findByText("Limit removed — the balance won't carry over")
+        await screen.findByText('Balance -€10.00 carries over to Q4 2026')
       ).toBeInTheDocument();
+      fireEvent.click(
+        screen.getByRole('button', {
+          name: "Don't carry over the balance of Food",
+        })
+      );
+      await waitFor(() => {
+        expect(vi.mocked(toast).mock.calls.map((c) => c[0].title)).toEqual([
+          'Q4 2026 limit: €290.00',
+        ]);
+      });
     });
 
-    it("without the limits list the marked row says won't carry over", async () => {
-      mock.onGet(LIST).reply(500);
+    it('no next period: no carry action', async () => {
+      mock
+        .onGet(REPORT)
+        .reply(200, november({ carry_over: false, carries_to: null }));
+      renderTab('?type=MONTHLY&date=2026-11-01');
+      expect(
+        await screen.findByText(
+          "Balance won't carry over — the limit ends with this period"
+        )
+      ).toBeInTheDocument();
+      expect(
+        screen.queryByRole('button', { name: /carry over the balance/i })
+      ).not.toBeInTheDocument();
+    });
+
+    it('marked row with a next period offers to resume', async () => {
       mock.onGet(REPORT).reply(200, november({ carry_over: false }));
       renderTab('?type=MONTHLY&date=2026-11-01');
       expect(

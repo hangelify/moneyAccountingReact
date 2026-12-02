@@ -4,39 +4,30 @@ import { useSetCarryOver } from '@/hooks/useCategoryLimits';
 import {
   formatPeriod,
   periodTiming,
-  shiftLimitPeriod,
   todayUtcIsoDate,
 } from '@/lib/limitPeriods';
-import type { CategoryLimit } from '@/types/categoryLimits';
 import type { LimitReport, LimitReportCategory } from '@/types/limitReport';
 import { CarryOverLine } from './CarryOverLine';
 
 /** Builds the carry-over line (with its mutation) for a report's categories;
- *  null in future periods, which the server refuses to mark. */
+ *  null in future periods, which the server refuses to mark. The next period
+ *  comes from the server (`carries_to`) and may be of another type. */
 export function useCarryOverLine(
   report: LimitReport,
-  hid: string,
-  /** Limits in force today; undefined while loading or after an error. */
-  limits: CategoryLimit[] | undefined
+  hid: string
 ): (c: LimitReportCategory) => ReactElement | null {
   const { i18n } = useTranslation('limits');
   const carry = useSetCarryOver(hid);
   const type = report.period_type;
   const timing = periodTiming(type, report.start, todayUtcIsoDate()).kind;
-  const nextLabel = formatPeriod(
-    type,
-    shiftLimitPeriod(type, report.start, 1),
-    i18n.language
-  );
 
   return (c) => {
     if (timing === 'future') return null;
-    // DELETE marks the current period; the list tells it ends with it.
-    const removed =
-      timing === 'current' &&
-      limits?.some(
-        (l) => l.category_id === c.category_id && l.effective_to === report.end
-      ) === true;
+    const next = c.carries_to;
+    const nextLabel =
+      next === null
+        ? null
+        : formatPeriod(next.period_type, next.period_start, i18n.language);
     return (
       <CarryOverLine
         categoryName={c.category_name}
@@ -45,11 +36,12 @@ export function useCarryOverLine(
         timing={timing}
         nextLabel={nextLabel}
         currency={report.currency}
-        removed={removed}
         pending={
           carry.isPending && carry.variables.categoryId === c.category_id
         }
         onToggle={(carryOver) => {
+          // CarryOverLine offers no toggle without a next period.
+          if (nextLabel === null) return;
           carry.mutate({
             categoryId: c.category_id,
             body: {
