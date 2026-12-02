@@ -3,7 +3,13 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
+import {
+  MemoryRouter,
+  Route,
+  Routes,
+  useLocation,
+  useNavigate,
+} from 'react-router-dom';
 import MockAdapter from 'axios-mock-adapter';
 import type { ReactElement } from 'react';
 import { apiClient } from '@/auth/apiClient';
@@ -26,6 +32,15 @@ function Location(): ReactElement {
   return <output data-testid="location">{useLocation().search}</output>;
 }
 
+function Back(): ReactElement {
+  const navigate = useNavigate();
+  return (
+    <button type="button" onClick={() => void navigate(-1)}>
+      back
+    </button>
+  );
+}
+
 const currentSearch = (): URLSearchParams =>
   new URLSearchParams(screen.getByTestId('location').textContent);
 
@@ -38,6 +53,7 @@ function renderAt(url: string, page: ReactElement = <ConfirmedBills />): void {
       <HouseholdTestProvider value={makeHouseholdValue()}>
         <MemoryRouter initialEntries={[url]}>
           <Location />
+          <Back />
           <Routes>
             <Route path="/bills/confirmed" element={page} />
             <Route path="/bills" element={page} />
@@ -131,6 +147,7 @@ describe('bills list filtered by category', () => {
     );
     const sp = currentSearch();
     expect(sp.get('category_id')).toBeNull();
+    expect(sp.get('outside_limits')).toBeNull();
     expect(sp.get('date_from')).toBe('2026-10-01');
     expect(sp.get('date_to')).toBe('2026-10-31');
     expect(sp.getAll('market_names')).toEqual(['Lidl']);
@@ -140,6 +157,37 @@ describe('bills list filtered by category', () => {
       mock.history.get.some((r) => r.url === '/households/hh-1/bills')
     ).toBe(true);
     expect(screen.queryByText(/Category/)).toBeNull();
+  });
+
+  // HAN-153 item 3b: rows of the unsliced list never show under the chip.
+  it('back to the category hides the unsliced rows while loading', async () => {
+    let calls = 0;
+    const pending: { answer?: (r: [number, unknown]) => void } = {};
+    mock.onGet(BY_CAT).reply(() => {
+      calls += 1;
+      if (calls === 1) return byCategory();
+      return new Promise<[number, unknown]>((resolve) => {
+        pending.answer = resolve;
+      });
+    });
+    mock.onGet('/households/hh-1/bills').reply(200, {
+      data: [{ ...bill('p', null), description: 'Plain bill' }],
+      meta: { total: 1, page: 1, limit: 20, total_pages: 1 },
+    });
+    renderAt(START);
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Remove category filter' })
+    );
+    expect(await screen.findByText('Plain bill')).toBeVisible();
+
+    await userEvent.click(screen.getByRole('button', { name: 'back' }));
+    expect(await screen.findByText('Category: …')).toBeVisible();
+    expect(screen.queryByText('Plain bill')).toBeNull();
+    expect(screen.getByText('Loading bill…')).toBeVisible();
+
+    pending.answer?.(byCategory());
+    expect(await screen.findByText('In Food: €42.34')).toBeVisible();
+    expect(screen.queryByText('Loading bill…')).toBeNull();
   });
 
   it('a 404 shows "Category unavailable" and an empty list, no toast', async () => {

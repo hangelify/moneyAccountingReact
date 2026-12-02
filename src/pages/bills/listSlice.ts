@@ -136,3 +136,19 @@ export function listSlice(
   if (!f) return null;
   return sliceView('outside_limits', f, outsideSlice(f, q.data), q);
 }
+
+/**
+ * What the list shows. A sliced list shows only its own response: never the
+ * placeholder rows of another list (it is loading instead), and nothing for a
+ * category of another budget.
+ */
+export function shownList(
+  slice: SliceView | null,
+  q: UseQueryResult<ConfirmedBillsResponse>
+): { data: ConfirmedBillsResponse | undefined; isLoading: boolean } {
+  if (!slice) return { data: q.data, isLoading: q.isLoading };
+  return {
+    data: slice.unavailable ? undefined : (slice.data ?? undefined),
+    isLoading: q.isLoading || (slice.data === null && q.isPlaceholderData),
+  };
+}

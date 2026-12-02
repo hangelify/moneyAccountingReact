@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button';
 import { SliceHeader } from './components/SliceHeader';
 import { ConfirmedBillsFilters } from './components/ConfirmedBillsFilters';
 import { Pagination } from './components/Pagination';
-import { listSlice, type SliceRows } from './listSlice';
+import { listSlice, shownList, type SliceRows } from './listSlice';
 import { useDetailOutlet } from './useDetailOutlet';
 import { useConfirmedBillsFilters } from '@/hooks/useConfirmedBillsFilters';
 import { useConfirmedBills } from '@/hooks/useConfirmedBills';
@@ -87,21 +87,25 @@ function BillsListPageBody({
   const report = useMoveResult();
   const [moveOpen, setMoveOpen] = useState(false);
 
+  const slice = listSlice(filters, q);
+  const { data, isLoading } = shownList(slice, q);
+  const isEmpty = slice?.unavailable === true || data?.data.length === 0;
+
   // If filters shrink the result set so page > total_pages, snap back to 1 once.
   const snappedRef = useRef(false);
   useEffect(() => {
-    if (!q.data) return;
+    if (!data) return;
     if (
       !snappedRef.current &&
-      q.data.meta.total > 0 &&
-      page > q.data.meta.total_pages
+      data.meta.total > 0 &&
+      page > data.meta.total_pages
     ) {
       snappedRef.current = true;
       setPage(1);
-    } else if (page <= q.data.meta.total_pages) {
+    } else if (page <= data.meta.total_pages) {
       snappedRef.current = false;
     }
-  }, [q.data, page, setPage]);
+  }, [data, page, setPage]);
 
   const hasActiveFilters =
     !!filters.date_from ||
@@ -110,12 +114,8 @@ function BillsListPageBody({
     filters.market_names.length > 0 ||
     filters.amount_min != null ||
     filters.amount_max != null ||
-    !!filters.category_id;
-
-  const slice = listSlice(filters, q);
-  // A category of another budget lists nothing, without an error.
-  const data = slice?.unavailable ? undefined : q.data;
-  const isEmpty = slice?.unavailable === true || data?.data.length === 0;
+    !!filters.category_id ||
+    !!filters.outside_limits;
 
   const { outlet, pageMode, openBill } = useDetailOutlet();
 
@@ -183,8 +183,8 @@ function BillsListPageBody({
             onRemove={() =>
               setFilters({
                 ...filters,
-                category_id: null,
-                outside_limits: null,
+                [slice.kind === 'category' ? 'category_id' : 'outside_limits']:
+                  null,
               })
             }
           />
@@ -202,7 +202,7 @@ function BillsListPageBody({
           </div>
         )}
 
-        {q.isLoading && (
+        {isLoading && (
           <p className="text-sm text-muted-foreground">
             {t('confirmed.detail.loading')}
           </p>
