@@ -7,6 +7,7 @@ export const BILLS_ENDPOINTS = {
   DRAFT_IMAGE: (id: string): string => `/bills/drafts/${id}/image`,
   LIST: '/bills',
   BY_CATEGORY: (id: string): string => `/bills/by-category/${id}`,
+  OUTSIDE_LIMITS: '/bills/outside-limits',
   DRAFTS: '/bills/drafts',
   DETAIL: (id: string): string => `/bills/${id}`,
   CONFIRM: (id: string): string => `/bills/${id}/confirm`,

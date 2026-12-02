@@ -1,5 +1,12 @@
 import { MAX_LIMIT } from '@/types/pagination';
 import type { Currency } from '@/const/currency';
+import type { LimitPeriodType } from '@/lib/limitPeriods';
+
+// Bills outside every limit of a period; sent as outside_limits + period.
+export interface OutsideLimitsFilter {
+  period_type: LimitPeriodType;
+  date: string;
+}
 
 export interface ConfirmedBillsFilters {
   date_from: string | null;
@@ -12,6 +19,9 @@ export interface ConfirmedBillsFilters {
   include_duplicates: boolean;
   // Set only by a link from the limits report; selects the by-category list.
   category_id: string | null;
+  // Set only by a link from the limits report; the parser drops it when
+  // category_id is also present.
+  outside_limits: OutsideLimitsFilter | null;
 }
 
 export type BillsQueryParams = Record<string, string | string[]>;
@@ -38,6 +48,10 @@ export function buildBillsQueryParams(
   if (filters.currency) out.currency = filters.currency;
   if (filters.include_duplicates) out.include_duplicates = 'true';
   if (filters.category_id) out.category_id = filters.category_id;
+  if (filters.outside_limits) {
+    out.outside_limits = filters.outside_limits.period_type;
+    out.period = filters.outside_limits.date;
+  }
 
   const safePage = Math.max(1, Math.floor(page) || 1);
   const safeLimit = Math.min(MAX_LIMIT, Math.max(1, Math.floor(limit) || 1));

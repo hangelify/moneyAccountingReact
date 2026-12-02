@@ -1,7 +1,11 @@
 import { CURRENCY, type Currency } from '@/const/currency';
 import { DEFAULT_LIMIT, DEFAULT_PAGE, MAX_LIMIT } from '@/types/pagination';
 import { parseIsoDate } from '@/lib/isoDate';
-import type { ConfirmedBillsFilters } from '@/api/buildBillsQueryParams';
+import { LIMIT_PERIOD_TYPES, type LimitPeriodType } from '@/lib/limitPeriods';
+import type {
+  ConfirmedBillsFilters,
+  OutsideLimitsFilter,
+} from '@/api/buildBillsQueryParams';
 
 function parseAmountRange(v: string | null): {
   amount_min: number | null;
@@ -31,6 +35,17 @@ function parseUuid(v: string | null): string | null {
   return v && UUID_RE.test(v) ? v : null;
 }
 
+function parseOutsideLimits(
+  type: string | null,
+  period: string | null
+): OutsideLimitsFilter | null {
+  const period_type = LIMIT_PERIOD_TYPES.find(
+    (t): t is LimitPeriodType => t === type
+  );
+  const date = parseIsoDate(period);
+  return period_type && date ? { period_type, date } : null;
+}
+
 function parsePositiveInt(v: string | null, fallback: number): number {
   if (!v) return fallback;
   const n = Number.parseInt(v, 10);
@@ -49,6 +64,8 @@ export function parseBillsSearchParams(sp: URLSearchParams): ParsedBillsSearch {
 
   const { amount_min, amount_max } = parseAmountRange(sp.get('amount_range'));
 
+  const category_id = parseUuid(sp.get('category_id'));
+
   const filters: ConfirmedBillsFilters = {
     date_from: parseIsoDate(sp.get('date_from')),
     date_to: parseIsoDate(sp.get('date_to')),
@@ -57,7 +74,11 @@ export function parseBillsSearchParams(sp: URLSearchParams): ParsedBillsSearch {
     amount_max,
     currency: parseCurrency(sp.get('currency')),
     include_duplicates: sp.get('include_duplicates') === 'true',
-    category_id: parseUuid(sp.get('category_id')),
+    category_id,
+    // The by-category slice wins when the URL carries both.
+    outside_limits: category_id
+      ? null
+      : parseOutsideLimits(sp.get('outside_limits'), sp.get('period')),
   };
 
   const page = parsePositiveInt(sp.get('page'), DEFAULT_PAGE);

@@ -3,10 +3,10 @@ import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
-import { CategoryHeader } from './components/CategoryHeader';
+import { SliceHeader } from './components/SliceHeader';
 import { ConfirmedBillsFilters } from './components/ConfirmedBillsFilters';
 import { Pagination } from './components/Pagination';
-import { categoryView } from './listCategory';
+import { listSlice, shownList, type SliceRows } from './listSlice';
 import { useDetailOutlet } from './useDetailOutlet';
 import { useConfirmedBillsFilters } from '@/hooks/useConfirmedBillsFilters';
 import { useConfirmedBills } from '@/hooks/useConfirmedBills';
@@ -16,7 +16,6 @@ import {
 } from '@/contexts/HouseholdContext';
 import { buildBillsQueryParams } from '@/api/buildBillsQueryParams';
 import type { BillResponseDto } from '@/types/bills';
-import type { ListCategory } from '@/types/billsByCategory';
 import type { Household } from '@/types/households';
 import { MoveBillsDialog } from './move/MoveBillsDialog';
 import { MoveResultProvider, useMoveResult } from './move/MoveResultProvider';
@@ -38,13 +37,13 @@ export interface BillsListPageProps {
   // Replaces the default "no bills yet" state when nothing is filtered.
   emptyNoBills?: ReactNode;
   // Renders the current page of bills; openBill opens the nested detail route.
-  // `selection` is set only while bills are being picked; `category` only on
-  // the by-category list.
+  // `selection` is set only while bills are being picked; `slice` only on a
+  // sliced list (by category or outside limits).
   renderBills: (
     bills: BillResponseDto[],
     openBill: (id: string) => void,
     selection?: BillSelectionView,
-    category?: ListCategory
+    slice?: SliceRows
   ) => ReactElement;
 }
 
@@ -88,21 +87,25 @@ function BillsListPageBody({
   const report = useMoveResult();
   const [moveOpen, setMoveOpen] = useState(false);
 
+  const slice = listSlice(filters, q);
+  const { data, isLoading } = shownList(slice, q);
+  const isEmpty = slice?.unavailable === true || data?.data.length === 0;
+
   // If filters shrink the result set so page > total_pages, snap back to 1 once.
   const snappedRef = useRef(false);
   useEffect(() => {
-    if (!q.data) return;
+    if (!data) return;
     if (
       !snappedRef.current &&
-      q.data.meta.total > 0 &&
-      page > q.data.meta.total_pages
+      data.meta.total > 0 &&
+      page > data.meta.total_pages
     ) {
       snappedRef.current = true;
       setPage(1);
-    } else if (page <= q.data.meta.total_pages) {
+    } else if (page <= data.meta.total_pages) {
       snappedRef.current = false;
     }
-  }, [q.data, page, setPage]);
+  }, [data, page, setPage]);
 
   const hasActiveFilters =
     !!filters.date_from ||
@@ -111,12 +114,8 @@ function BillsListPageBody({
     filters.market_names.length > 0 ||
     filters.amount_min != null ||
     filters.amount_max != null ||
-    !!filters.category_id;
-
-  const category = categoryView(filters.category_id, q);
-  // A category of another budget lists nothing, without an error.
-  const data = category?.unavailable ? undefined : q.data;
-  const isEmpty = category?.unavailable === true || data?.data.length === 0;
+    !!filters.category_id ||
+    !!filters.outside_limits;
 
   const { outlet, pageMode, openBill } = useDetailOutlet();
 
@@ -178,10 +177,16 @@ function BillsListPageBody({
           onClear={clearFilters}
         />
 
-        {category && (
-          <CategoryHeader
-            view={category}
-            onRemove={() => setFilters({ ...filters, category_id: null })}
+        {slice && (
+          <SliceHeader
+            view={slice}
+            onRemove={() =>
+              setFilters({
+                ...filters,
+                [slice.kind === 'category' ? 'category_id' : 'outside_limits']:
+                  null,
+              })
+            }
           />
         )}
 
@@ -197,13 +202,13 @@ function BillsListPageBody({
           </div>
         )}
 
-        {q.isLoading && (
+        {isLoading && (
           <p className="text-sm text-muted-foreground">
             {t('confirmed.detail.loading')}
           </p>
         )}
 
-        {q.isError && !category?.unavailable && (
+        {q.isError && !slice?.unavailable && (
           <div className="flex items-center gap-2">
             <p className="text-sm text-destructive">
               {t('confirmed.table.loadError')}
@@ -241,7 +246,7 @@ function BillsListPageBody({
 
         {data && data.data.length > 0 && (
           <>
-            {renderBills(data.data, openBill, selectionView, category?.rows)}
+            {renderBills(data.data, openBill, selectionView, slice?.rows)}
             <Pagination meta={data.meta} onPageChange={setPage} />
           </>
         )}

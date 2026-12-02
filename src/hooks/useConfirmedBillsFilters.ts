@@ -25,6 +25,7 @@ const EMPTY: ConfirmedBillsFilters = {
   currency: null,
   include_duplicates: false,
   category_id: null,
+  outside_limits: null,
 };
 
 export function useConfirmedBillsFilters(): UseConfirmedBillsFiltersResult {

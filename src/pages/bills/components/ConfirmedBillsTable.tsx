@@ -2,8 +2,8 @@ import type { KeyboardEvent, ReactElement } from 'react';
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import { HouseholdAmount } from '@/components/currency/HouseholdAmount';
-import type { ListCategory } from '@/types/billsByCategory';
-import { BillCategoryShare } from './CategoryShare';
+import type { SliceRows } from '../listSlice';
+import { BillSliceShare } from './SliceShare';
 import { cn } from '@/lib/utils';
 import {
   Table,
@@ -25,8 +25,8 @@ export interface ConfirmedBillsTableProps {
   onRowClick: (id: string) => void;
   // Set while bills are being picked: a row toggles instead of opening.
   selection?: BillSelectionView | undefined;
-  // Set on the by-category list: each row shows the category's share.
-  category?: ListCategory | undefined;
+  // Set on a sliced list: each row shows the slice's share.
+  slice?: SliceRows | undefined;
 }
 
 function formatAmount(b: BillResponseDto): string {
@@ -78,7 +78,7 @@ export function ConfirmedBillsTable({
   bills,
   onRowClick,
   selection,
-  category,
+  slice,
 }: ConfirmedBillsTableProps): ReactElement {
   const { t } = useTranslation('bills');
   return (
@@ -125,9 +125,9 @@ export function ConfirmedBillsTable({
             <TableCell className="font-mono">
               {formatAmount(b)}
               <HouseholdAmount bill={b} className="block text-xs" />
-              <BillCategoryShare
+              <BillSliceShare
                 bill={b}
-                category={category}
+                slice={slice}
                 className="block text-xs"
               />
             </TableCell>

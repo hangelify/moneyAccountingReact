@@ -11,6 +11,7 @@ const empty: ConfirmedBillsFilters = {
   currency: null,
   include_duplicates: false,
   category_id: null,
+  outside_limits: null,
 };
 
 describe('buildBillsQueryParams', () => {
@@ -122,5 +123,36 @@ describe('buildBillsQueryParams category_id', () => {
     expect(buildBillsQueryParams(empty, 1, 20)).not.toHaveProperty(
       'category_id'
     );
+  });
+});
+
+describe('buildBillsQueryParams outside_limits', () => {
+  const outside = { period_type: 'MONTHLY', date: '2026-11-01' } as const;
+
+  it('emits outside_limits and period when set', () => {
+    const out = buildBillsQueryParams(
+      { ...empty, outside_limits: outside },
+      1,
+      20
+    );
+    expect(out.outside_limits).toBe('MONTHLY');
+    expect(out.period).toBe('2026-11-01');
+  });
+
+  it('omits both keys when null', () => {
+    const out = buildBillsQueryParams(empty, 1, 20);
+    expect(out).not.toHaveProperty('outside_limits');
+    expect(out).not.toHaveProperty('period');
+  });
+
+  it('keeps both keys with include_duplicates', () => {
+    const out = buildBillsQueryParams(
+      { ...empty, outside_limits: outside, include_duplicates: true },
+      1,
+      20
+    );
+    expect(out.outside_limits).toBe('MONTHLY');
+    expect(out.period).toBe('2026-11-01');
+    expect(out.include_duplicates).toBe('true');
   });
 });

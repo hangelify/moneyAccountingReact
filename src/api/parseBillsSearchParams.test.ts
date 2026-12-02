@@ -1,5 +1,8 @@
 import { describe, it, expect } from 'vitest';
-import { buildBillsQueryParams } from '@/api/buildBillsQueryParams';
+import {
+  buildBillsQueryParams,
+  type ConfirmedBillsFilters,
+} from '@/api/buildBillsQueryParams';
 import { parseBillsSearchParams } from './parseBillsSearchParams';
 
 function p(qs: string): URLSearchParams {
@@ -18,6 +21,7 @@ describe('parseBillsSearchParams', () => {
         currency: null,
         include_duplicates: false,
         category_id: null,
+        outside_limits: null,
       },
       page: 1,
       limit: 20,
@@ -42,6 +46,7 @@ describe('parseBillsSearchParams', () => {
         currency: 'EUR',
         include_duplicates: false,
         category_id: null,
+        outside_limits: null,
       },
       page: 2,
       limit: 50,
@@ -147,5 +152,56 @@ describe('parseBillsSearchParams category_id', () => {
     );
     expect(back.filters.category_id).toBe(ID);
     expect(back.filters.date_from).toBe('2026-10-01');
+  });
+});
+
+describe('parseBillsSearchParams outside_limits', () => {
+  const ID = '11111111-2222-4333-8444-555555555555';
+  const parse = (q: string): ConfirmedBillsFilters =>
+    parseBillsSearchParams(p(q)).filters;
+
+  it('reads a valid type and period', () => {
+    expect(parse('outside_limits=QUARTERLY&period=2026-10-01')).toMatchObject({
+      outside_limits: { period_type: 'QUARTERLY', date: '2026-10-01' },
+    });
+  });
+
+  it('is null for an unknown period type', () => {
+    expect(
+      parse('outside_limits=WEEKLY&period=2026-10-01').outside_limits
+    ).toBeNull();
+  });
+
+  it('is null for an invalid date', () => {
+    expect(
+      parse('outside_limits=MONTHLY&period=2026-13-01').outside_limits
+    ).toBeNull();
+  });
+
+  it('is null when only one of the two is present', () => {
+    expect(parse('outside_limits=MONTHLY').outside_limits).toBeNull();
+    expect(parse('period=2026-10-01').outside_limits).toBeNull();
+  });
+
+  it('yields to a valid category_id', () => {
+    const f = parse(
+      `category_id=${ID}&outside_limits=MONTHLY&period=2026-10-01`
+    );
+    expect(f.outside_limits).toBeNull();
+    expect(f.category_id).toBe(ID);
+  });
+
+  it('survives a build → parse round trip', () => {
+    const { filters } = parseBillsSearchParams(
+      p('outside_limits=YEARLY&period=2026-01-01')
+    );
+    const built = buildBillsQueryParams(filters, 1, 20);
+    const back = parseBillsSearchParams(
+      new URLSearchParams(built as Record<string, string>)
+    );
+    expect(back.filters.outside_limits).toEqual({
+      period_type: 'YEARLY',
+      date: '2026-01-01',
+    });
   });
 });

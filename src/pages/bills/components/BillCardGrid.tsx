@@ -1,20 +1,20 @@
 import type { ReactElement } from 'react';
 import type { BillSelectionView } from '../move/useBillSelection';
-import type { ListCategory } from '@/types/billsByCategory';
+import type { SliceRows } from '../listSlice';
 import { BillCard, type BillCardBill } from './BillCard';
 
 export interface BillCardGridProps {
   bills: BillCardBill[];
   onCardClick: (id: string) => void;
   selection?: BillSelectionView | undefined;
-  category?: ListCategory | undefined;
+  slice?: SliceRows | undefined;
 }
 
 export function BillCardGrid({
   bills,
   onCardClick,
   selection,
-  category,
+  slice,
 }: BillCardGridProps): ReactElement {
   return (
     <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -24,7 +24,7 @@ export function BillCardGrid({
             bill={b}
             onClick={onCardClick}
             selection={selection}
-            category={category}
+            slice={slice}
           />
         </li>
       ))}

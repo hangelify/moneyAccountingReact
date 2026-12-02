@@ -66,6 +66,19 @@ describe('useConfirmedBillsFilters', () => {
     expect(sp.get('page')).toBe('1');
   });
 
+  it('clearFilters removes outside_limits and period', () => {
+    const { result } = renderHook(useHookAndLocation, {
+      wrapper: makeWrapper(
+        '/bills/confirmed?outside_limits=MONTHLY&period=2026-11-01'
+      ),
+    });
+    expect(result.current.hook.filters.outside_limits).not.toBeNull();
+    act(() => result.current.hook.clearFilters());
+    const sp = new URLSearchParams(result.current.loc.search);
+    expect(sp.get('outside_limits')).toBeNull();
+    expect(sp.get('period')).toBeNull();
+  });
+
   it('safely coerces junk URL to defaults', () => {
     const { result } = renderHook(useHookAndLocation, {
       wrapper: makeWrapper('/bills/confirmed?currency=ZZZ&page=abc'),
