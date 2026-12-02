@@ -26,6 +26,11 @@ import { limitReportKey } from './useLimitReport';
 export const categoryLimitsKey = (hid: string) =>
   ['households', hid, 'category-limits'] as const;
 
+/** Cache key of every limit version; under the limits key, so a refresh
+ *  of the limits covers it too. */
+export const categoryLimitHistoryKey = (hid: string) =>
+  [...categoryLimitsKey(hid), 'history'] as const;
+
 export interface SaveCategoryLimitVars {
   categoryId: string;
   /** The category has an open limit (`effective_to === null`): PUT, else POST. */
@@ -39,6 +44,15 @@ export function useCategoryLimitsQuery(
   return useQuery({
     queryKey: categoryLimitsKey(hid),
     queryFn: () => categoryLimitsApi.list(hid),
+  });
+}
+
+export function useCategoryLimitHistoryQuery(
+  hid: string
+): UseQueryResult<CategoryLimit[]> {
+  return useQuery({
+    queryKey: categoryLimitHistoryKey(hid),
+    queryFn: () => categoryLimitsApi.history(hid),
   });
 }
 
@@ -58,6 +72,8 @@ function storeLimit(
     queryKey: categoryLimitsKey(hid),
     refetchType: 'none',
   });
+  // The history is on screen when a limit is saved, so it refetches.
+  void client.invalidateQueries({ queryKey: categoryLimitHistoryKey(hid) });
   void client.invalidateQueries({ queryKey: limitReportKey(hid) });
 }
 
