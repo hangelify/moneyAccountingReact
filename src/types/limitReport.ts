@@ -1,6 +1,13 @@
 import type { LimitPeriodType } from '@/lib/limitPeriods';
 import type { UnconvertedBucket } from '@/types/dashboard';
 
+/** A period of the carry-over chain; may be of another type than the report. */
+interface LimitPeriodRef {
+  period_type: LimitPeriodType;
+  /** YYYY-MM-DD. */
+  period_start: string;
+}
+
 /** Limit-versus-spent numbers shared by a category row. */
 export interface LimitReportFigures {
   limit: number | null;
@@ -24,6 +31,10 @@ export interface LimitReportCategory extends LimitReportFigures {
   carry_incomplete: boolean;
   /** > 0: the spent figure is incomplete. */
   unconverted_lines: number;
+  /** Where the balance would carry over to (ignores carry_over); null: nowhere. */
+  carries_to: LimitPeriodRef | null;
+  /** Where carried_in came from; null at the start of the chain. */
+  carried_from: LimitPeriodRef | null;
 }
 
 interface LimitReportTotal {

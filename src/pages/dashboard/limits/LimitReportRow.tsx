@@ -17,6 +17,8 @@ interface LimitReportRowProps {
   unconvertedLines?: number;
   /** Carry-over was computed from incomplete data. */
   carryIncomplete?: boolean;
+  /** The period the carry-over came from, when it is of another type. */
+  carriedFromLabel?: string | undefined;
   /** Rendered last, e.g. the carry-over line. */
   footer?: ReactNode;
   /** The summary row: bold name, top border. */
@@ -112,6 +114,7 @@ interface RowNotesProps {
   noRate: { amount: number; currency: string } | undefined;
   figures: LimitReportFigures;
   carryIncomplete: boolean;
+  carriedFromLabel: string | undefined;
   unconvertedLines: number;
   currency: string;
   money: (value: number, currency?: string) => string;
@@ -121,6 +124,7 @@ function RowNotes({
   noRate,
   figures,
   carryIncomplete,
+  carriedFromLabel,
   unconvertedLines,
   currency,
   money,
@@ -139,15 +143,21 @@ function RowNotes({
         figures.base_limit !== null &&
         figures.limit !== null && (
           <p className="text-sm text-muted-foreground">
-            {t('report.breakdown', {
-              limit: money(figures.limit),
-              base: money(figures.base_limit),
-              carried: formatSignedAmount(
-                figures.carried_in,
-                currency,
-                i18n.language
-              ),
-            })}
+            {t(
+              carriedFromLabel === undefined
+                ? 'report.breakdown'
+                : 'report.breakdownFrom',
+              {
+                limit: money(figures.limit),
+                base: money(figures.base_limit),
+                carried: formatSignedAmount(
+                  figures.carried_in,
+                  currency,
+                  i18n.language
+                ),
+                period: carriedFromLabel,
+              }
+            )}
           </p>
         )}
       {carryIncomplete && (
@@ -173,6 +183,7 @@ export function LimitReportRow({
   noRate,
   unconvertedLines = 0,
   carryIncomplete = false,
+  carriedFromLabel,
   footer,
   total = false,
   href,
@@ -241,6 +252,7 @@ export function LimitReportRow({
         noRate={noRate}
         figures={figures}
         carryIncomplete={carryIncomplete}
+        carriedFromLabel={carriedFromLabel}
         unconvertedLines={unconvertedLines}
         currency={currency}
         money={money}

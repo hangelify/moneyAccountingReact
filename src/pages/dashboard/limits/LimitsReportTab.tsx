@@ -16,8 +16,7 @@ import {
   type LimitPeriodType,
 } from '@/lib/limitPeriods';
 import { cn } from '@/lib/utils';
-import type { CategoryLimit } from '@/types/categoryLimits';
-import type { LimitReport } from '@/types/limitReport';
+import type { LimitReport, LimitReportCategory } from '@/types/limitReport';
 import { UnconvertedNote } from '../components/UnconvertedNote';
 import { billsLinkForCategory } from './billsLink';
 import { useCarryOverLine } from './useCarryOverLine';
@@ -120,7 +119,6 @@ function LimitsReport({ hid }: { hid: string }): ReactElement | null {
           <ReportBody
             report={query.data}
             hid={hid}
-            limits={limits}
             emptyText={emptyText}
             stale={query.isPlaceholderData}
             failed={query.isError}
@@ -137,8 +135,6 @@ function LimitsReport({ hid }: { hid: string }): ReactElement | null {
 interface ReportBodyProps {
   report: LimitReport;
   hid: string;
-  /** Limits in force today; undefined while loading or after an error. */
-  limits: CategoryLimit[] | undefined;
   /** Null when the budget has no limits at all. */
   emptyText: string | null;
   stale: boolean;
@@ -149,13 +145,21 @@ interface ReportBodyProps {
 function ReportBody({
   report,
   hid,
-  limits,
   emptyText,
   stale,
   failed,
   onRetry,
 }: ReportBodyProps): ReactElement {
-  const carryLine = useCarryOverLine(report, hid, limits);
+  const carryLine = useCarryOverLine(report, hid);
+  const { i18n } = useTranslation('limits');
+  // Same-type carry-over keeps the plain breakdown (HAN-148).
+  const carriedFromLabel = (c: LimitReportCategory): string | undefined => {
+    const from = c.carried_from;
+    if (from === null || from.period_type === report.period_type) {
+      return undefined;
+    }
+    return formatPeriod(from.period_type, from.period_start, i18n.language);
+  };
 
   return (
     <div
@@ -181,6 +185,7 @@ function ReportBody({
               })}
               unconvertedLines={c.unconverted_lines}
               carryIncomplete={c.carry_incomplete}
+              carriedFromLabel={carriedFromLabel(c)}
               footer={carryLine(c)}
               href={billsLinkForCategory(
                 c.category_id,

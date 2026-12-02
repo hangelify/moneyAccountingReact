@@ -16,6 +16,22 @@ const figures = (o: Partial<LimitReportFigures>): LimitReportFigures => ({
 });
 
 describe('LimitReportRow', () => {
+  it('names the source of a carry-over', () => {
+    render(
+      <LimitReportRow
+        name="Food"
+        currency="EUR"
+        figures={figures({ carried_in: -10, base_limit: 300, limit: 290 })}
+        carriedFromLabel="September 2026"
+      />
+    );
+    expect(
+      screen.getByText(
+        'Limit €290.00 = base €300.00 + carry-over -€10.00 from September 2026'
+      )
+    ).toBeInTheDocument();
+  });
+
   it('shows an over-limit row', () => {
     render(
       <LimitReportRow

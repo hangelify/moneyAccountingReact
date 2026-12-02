@@ -18,6 +18,8 @@ export const makeReportCategory = (
   remaining: 50,
   percent: 50,
   carried_in: 0,
+  carries_to: { period_type: 'MONTHLY', period_start: '2026-12-01' },
+  carried_from: null,
   ...o,
 });
 
