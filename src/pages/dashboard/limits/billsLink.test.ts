@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { billsLinkForCategory } from './billsLink';
+import { billsLinkForCategory, billsLinkForOutsideLimits } from './billsLink';
 
 const parse = (href: string): { path: string; sp: URLSearchParams } => {
   const [path = '', qs = ''] = href.split('?');
@@ -23,5 +23,23 @@ describe('billsLinkForCategory', () => {
       billsLinkForCategory('c1', '2026-10-01', '2027-01-01')
     );
     expect(sp.get('date_to')).toBe('2026-12-31');
+  });
+});
+
+describe('billsLinkForOutsideLimits', () => {
+  it('ends a month on its last day', () => {
+    expect(
+      billsLinkForOutsideLimits('MONTHLY', '2026-11-01', '2026-12-01')
+    ).toBe(
+      '/bills/confirmed?outside_limits=MONTHLY&period=2026-11-01&date_from=2026-11-01&date_to=2026-11-30'
+    );
+  });
+
+  it('ends a quarter on the last day of the quarter', () => {
+    expect(
+      billsLinkForOutsideLimits('QUARTERLY', '2026-10-01', '2027-01-01')
+    ).toBe(
+      '/bills/confirmed?outside_limits=QUARTERLY&period=2026-10-01&date_from=2026-10-01&date_to=2026-12-31'
+    );
   });
 });

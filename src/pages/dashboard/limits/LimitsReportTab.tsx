@@ -8,7 +8,6 @@ import { Button } from '@/components/ui/button';
 import { useActiveHouseholdId } from '@/contexts/HouseholdContext';
 import { useCategoryLimitsQuery } from '@/hooks/useCategoryLimits';
 import { useLimitReport } from '@/hooks/useLimitReport';
-import { formatAmount } from '@/lib/format';
 import {
   clampLimitPeriodStart,
   formatPeriod,
@@ -25,6 +24,7 @@ import { useCarryOverLine } from './useCarryOverLine';
 import { LimitPeriodControls } from './LimitPeriodControls';
 import { LimitReportRow } from './LimitReportRow';
 import { ReportSkeleton } from './ReportSkeleton';
+import { OtherSpending } from './OtherSpending';
 import { ReportTotal } from './ReportTotal';
 import { sortReportCategories } from './limitLevel';
 import {
@@ -155,7 +155,6 @@ function ReportBody({
   failed,
   onRetry,
 }: ReportBodyProps): ReactElement {
-  const { t, i18n } = useTranslation('limits');
   const carryLine = useCarryOverLine(report, hid, limits);
 
   return (
@@ -193,20 +192,7 @@ function ReportBody({
           <ReportTotal report={report} />
         </>
       )}
-      {report.other_spent > 0 && (
-        <div className="text-sm text-muted-foreground">
-          <p>
-            {t('report.other', {
-              amount: formatAmount(
-                report.other_spent,
-                report.currency,
-                i18n.language
-              ),
-            })}
-          </p>
-          <p>{t('report.otherHint')}</p>
-        </div>
-      )}
+      {report.other_spent > 0 && <OtherSpending report={report} />}
       <UnconvertedNote buckets={report.unconverted} />
     </div>
   );

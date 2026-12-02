@@ -201,11 +201,18 @@ describe('LimitsReportTab', () => {
       'href',
       '/bills/confirmed?category_id=c-old&date_from=2026-11-01&date_to=2026-11-30'
     );
-    // The total and "other spending" have no link (HAN-152).
     const billLinks = screen
       .getAllByRole('link')
       .filter((a) => a.getAttribute('href')?.startsWith('/bills'));
-    expect(billLinks.map((a) => a.textContent)).toEqual(['Food', 'Old']);
+    expect(billLinks.map((a) => a.textContent)).toEqual([
+      'Food',
+      'Old',
+      '€12.00',
+    ]);
+    expect(billLinks[2]).toHaveAttribute(
+      'href',
+      '/bills/confirmed?outside_limits=MONTHLY&period=2026-11-01&date_from=2026-11-01&date_to=2026-11-30'
+    );
   });
 
   const noRate = makeReportCategory({
@@ -265,11 +272,29 @@ describe('LimitsReportTab', () => {
     mock.onGet(REPORT).reply(200, makeReport({ other_spent: 30 }));
     renderTab();
     expect(
-      await screen.findByText('Spending in categories without limits: €30.00')
+      await screen.findByText(/Spending in categories without limits:/)
     ).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: '€30.00' })).toHaveAttribute(
+      'href',
+      expect.stringContaining('outside_limits=MONTHLY')
+    );
     expect(
       screen.getByText(/Categories with limits for another period/)
     ).toBeInTheDocument();
+  });
+
+  it('has no outside-limits link without such spending', async () => {
+    mock.onGet(REPORT).reply(200, makeReport({ other_spent: 0 }));
+    renderTab();
+    await screen.findByRole('link', { name: 'Food' });
+    expect(
+      screen.queryByText(/Spending in categories without limits/)
+    ).not.toBeInTheDocument();
+    expect(
+      screen
+        .getAllByRole('link')
+        .some((a) => a.getAttribute('href')?.includes('outside_limits'))
+    ).toBe(false);
   });
 
   it('shows the unconverted note', async () => {
