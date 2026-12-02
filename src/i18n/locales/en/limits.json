@@ -62,6 +62,7 @@
     "left": "Left {{amount}}",
     "over": "Over by {{amount}}",
     "breakdown": "Limit {{limit}} = base {{base}} + carry-over {{carried}}",
+    "breakdownFrom": "Limit {{limit}} = base {{base}} + carry-over {{carried}} from {{period}}",
     "carryIncomplete": "Carry-over may be inaccurate: earlier periods have lines without an exchange rate",
     "noRate": "Limit {{amount}} — no exchange rate",
     "spent": "Spent {{amount}}",

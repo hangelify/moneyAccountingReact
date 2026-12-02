@@ -365,6 +365,58 @@ describe('LimitsReportTab', () => {
     });
   });
 
+  it('quarter report names the month the carry-over came from', async () => {
+    mock.onGet(LIST).reply(200, [limit('QUARTERLY')]);
+    mock.onGet(REPORT).reply(
+      200,
+      makeReport({
+        period_type: 'QUARTERLY',
+        start: '2026-10-01',
+        end: '2027-01-01',
+        categories: [
+          makeReportCategory({
+            carried_in: -10,
+            base_limit: 300,
+            limit: 290,
+            carried_from: {
+              period_type: 'MONTHLY',
+              period_start: '2026-09-01',
+            },
+          }),
+        ],
+      })
+    );
+    renderTab('?type=QUARTERLY&date=2026-10-01');
+    expect(
+      await screen.findByText(/carry-over -€10\.00 from September 2026/)
+    ).toBeInTheDocument();
+  });
+
+  it('same-type carry-over keeps the plain breakdown', async () => {
+    mock.onGet(REPORT).reply(
+      200,
+      makeReport({
+        categories: [
+          makeReportCategory({
+            carried_in: 20,
+            base_limit: 100,
+            limit: 120,
+            carried_from: {
+              period_type: 'MONTHLY',
+              period_start: '2026-10-01',
+            },
+          }),
+        ],
+      })
+    );
+    renderTab('?type=MONTHLY&date=2026-11-01');
+    expect(
+      await screen.findByText(
+        'Limit €120.00 = base €100.00 + carry-over +€20.00'
+      )
+    ).toBeInTheDocument();
+  });
+
   describe('carry-over', () => {
     const PUT = '/households/hh-1/category-limits/c-food/carry-over';
     const october = (
