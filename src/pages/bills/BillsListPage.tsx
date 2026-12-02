@@ -16,7 +16,7 @@ import {
 } from '@/contexts/HouseholdContext';
 import { buildBillsQueryParams } from '@/api/buildBillsQueryParams';
 import type { BillResponseDto } from '@/types/bills';
-import type { ListCategory } from '@/types/billsByCategory';
+import type { ListCategory } from '@/types/billsSlice';
 import type { Household } from '@/types/households';
 import { MoveBillsDialog } from './move/MoveBillsDialog';
 import { MoveResultProvider, useMoveResult } from './move/MoveResultProvider';

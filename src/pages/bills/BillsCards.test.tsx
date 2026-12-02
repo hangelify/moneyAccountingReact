@@ -111,7 +111,7 @@ describe('BillsCards (integration)', () => {
   });
 
   it('shows an error with retry when the list fails', async () => {
-    mock.onGet('/households/hh-1/bills').replyOnce(500);
+    mock.onGet('/households/hh-1/bills').replyOnce(404);
     mock
       .onGet('/households/hh-1/bills')
       .reply(() => page([fixture('b1', 'Lidl')]));

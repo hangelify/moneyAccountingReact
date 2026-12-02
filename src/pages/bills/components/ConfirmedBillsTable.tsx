@@ -2,7 +2,7 @@ import type { KeyboardEvent, ReactElement } from 'react';
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import { HouseholdAmount } from '@/components/currency/HouseholdAmount';
-import type { ListCategory } from '@/types/billsByCategory';
+import type { ListCategory } from '@/types/billsSlice';
 import { BillCategoryShare } from './CategoryShare';
 import { cn } from '@/lib/utils';
 import {

@@ -4,7 +4,7 @@ import { AlertTriangle, Copy } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { HouseholdAmount } from '@/components/currency/HouseholdAmount';
 import type { BillResponseDto, DraftBillDto } from '@/types/bills';
-import type { ListCategory } from '@/types/billsByCategory';
+import type { ListCategory } from '@/types/billsSlice';
 import {
   selectBillLabel,
   type BillSelectionView,

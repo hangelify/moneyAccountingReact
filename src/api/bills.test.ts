@@ -315,6 +315,57 @@ describe('billsApi.listByCategory', () => {
   });
 });
 
+describe('billsApi.listOutsideLimits', () => {
+  let mock: MockAdapter;
+  beforeEach(() => {
+    mock = new MockAdapter(apiClient);
+  });
+  afterEach(() => {
+    mock.restore();
+  });
+
+  const filters: ConfirmedBillsFilters & {
+    outside_limits: { period_type: 'MONTHLY'; date: string };
+  } = {
+    date_from: '2026-11-01',
+    date_to: '2026-11-30',
+    market_names: [],
+    amount_min: null,
+    amount_max: null,
+    currency: null,
+    include_duplicates: false,
+    category_id: null,
+    outside_limits: { period_type: 'MONTHLY', date: '2026-11-01' },
+  };
+
+  it('sends period_type and date, never the URL-only keys', async () => {
+    let url = '';
+    mock.onGet('/households/h1/bills/outside-limits').reply((config) => {
+      url = apiClient.getUri(config);
+      return [
+        200,
+        {
+          data: [],
+          meta: { total: 0, page: 1, limit: 20, total_pages: 0 },
+          period_type: 'MONTHLY',
+          start: '2026-11-01',
+          end: '2026-12-01',
+          other_total: 0,
+          household_currency: 'EUR',
+          unconverted_lines: 0,
+        },
+      ];
+    });
+    const r = await billsApi.listOutsideLimits('h1', filters, 1, 20);
+    expect(r.other_total).toBe(0);
+    expect(url).toContain(
+      '/households/h1/bills/outside-limits?date_from=2026-11-01&date_to=2026-11-30&page=1&limit=20&period_type=MONTHLY&date=2026-11-01'
+    );
+    expect(url).not.toContain('outside_limits=');
+    expect(url).not.toContain('period=');
+  });
+});
+
 describe('billsApi.detail', () => {
   let mock: MockAdapter;
   beforeEach(() => {

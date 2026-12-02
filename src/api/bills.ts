@@ -15,12 +15,16 @@ import type {
   ParsePhotoResponse,
   UpdateBillRequest,
 } from '@/types/bills';
-import type { BillsByCategoryResponse } from '@/types/billsByCategory';
+import type {
+  BillsByCategoryResponse,
+  BillsOutsideLimitsResponse,
+} from '@/types/billsSlice';
 import type { Paginated } from '@/types/pagination';
 import type { AxiosRequestConfig } from 'axios';
 import {
   buildBillsQueryParams,
   type ConfirmedBillsFilters,
+  type OutsideLimitsFilter,
 } from './buildBillsQueryParams';
 
 function billsParamsSerializer(params: Record<string, unknown>): string {
@@ -135,6 +139,33 @@ export const billsApi = {
           page,
           limit
         ),
+        paramsSerializer: billsParamsSerializer,
+      }
+    );
+    return data;
+  },
+
+  // Takes the period from filters.outside_limits: it goes in period_type and
+  // date, never in the URL-only outside_limits/period keys.
+  listOutsideLimits: async (
+    hid: string,
+    filters: ConfirmedBillsFilters & { outside_limits: OutsideLimitsFilter },
+    page: number,
+    limit: number
+  ): Promise<BillsOutsideLimitsResponse> => {
+    const { period_type, date } = filters.outside_limits;
+    const { data } = await apiClient.get<BillsOutsideLimitsResponse>(
+      householdPath(hid, BILLS_ENDPOINTS.OUTSIDE_LIMITS),
+      {
+        params: {
+          ...buildBillsQueryParams(
+            { ...filters, category_id: null, outside_limits: null },
+            page,
+            limit
+          ),
+          period_type,
+          date,
+        },
         paramsSerializer: billsParamsSerializer,
       }
     );

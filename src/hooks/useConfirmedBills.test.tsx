@@ -3,6 +3,7 @@ import { beforeEach, describe, it, expect, vi } from 'vitest';
 import { renderHook, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { billsApi } from '@/api/bills';
+import { ApiError } from '@/auth/apiError';
 import type { ConfirmedBillsFilters } from '@/api/buildBillsQueryParams';
 import {
   HouseholdTestProvider,
@@ -12,7 +13,11 @@ import {
 import { useConfirmedBills } from './useConfirmedBills';
 
 vi.mock('@/api/bills', () => ({
-  billsApi: { list: vi.fn(), listByCategory: vi.fn() },
+  billsApi: {
+    list: vi.fn(),
+    listByCategory: vi.fn(),
+    listOutsideLimits: vi.fn(),
+  },
 }));
 
 const CAT = '11111111-2222-4333-8444-555555555555';
@@ -32,10 +37,23 @@ const FILTERS: ConfirmedBillsFilters = {
   outside_limits: null,
 };
 
-function wrapper({ children }: { children: ReactNode }): React.JSX.Element {
-  const client = new QueryClient({
-    defaultOptions: { queries: { retry: false } },
-  });
+function makeWrapper(
+  queries: { retry: number | false; retryDelay?: number } = { retry: false }
+) {
+  return function Wrapper({
+    children,
+  }: {
+    children: ReactNode;
+  }): React.JSX.Element {
+    return renderTree(children, queries);
+  };
+}
+
+function renderTree(
+  children: ReactNode,
+  queries: { retry: number | false; retryDelay?: number }
+): React.JSX.Element {
+  const client = new QueryClient({ defaultOptions: { queries } });
   const value = makeHouseholdValue({
     activeHousehold: TEST_HOUSEHOLDS[0] ?? null,
   });
@@ -45,6 +63,8 @@ function wrapper({ children }: { children: ReactNode }): React.JSX.Element {
     </QueryClientProvider>
   );
 }
+
+const wrapper = makeWrapper();
 
 describe('useConfirmedBills', () => {
   beforeEach(() => {
@@ -81,5 +101,71 @@ describe('useConfirmedBills', () => {
       20
     );
     expect(billsApi.list).not.toHaveBeenCalled();
+  });
+
+  it('prefers by-category when both slices are set', async () => {
+    vi.mocked(billsApi.listByCategory).mockResolvedValue({
+      ...EMPTY_PAGE,
+      category: { id: CAT, name: 'Еда', archived: false },
+      category_total: 0,
+      household_currency: 'EUR',
+      unconverted_lines: 0,
+    });
+    const filters = {
+      ...FILTERS,
+      category_id: CAT,
+      outside_limits: { period_type: 'MONTHLY' as const, date: '2026-10-01' },
+    };
+    const { result } = renderHook(() => useConfirmedBills(filters, 1, 20), {
+      wrapper,
+    });
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(billsApi.listByCategory).toHaveBeenCalledTimes(1);
+    expect(billsApi.listOutsideLimits).not.toHaveBeenCalled();
+  });
+
+  it('lists outside limits when outside_limits is set', async () => {
+    vi.mocked(billsApi.listOutsideLimits).mockResolvedValue({
+      ...EMPTY_PAGE,
+      period_type: 'MONTHLY',
+      start: '2026-10-01',
+      end: '2026-11-01',
+      other_total: 0,
+      household_currency: 'EUR',
+      unconverted_lines: 0,
+    });
+    const filters = {
+      ...FILTERS,
+      outside_limits: { period_type: 'MONTHLY' as const, date: '2026-10-01' },
+    };
+    const { result } = renderHook(() => useConfirmedBills(filters, 1, 20), {
+      wrapper,
+    });
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(billsApi.listOutsideLimits).toHaveBeenCalledWith(
+      TEST_HOUSEHOLDS[0]?.id,
+      filters,
+      1,
+      20
+    );
+    expect(billsApi.list).not.toHaveBeenCalled();
+  });
+
+  it('does not retry a 404', async () => {
+    vi.mocked(billsApi.list).mockRejectedValue(new ApiError(404, {}));
+    const { result } = renderHook(() => useConfirmedBills(FILTERS, 1, 20), {
+      wrapper: makeWrapper({ retry: 1, retryDelay: 0 }),
+    });
+    await waitFor(() => expect(result.current.isError).toBe(true));
+    expect(billsApi.list).toHaveBeenCalledTimes(1);
+  });
+
+  it('retries a 500 once', async () => {
+    vi.mocked(billsApi.list).mockRejectedValue(new ApiError(500, {}));
+    const { result } = renderHook(() => useConfirmedBills(FILTERS, 1, 20), {
+      wrapper: makeWrapper({ retry: 1, retryDelay: 0 }),
+    });
+    await waitFor(() => expect(result.current.isError).toBe(true));
+    expect(billsApi.list).toHaveBeenCalledTimes(2);
   });
 });

@@ -8,7 +8,7 @@ import MockAdapter from 'axios-mock-adapter';
 import type { ReactElement } from 'react';
 import { apiClient } from '@/auth/apiClient';
 import { toast } from '@/components/ui/use-toast';
-import type { BillByCategoryItem } from '@/types/billsByCategory';
+import type { BillByCategoryItem } from '@/types/billsSlice';
 import '@/i18n';
 import { HouseholdTestProvider, makeHouseholdValue } from '@/test/household';
 import { ConfirmedBills } from './ConfirmedBills';

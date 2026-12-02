@@ -1,6 +1,6 @@
 import type { ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
-import { categoryAmount, type ListCategory } from '@/types/billsByCategory';
+import { categoryAmount, type ListCategory } from '@/types/billsSlice';
 import type { BillResponseDto } from '@/types/bills';
 import { formatAmount } from '@/lib/format';
 import { cn } from '@/lib/utils';

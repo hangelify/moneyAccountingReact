@@ -1,6 +1,6 @@
 import type { ReactElement } from 'react';
 import type { BillSelectionView } from '../move/useBillSelection';
-import type { ListCategory } from '@/types/billsByCategory';
+import type { ListCategory } from '@/types/billsSlice';
 import { BillCard, type BillCardBill } from './BillCard';
 
 export interface BillCardGridProps {

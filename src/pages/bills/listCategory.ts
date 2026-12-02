@@ -1,12 +1,11 @@
 import type { UseQueryResult } from '@tanstack/react-query';
 import { ApiError } from '@/auth/apiError';
-import type { BillResponseDto } from '@/types/bills';
 import {
   isByCategory,
   type BillsByCategoryResponse,
+  type ConfirmedBillsResponse,
   type ListCategory,
-} from '@/types/billsByCategory';
-import type { Paginated } from '@/types/pagination';
+} from '@/types/billsSlice';
 
 export interface CategoryView {
   // The category is not in this budget (404): the list is shown empty.
@@ -20,7 +19,7 @@ export interface CategoryView {
 /** The category filter's state, or null when the list is not filtered. */
 export function categoryView(
   categoryId: string | null,
-  q: UseQueryResult<Paginated<BillResponseDto> | BillsByCategoryResponse>
+  q: UseQueryResult<ConfirmedBillsResponse>
 ): CategoryView | null {
   if (!categoryId) return null;
   const unavailable =
