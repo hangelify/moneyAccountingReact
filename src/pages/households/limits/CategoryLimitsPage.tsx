@@ -4,7 +4,10 @@ import { Link, useParams } from 'react-router-dom';
 import { LoadingFallback } from '@/components/common/LoadingFallback';
 import { Button } from '@/components/ui/button';
 import { useHouseholds } from '@/contexts/HouseholdContext';
-import { useCategoryLimitsQuery } from '@/hooks/useCategoryLimits';
+import {
+  useCategoryLimitHistoryQuery,
+  useCategoryLimitsQuery,
+} from '@/hooks/useCategoryLimits';
 import { useHouseholdCategories } from '@/hooks/useCategoryTree';
 import type { Household } from '@/types/households';
 import { LimitRow } from './LimitRow';
@@ -58,6 +61,7 @@ function LimitsOf({ household }: { household: Household }): ReactElement {
   const { t } = useTranslation('limits');
   const categories = useHouseholdCategories(household.id);
   const limits = useCategoryLimitsQuery(household.id);
+  const history = useCategoryLimitHistoryQuery(household.id);
   const [editingId, setEditingId] = useState<string | null>(null);
 
   const header = (
@@ -92,7 +96,12 @@ function LimitsOf({ household }: { household: Household }): ReactElement {
   }
   if (categories.isPending || limits.isPending) return <LoadingFallback />;
 
-  const rows = buildLimitRows(categories.data, limits.data, household.currency);
+  const rows = buildLimitRows(
+    categories.data,
+    limits.data,
+    household.currency,
+    history.data
+  );
   return (
     <PageShell>
       {header}
