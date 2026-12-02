@@ -19,6 +19,7 @@ const empty: Filters = {
   currency: null,
   include_duplicates: false,
   category_id: null,
+  outside_limits: null,
 };
 
 function wrap(ui: ReactNode): ReactElement {

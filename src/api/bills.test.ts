@@ -182,6 +182,7 @@ describe('billsApi.list', () => {
     currency: null,
     include_duplicates: false,
     category_id: null,
+    outside_limits: null,
   };
 
   it('GETs /bills with default page=1 and limit=20', async () => {
@@ -223,6 +224,7 @@ describe('billsApi.list', () => {
         currency: 'EUR',
         include_duplicates: false,
         category_id: null,
+        outside_limits: null,
       },
       2,
       20
@@ -277,6 +279,7 @@ describe('billsApi.listByCategory', () => {
     currency: null,
     include_duplicates: false,
     category_id: '11111111-2222-4333-8444-555555555555',
+    outside_limits: null,
   };
 
   it('puts the category in the path and keeps it out of the query', async () => {
