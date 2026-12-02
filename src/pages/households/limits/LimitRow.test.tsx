@@ -27,6 +27,7 @@ const row = (overrides: Partial<LimitRowModel> = {}): LimitRowModel => ({
   limit: makeLimit({ amount: 400 }),
   state: 'active',
   otherCurrency: false,
+  history: [],
   ...overrides,
 });
 

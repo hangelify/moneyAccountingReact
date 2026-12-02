@@ -43,4 +43,62 @@ describe('buildLimitRows', () => {
     expect(rows[0]?.otherCurrency).toBe(true);
     expect(rows[1]?.otherCurrency).toBe(false);
   });
+
+  describe('history', () => {
+    const foodOld = makeLimit({
+      id: 'h1',
+      effective_from: '2026-01-01',
+      effective_to: '2026-11-01',
+    });
+    const foodNew = makeLimit({ id: 'h2', effective_from: '2026-11-01' });
+
+    it('attaches history entries to each row', () => {
+      const rows = buildLimitRows(categories, [food], 'EUR', [
+        foodOld,
+        foodNew,
+      ]);
+      expect(rows.find((r) => r.categoryId === 'c1')?.history.length).toBe(2);
+      expect(rows.find((r) => r.categoryId === 'c2')?.history).toEqual([]);
+    });
+
+    it('adds an archived row for a deleted category known only from history', () => {
+      const gone = makeLimit({
+        id: 'h3',
+        category_id: 'gone',
+        category_name: 'Gym',
+        category_archived: true,
+        effective_from: '2026-01-01',
+        effective_to: '2026-06-01',
+      });
+      const rows = buildLimitRows(categories, [food], 'EUR', [gone]);
+      const last = rows[rows.length - 1];
+      expect(last).toMatchObject({
+        categoryId: 'gone',
+        name: 'Gym',
+        limit: null,
+        state: 'archived',
+        otherCurrency: false,
+      });
+      expect(last?.history).toHaveLength(1);
+    });
+
+    it('ignores history-only versions of a category still in the budget', () => {
+      const old = makeLimit({
+        id: 'h4',
+        category_id: 'c3',
+        category_name: 'Transport',
+        effective_to: '2026-06-01',
+      });
+      const rows = buildLimitRows(categories, [food], 'EUR', [old]);
+      expect(rows.filter((r) => r.categoryId === 'c3')).toHaveLength(1);
+      const row = rows.find((r) => r.categoryId === 'c3');
+      expect(row?.state).toBe('none');
+      expect(row?.history).toHaveLength(1);
+    });
+
+    it('without history every row has empty history', () => {
+      const rows = buildLimitRows(categories, [food], 'EUR');
+      expect(rows.every((r) => r.history.length === 0)).toBe(true);
+    });
+  });
 });
