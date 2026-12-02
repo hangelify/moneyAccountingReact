@@ -2,7 +2,7 @@ import type { LimitPeriodType } from '@/lib/limitPeriods';
 import type { UnconvertedBucket } from '@/types/dashboard';
 
 /** A period of the carry-over chain; may be of another type than the report. */
-export interface LimitPeriodRef {
+interface LimitPeriodRef {
   period_type: LimitPeriodType;
   /** YYYY-MM-DD. */
   period_start: string;
