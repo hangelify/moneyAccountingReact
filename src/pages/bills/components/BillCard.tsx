@@ -4,12 +4,12 @@ import { AlertTriangle, Copy } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { HouseholdAmount } from '@/components/currency/HouseholdAmount';
 import type { BillResponseDto, DraftBillDto } from '@/types/bills';
-import type { ListCategory } from '@/types/billsSlice';
 import {
   selectBillLabel,
   type BillSelectionView,
 } from '../move/useBillSelection';
-import { BillCategoryShare } from './CategoryShare';
+import type { SliceRows } from '../listSlice';
+import { BillSliceShare } from './SliceShare';
 import { SelectMark } from './SelectMark';
 
 // A confirmed summary, or a draft with its receipt fields and items.
@@ -23,8 +23,8 @@ export interface BillCardProps {
   onClick: (id: string) => void;
   // Set while bills are being picked: a click toggles instead of opening.
   selection?: BillSelectionView | undefined;
-  // Set on the by-category list: the card shows the category's share.
-  category?: ListCategory | undefined;
+  // Set on a sliced list: the card shows the slice's share.
+  slice?: SliceRows | undefined;
 }
 
 const badgeClass =
@@ -34,7 +34,7 @@ export function BillCard({
   bill,
   onClick,
   selection,
-  category,
+  slice,
 }: BillCardProps): ReactElement {
   const { t } = useTranslation('bills');
   const itemsCount = bill.items_count ?? bill.items?.length;
@@ -76,7 +76,7 @@ export function BillCard({
           {bill.bill_date.slice(0, 10)}
         </span>
       </div>
-      <BillCardAmounts bill={bill} category={category} />
+      <BillCardAmounts bill={bill} slice={slice} />
       <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
         {itemsCount != null && (
           <span>{t('cards.itemsCount', { count: itemsCount })}</span>
@@ -104,14 +104,14 @@ export function BillCard({
   );
 }
 
-// The bill's total, its household amount and, on the by-category list, the
-// category's share.
+// The bill's total, its household amount and, on a sliced list, the slice's
+// share.
 function BillCardAmounts({
   bill,
-  category,
+  slice,
 }: {
   bill: BillCardBill;
-  category: ListCategory | undefined;
+  slice: SliceRows | undefined;
 }): ReactElement {
   return (
     <>
@@ -124,11 +124,7 @@ function BillCardAmounts({
         )}
       </div>
       <HouseholdAmount bill={bill} className="-mt-2 text-sm" />
-      <BillCategoryShare
-        bill={bill}
-        category={category}
-        className="-mt-2 text-sm"
-      />
+      <BillSliceShare bill={bill} slice={slice} className="-mt-2 text-sm" />
     </>
   );
 }

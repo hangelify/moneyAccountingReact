@@ -1,53 +1,55 @@
 import type { ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
-import { categoryAmount, type ListCategory } from '@/types/billsSlice';
 import type { BillResponseDto } from '@/types/bills';
 import { formatAmount } from '@/lib/format';
 import { cn } from '@/lib/utils';
+import type { SliceRows } from '../listSlice';
 
-export interface CategoryShareProps {
-  name: string;
+export interface SliceShareProps {
+  // The slice's name: a category or "outside limits".
+  label: string;
   // null when the bill has no exchange rate.
   amount: number | null;
   currency: string;
   className?: string;
 }
 
-/** "of which Food €12.50": the category's part of one bill. */
-export function CategoryShare({
-  name,
+/** "of which Food €12.50": the slice's part of one bill. */
+export function SliceShare({
+  label,
   amount,
   currency,
   className,
-}: CategoryShareProps): ReactElement | null {
+}: SliceShareProps): ReactElement | null {
   const { t, i18n } = useTranslation('bills');
   if (amount === null) return null;
   return (
     <span className={cn('text-muted-foreground', className)}>
       {t('category.share', {
-        name,
+        name: label,
         amount: formatAmount(amount, currency, i18n.language),
       })}
     </span>
   );
 }
 
-/** A bill's share on the by-category list; nothing on other lists. */
-export function BillCategoryShare({
+/** A bill's share on a sliced list; nothing on other lists. */
+export function BillSliceShare({
   bill,
-  category,
+  slice,
   className,
 }: {
   bill: BillResponseDto;
-  category: ListCategory | undefined;
+  slice: SliceRows | undefined;
   className: string;
 }): ReactElement | null {
-  if (!category) return null;
+  const { t } = useTranslation('bills');
+  if (!slice) return null;
   return (
-    <CategoryShare
-      name={category.name}
-      amount={categoryAmount(bill)}
-      currency={category.currency}
+    <SliceShare
+      label={slice.categoryName ?? t('outsideLimits.label')}
+      amount={slice.amount(bill)}
+      currency={slice.currency}
       className={className}
     />
   );

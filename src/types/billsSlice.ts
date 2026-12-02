@@ -18,7 +18,7 @@ export type BillsByCategoryResponse = Paginated<BillByCategoryItem> & {
 
 // A row of the outside-limits list: other_amount is the bill's share outside
 // the category limits, null when the bill has no rate.
-type BillOutsideLimitsItem = BillResponseDto & {
+export type BillOutsideLimitsItem = BillResponseDto & {
   other_amount: number | null;
 };
 
@@ -46,17 +46,4 @@ export function isOutsideLimits(
   data: ConfirmedBillsResponse
 ): data is BillsOutsideLimitsResponse {
   return 'other_total' in data;
-}
-
-/** The bill's share of the filtered category, null outside that list. */
-export function categoryAmount(
-  bill: BillResponseDto | BillByCategoryItem
-): number | null {
-  return 'category_amount' in bill ? bill.category_amount : null;
-}
-
-/** The category a by-category list is filtered to, for its rows. */
-export interface ListCategory {
-  name: string;
-  currency: Currency;
 }
