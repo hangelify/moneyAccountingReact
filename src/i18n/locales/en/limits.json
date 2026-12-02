@@ -18,7 +18,9 @@
     "lost_SEMI_ANNUAL": "{{periods}} will be left without a half-year limit.",
     "lost_YEARLY": "{{periods}} will be left without a yearly limit.",
     "two": "{{first}} and {{second}}",
-    "range": "{{first}} to {{last}}"
+    "range": "{{first}} to {{last}}",
+    "carry": "The {{from}} balance carries over to {{to}}.",
+    "carryBreaks": "The balance won't carry over: the periods overlap."
   },
   "errors": {
     "exists": "This category already has a limit — the list was refreshed.",

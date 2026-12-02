@@ -62,6 +62,14 @@ describe('LimitForm', () => {
     expect(screen.getByText(/Applies from Q4 2026/)).toBeInTheDocument();
   });
 
+  it('says where the balance goes when the type changes', async () => {
+    renderForm(makeLimit({ effective_from: '2026-01-01' }));
+    await userEvent.selectOptions(period(), 'QUARTERLY');
+    expect(
+      screen.getByText(/The September 2026 balance carries over to Q4 2026\./)
+    ).toBeInTheDocument();
+  });
+
   it('warns which months lose the limit when a monthly limit becomes quarterly', async () => {
     renderForm(makeLimit());
     await userEvent.selectOptions(period(), 'QUARTERLY');

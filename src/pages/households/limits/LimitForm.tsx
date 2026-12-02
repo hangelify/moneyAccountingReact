@@ -167,22 +167,31 @@ function joinPeriods(labels: string[], t: TFunction<'limits'>): string {
   return t('hint.range', { first, last });
 }
 
-/** "Applies from Q4 2026. …" plus the periods left without a limit. */
+/** "Applies from Q4 2026. …", the periods left without a limit and what
+ *  happens to the old balance. */
 function hintText(
   hint: LimitHint,
   newType: LimitPeriodType,
   t: TFunction<'limits'>,
   lang: string
 ): string {
-  const from = t('hint.from', {
-    period: formatPeriod(newType, hint.start, lang),
-  });
-  if (hint.lostPeriods === null) return from;
-  const { type, starts } = hint.lostPeriods;
-  const periods = joinPeriods(
-    starts.map((s) => formatPeriod(type, s, lang)),
-    t
-  );
-  const lost = t(`hint.lost_${type}`, { periods });
-  return `${from} ${lost}`;
+  const newStart = formatPeriod(newType, hint.start, lang);
+  const parts = [t('hint.from', { period: newStart })];
+  if (hint.lostPeriods !== null) {
+    const { type, starts } = hint.lostPeriods;
+    const periods = joinPeriods(
+      starts.map((s) => formatPeriod(type, s, lang)),
+      t
+    );
+    parts.push(t(`hint.lost_${type}`, { periods }));
+  }
+  if (hint.carry?.kind === 'seam') {
+    const { type, start } = hint.carry.from;
+    parts.push(
+      t('hint.carry', { from: formatPeriod(type, start, lang), to: newStart })
+    );
+  } else if (hint.carry?.kind === 'break') {
+    parts.push(t('hint.carryBreaks'));
+  }
+  return parts.join(' ');
 }
