@@ -162,8 +162,9 @@ describe('useConfirmedBills', () => {
 
   it('retries a 500 once', async () => {
     vi.mocked(billsApi.list).mockRejectedValue(new ApiError(500, {}));
+    // The client would retry three times; the hook caps it at one.
     const { result } = renderHook(() => useConfirmedBills(FILTERS, 1, 20), {
-      wrapper: makeWrapper({ retry: 1, retryDelay: 0 }),
+      wrapper: makeWrapper({ retry: 3, retryDelay: 0 }),
     });
     await waitFor(() => expect(result.current.isError).toBe(true));
     expect(billsApi.list).toHaveBeenCalledTimes(2);

@@ -79,11 +79,14 @@ const bill = (id: string, share: number | null): BillByCategoryItem => ({
   category_amount: share,
 });
 
-const byCategory = (unconverted = 0): [number, unknown] => [
+const byCategory = (
+  unconverted = 0,
+  meta = { total: 2, page: 1, limit: 20, total_pages: 1 }
+): [number, unknown] => [
   200,
   {
     data: [bill('b1', 30), bill('b2', null)],
-    meta: { total: 2, page: 1, limit: 20, total_pages: 1 },
+    meta,
     category: { id: CAT, name: 'Food', archived: false },
     category_total: 42.34,
     household_currency: 'EUR',
@@ -136,7 +139,12 @@ describe('bills list filtered by category', () => {
   });
 
   it('removing the chip keeps the other filters and goes to page 1', async () => {
-    mock.onGet(BY_CAT).reply(() => byCategory());
+    // Page 3 exists, so only removing the chip can reset the page.
+    mock
+      .onGet(BY_CAT)
+      .reply(() =>
+        byCategory(0, { total: 50, page: 3, limit: 20, total_pages: 3 })
+      );
     mock.onGet('/households/hh-1/bills').reply(200, {
       data: [],
       meta: { total: 0, page: 1, limit: 20, total_pages: 0 },
@@ -180,6 +188,9 @@ describe('bills list filtered by category', () => {
     );
     expect(await screen.findByText('Plain bill')).toBeVisible();
 
+    // "Back" lands on the start entry: the snap-to-page-1 effect pushed an
+    // entry (setPage uses replace: false), which removing the chip then
+    // replaced (setFilters uses replace: true).
     await userEvent.click(screen.getByRole('button', { name: 'back' }));
     expect(await screen.findByText('Category: …')).toBeVisible();
     expect(screen.queryByText('Plain bill')).toBeNull();

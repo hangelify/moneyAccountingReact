@@ -4,7 +4,7 @@ import { ApiError } from '@/auth/apiError';
 import type { ConfirmedBillsFilters } from '@/api/buildBillsQueryParams';
 import type { BillResponseDto } from '@/types/bills';
 import type { ConfirmedBillsResponse } from '@/types/billsSlice';
-import { listSlice } from './listSlice';
+import { listSlice, shownList, type SliceView } from './listSlice';
 
 const CAT = 'cat-1';
 const META = { total: 1, page: 1, limit: 20, total_pages: 1 };
@@ -100,21 +100,16 @@ describe('listSlice', () => {
     expect(view?.data).not.toBeNull();
   });
 
-  it('ignores an outside response of another period type', () => {
+  it('ignores a placeholder outside response of another period type', () => {
     const view = listSlice(
       OUTSIDE,
-      query({ data: outside('QUARTERLY', '2026-10-01') })
+      query({
+        data: outside('QUARTERLY', '2026-10-01'),
+        isPlaceholderData: true,
+      })
     );
     expect(view?.data).toBeNull();
     expect(view?.rows).toBeUndefined();
-  });
-
-  it('ignores an outside response of another period', () => {
-    const view = listSlice(
-      OUTSIDE,
-      query({ data: outside('MONTHLY', '2026-10-01') })
-    );
-    expect(view?.data).toBeNull();
   });
 
   it('ignores the plain list while a slice is active', () => {
@@ -122,14 +117,6 @@ describe('listSlice', () => {
     expect(
       listSlice(filters({ category_id: CAT }), query({ data: plain }))?.data
     ).toBeNull();
-  });
-
-  it('ignores another category', () => {
-    const view = listSlice(
-      filters({ category_id: CAT }),
-      query({ data: byCategory('cat-2') })
-    );
-    expect(view?.data).toBeNull();
   });
 
   it('marks a missing category as unavailable', () => {
@@ -189,5 +176,72 @@ describe('listSlice', () => {
     });
     expect(view?.rows?.amount(row)).toBe(30);
     expect(view?.rows?.amount(bill)).toBeNull();
+  });
+
+  it('trusts a current response of its kind whose id differs in case', () => {
+    const view = listSlice(
+      filters({ category_id: CAT.toUpperCase() }),
+      query({ data: byCategory(CAT) })
+    );
+    expect(view?.data).not.toBeNull();
+    expect(view?.rows?.categoryName).toBe('Food');
+  });
+
+  it('ignores a placeholder of another category', () => {
+    const view = listSlice(
+      filters({ category_id: CAT }),
+      query({ data: byCategory('cat-2'), isPlaceholderData: true })
+    );
+    expect(view?.data).toBeNull();
+  });
+
+  it('ignores a placeholder outside response of another period', () => {
+    const view = listSlice(
+      OUTSIDE,
+      query({ data: outside('MONTHLY', '2026-10-01'), isPlaceholderData: true })
+    );
+    expect(view?.data).toBeNull();
+  });
+});
+
+describe('shownList', () => {
+  const CATEGORY = filters({ category_id: CAT });
+  const slice = (q: UseQueryResult<ConfirmedBillsResponse>): SliceView => {
+    const view = listSlice(CATEGORY, q);
+    if (!view) throw new Error('expected a slice');
+    return view;
+  };
+
+  it('passes the data and loading through without a slice', () => {
+    const loading = query({ isLoading: true });
+    expect(shownList(null, loading)).toEqual({
+      data: undefined,
+      isLoading: true,
+    });
+    const loaded = query({ data: plain, isLoading: false });
+    expect(shownList(null, loaded)).toEqual({ data: plain, isLoading: false });
+  });
+
+  it('loads instead of showing a placeholder of another list', () => {
+    const q = query({ data: plain, isPlaceholderData: true, isLoading: false });
+    expect(shownList(slice(q), q)).toEqual({
+      data: undefined,
+      isLoading: true,
+    });
+  });
+
+  it('shows nothing for an unavailable category', () => {
+    const q = query({
+      isError: true,
+      error: new ApiError(404, 'not found'),
+      isLoading: false,
+    });
+    expect(shownList(slice(q), q).data).toBeUndefined();
+  });
+
+  it("keeps the slice's own stale data", () => {
+    const data = byCategory();
+    const q = query({ data, isPlaceholderData: true, isLoading: false });
+    expect(shownList(slice(q), q)).toEqual({ data, isLoading: false });
   });
 });

@@ -57,13 +57,15 @@ function outsideShare(
   return 'other_amount' in bill ? bill.other_amount : null;
 }
 
-// Placeholder rows may still belong to the previous list, so only a response
-// of this very slice counts.
+// A current response of the slice's kind is this slice's: the query key holds
+// the filters and the household. Placeholder rows may still belong to the
+// previous list, so only they are matched against the slice.
 function categorySlice(
   id: string,
-  data: ConfirmedBillsResponse | undefined
+  data: ConfirmedBillsResponse | undefined,
+  placeholder: boolean
 ): Pick<SliceView, 'data' | 'rows'> {
-  if (!data || !isByCategory(data) || data.category.id !== id)
+  if (!data || !isByCategory(data) || (placeholder && data.category.id !== id))
     return { data: null, rows: undefined };
   return {
     data,
@@ -77,13 +79,15 @@ function categorySlice(
 
 function outsideSlice(
   f: OutsideLimitsFilter,
-  data: ConfirmedBillsResponse | undefined
+  data: ConfirmedBillsResponse | undefined,
+  placeholder: boolean
 ): Pick<SliceView, 'data' | 'rows'> {
   if (
     !data ||
     !isOutsideLimits(data) ||
-    data.period_type !== f.period_type ||
-    data.start !== limitPeriodStart(f.period_type, f.date)
+    (placeholder &&
+      (data.period_type !== f.period_type ||
+        data.start !== limitPeriodStart(f.period_type, f.date)))
   )
     return { data: null, rows: undefined };
   return {
@@ -129,12 +133,17 @@ export function listSlice(
     return sliceView(
       'category',
       null,
-      categorySlice(filters.category_id, q.data),
+      categorySlice(filters.category_id, q.data, q.isPlaceholderData),
       q
     );
   const f = filters.outside_limits;
   if (!f) return null;
-  return sliceView('outside_limits', f, outsideSlice(f, q.data), q);
+  return sliceView(
+    'outside_limits',
+    f,
+    outsideSlice(f, q.data, q.isPlaceholderData),
+    q
+  );
 }
 
 /**

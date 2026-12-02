@@ -91,17 +91,18 @@ const bill = (
 
 const outsideLimits = (
   rows: BillOutsideLimitsItem[] = [bill('b1', 12.5), bill('b2', null)],
-  unconverted = 0
+  unconverted = 0,
+  meta = {
+    total: rows.length,
+    page: 1,
+    limit: 20,
+    total_pages: rows.length ? 1 : 0,
+  }
 ): [number, unknown] => [
   200,
   {
     data: rows,
-    meta: {
-      total: rows.length,
-      page: 1,
-      limit: 20,
-      total_pages: rows.length ? 1 : 0,
-    },
+    meta,
     period_type: 'MONTHLY',
     start: '2026-11-01',
     end: '2026-12-01',
@@ -165,7 +166,15 @@ describe('bills list outside limits', () => {
   });
 
   it('removing the chip keeps the other filters and goes to page 1', async () => {
-    mock.onGet(OUTSIDE).reply(() => outsideLimits());
+    // Page 3 exists, so only removing the chip can reset the page.
+    mock.onGet(OUTSIDE).reply(() =>
+      outsideLimits(undefined, 0, {
+        total: 50,
+        page: 3,
+        limit: 20,
+        total_pages: 3,
+      })
+    );
     mock.onGet('/households/hh-1/bills').reply(200, {
       data: [],
       meta: { total: 0, page: 1, limit: 20, total_pages: 0 },
