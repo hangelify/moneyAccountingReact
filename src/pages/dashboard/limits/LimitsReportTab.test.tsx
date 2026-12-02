@@ -531,7 +531,7 @@ describe('LimitsReportTab', () => {
       renderTab('?type=MONTHLY&date=2026-11-01');
       expect(
         await screen.findByText(
-          "Balance won't carry over — the limit ends with this period"
+          "Balance won't carry over — this limit has no next period"
         )
       ).toBeInTheDocument();
       expect(

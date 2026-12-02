@@ -97,7 +97,7 @@
     "next": "Balance {{amount}} carries over to {{period}}",
     "nextSoFar": "Balance so far {{amount}} carries over to {{period}}",
     "stopped": "Balance won't carry over to {{period}}",
-    "ends": "Balance won't carry over — the limit ends with this period",
+    "ends": "Balance won't carry over — this limit has no next period",
     "stop": "Don't carry over",
     "resume": "Carry over",
     "stopLabel": "Don't carry over the balance of {{name}}",

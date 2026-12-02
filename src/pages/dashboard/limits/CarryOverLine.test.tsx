@@ -53,7 +53,7 @@ describe('CarryOverLine', () => {
     const { rerender } = render(
       <CarryOverLine {...props({ nextLabel: null })} />
     );
-    const text = "Balance won't carry over — the limit ends with this period";
+    const text = "Balance won't carry over — this limit has no next period";
     expect(screen.getByText(text)).toBeInTheDocument();
     expect(screen.queryByRole('button')).not.toBeInTheDocument();
     rerender(
