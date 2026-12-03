@@ -82,6 +82,27 @@ describe('buildLimitRows', () => {
       expect(last?.history).toHaveLength(1);
     });
 
+    it('names a history-only row after its latest version', () => {
+      const newer = makeLimit({
+        id: 'h5',
+        category_id: 'gone',
+        category_name: 'Gym (new)',
+        category_archived: true,
+        effective_from: '2026-04-01',
+        effective_to: '2026-06-01',
+      });
+      const older = makeLimit({
+        id: 'h6',
+        category_id: 'gone',
+        category_name: 'Gym (old)',
+        category_archived: true,
+        effective_from: '2026-01-01',
+        effective_to: '2026-04-01',
+      });
+      const rows = buildLimitRows(categories, [food], 'EUR', [newer, older]);
+      expect(rows.find((r) => r.categoryId === 'gone')?.name).toBe('Gym (new)');
+    });
+
     it('ignores history-only versions of a category still in the budget', () => {
       const old = makeLimit({
         id: 'h4',

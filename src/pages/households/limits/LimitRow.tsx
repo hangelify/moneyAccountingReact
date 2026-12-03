@@ -78,7 +78,13 @@ export function LimitRow({
           <RowActions hid={hid} row={row} onEdit={onEdit} />
         </div>
       )}
-      {!editing && <LimitHistory name={row.name} entries={row.history} />}
+      {!editing && (
+        <LimitHistory
+          name={row.name}
+          entries={row.history}
+          hasCurrentLimit={row.limit !== null}
+        />
+      )}
     </li>
   );
 }

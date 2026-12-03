@@ -9,18 +9,24 @@ interface LimitHistoryProps {
   name: string;
   /** Newest first. */
   entries: HistoryEntry[];
+  /** Whether the row's summary shows a limit; if not, a single entry is still worth showing. */
+  hasCurrentLimit: boolean;
 }
 
-/** A collapsible list of a category's past limits; hidden when there is nothing to compare. */
+/**
+ * A collapsible list of a category's past limits; hidden when it would only
+ * repeat the limit already shown in the row.
+ */
 export function LimitHistory({
   name,
   entries,
+  hasCurrentLimit,
 }: LimitHistoryProps): ReactElement | null {
   const { t, i18n } = useTranslation('limits');
   const [open, setOpen] = useState(false);
   const listId = useId();
 
-  if (entries.length <= 1) return null;
+  if (entries.length <= (hasCurrentLimit ? 1 : 0)) return null;
 
   const lang = i18n.language;
   const interval = (entry: HistoryEntry): string =>

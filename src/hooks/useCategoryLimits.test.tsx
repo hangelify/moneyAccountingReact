@@ -184,6 +184,35 @@ describe('useSaveCategoryLimit', () => {
 });
 
 describe('useRemoveCategoryLimit', () => {
+  it('refetches the history after a removal', async () => {
+    const { client, wrapper } = setup();
+    client.setQueryData(categoryLimitHistoryKey('hh-1'), []);
+    vi.mocked(categoryLimitsApi.history)
+      .mockResolvedValueOnce([])
+      .mockResolvedValue([limit({ effective_to: '2026-12-01' })]);
+    vi.mocked(categoryLimitsApi.remove).mockResolvedValue(
+      limit({ effective_to: '2026-12-01' })
+    );
+    const { result } = renderHook(
+      () => ({
+        history: useCategoryLimitHistoryQuery('hh-1'),
+        remove: useRemoveCategoryLimit('hh-1'),
+      }),
+      { wrapper }
+    );
+    await waitFor(() => {
+      expect(categoryLimitsApi.history).toHaveBeenCalledTimes(1);
+    });
+
+    await result.current.remove.mutateAsync('c1');
+
+    await waitFor(() => {
+      expect(result.current.history.data).toEqual([
+        limit({ effective_to: '2026-12-01' }),
+      ]);
+    });
+  });
+
   it('DELETEs the limit and stores its end date', async () => {
     const { client, wrapper } = setup();
     const ending = limit({ effective_to: '2026-12-01' });

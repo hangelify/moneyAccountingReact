@@ -183,7 +183,7 @@ describe('CategoryLimitsPage', () => {
           category_id: 'c9',
           category_name: 'Gym',
           category_archived: true,
-          effective_to: '2026-10-15',
+          effective_to: '2026-11-01',
         }),
       ])
     );
@@ -195,6 +195,9 @@ describe('CategoryLimitsPage', () => {
       .getAllByRole('listitem')
       .find((li) => li.textContent.startsWith('Gym'));
     expect(gym).toHaveTextContent('Archived');
+    expect(
+      screen.getByRole('button', { name: 'Limit history for Gym' })
+    ).toBeInTheDocument();
   });
 
   it('works without history when it fails', () => {

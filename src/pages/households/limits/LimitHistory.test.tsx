@@ -24,15 +24,53 @@ const toggle = (): HTMLElement =>
 describe('LimitHistory', () => {
   it('renders nothing for a single entry', () => {
     const { container } = render(
-      <LimitHistory name="Food" entries={[version('2026-11-01', null, 400)]} />
+      <LimitHistory
+        name="Food"
+        hasCurrentLimit
+        entries={[version('2026-11-01', null, 400)]}
+      />
     );
     expect(container).toBeEmptyDOMElement();
+  });
+
+  it('shows a single entry when there is no current limit', async () => {
+    render(
+      <LimitHistory
+        name="Food"
+        hasCurrentLimit={false}
+        entries={[version('2026-09-01', '2026-10-01', 300)]}
+      />
+    );
+    await userEvent.click(toggle());
+    const items = within(screen.getByRole('list')).getAllByRole('listitem');
+    expect(items.map((i) => i.textContent)).toEqual([
+      'Sep–Oct 2026 · €300.00 / month',
+    ]);
+  });
+
+  it('keeps the list hidden until expanded', async () => {
+    render(
+      <LimitHistory
+        name="Food"
+        hasCurrentLimit
+        entries={[
+          version('2026-11-01', null, 400),
+          version('2026-09-01', '2026-10-01', 300),
+        ]}
+      />
+    );
+    expect(screen.queryByRole('list')).not.toBeInTheDocument();
+    await userEvent.click(toggle());
+    expect(screen.getByRole('list')).toBeVisible();
+    await userEvent.click(toggle());
+    expect(screen.queryByRole('list')).not.toBeInTheDocument();
   });
 
   it('expands to versions newest first', async () => {
     render(
       <LimitHistory
         name="Food"
+        hasCurrentLimit
         entries={[
           version('2026-11-01', null, 400),
           version('2026-09-01', '2026-10-01', 300),
@@ -53,6 +91,7 @@ describe('LimitHistory', () => {
     render(
       <LimitHistory
         name="Food"
+        hasCurrentLimit
         entries={[
           version('2026-07-01', null, 400),
           { kind: 'gap', from: '2026-05-01', lastMonth: '2026-06-01' },
@@ -68,6 +107,7 @@ describe('LimitHistory', () => {
     render(
       <LimitHistory
         name="Food"
+        hasCurrentLimit
         entries={[
           version('2026-11-01', null, 400),
           version('2026-09-01', '2026-10-01', 300, 'USD'),

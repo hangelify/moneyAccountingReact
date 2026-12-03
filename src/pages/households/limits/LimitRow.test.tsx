@@ -159,6 +159,19 @@ describe('LimitRow', () => {
     ).toBeInTheDocument();
   });
 
+  it('offers a single past version on an archived row without a limit', () => {
+    renderRow(
+      row({
+        limit: null,
+        state: 'archived',
+        history: twoVersions.slice(1),
+      })
+    );
+    expect(
+      screen.getByRole('button', { name: 'Limit history for Food' })
+    ).toBeInTheDocument();
+  });
+
   it('confirms removal with the date the limit ends', async () => {
     renderRow(row());
     await userEvent.click(
