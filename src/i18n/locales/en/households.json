@@ -67,10 +67,17 @@
     "withBills_one": "It has {{count}} bill. This can't be undone.",
     "withBills_other": "It has {{count}} bills. This can't be undone.",
     "noBills": "This can't be undone.",
+    "transfer": "“{{name}}” will go to {{member}} with all bills and limits, and you will leave it.",
+    "otherMember": "the other member",
+    "copies_one": "Each of the {{count}} other members gets their own copy with all bills and limits. For you the budget is deleted. This can't be undone.",
+    "copies_other": "Each of the {{count}} other members gets their own copy with all bills and limits. For you the budget is deleted. This can't be undone.",
     "confirm": "Delete",
+    "handOver": "Hand over and leave",
     "done": "Budget deleted",
+    "doneTransferred": "Budget handed over to {{member}}",
+    "doneCopied_one": "Budget deleted. 1 member got their own copy",
+    "doneCopied_other": "Budget deleted. {{count}} members got their own copy",
     "onlyOne": "You can't delete your only budget",
-    "hasMembers": "Remove other members first",
     "forbidden": "Only the owner can delete this budget",
     "failed": "Couldn't delete the budget"
   }

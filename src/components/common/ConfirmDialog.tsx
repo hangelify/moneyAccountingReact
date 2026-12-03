@@ -24,6 +24,8 @@ export interface ConfirmDialogProps {
   cancelLabel?: string;
   variant?: 'default' | 'destructive';
   onConfirm: () => void | Promise<void>;
+  /** Disables the confirm button (e.g. while its text is still loading). */
+  confirmDisabled?: boolean;
   /** Radix close/unmount auto-focus; preventDefault to move focus yourself. */
   onCloseAutoFocus?: (event: Event) => void;
 }
@@ -37,6 +39,7 @@ export function ConfirmDialog({
   cancelLabel,
   variant = 'default',
   onConfirm,
+  confirmDisabled = false,
   onCloseAutoFocus,
 }: ConfirmDialogProps): ReactElement {
   const { t } = useTranslation('common');
@@ -71,7 +74,7 @@ export function ConfirmDialog({
             onClick={() => {
               void handleConfirm();
             }}
-            disabled={pending}
+            disabled={pending || confirmDisabled}
             autoFocus={variant !== 'destructive'}
           >
             {pending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}

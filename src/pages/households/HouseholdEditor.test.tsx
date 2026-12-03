@@ -26,6 +26,9 @@ vi.mock('@/hooks/useHouseholdMutations', () => ({
   }),
   useDeleteHousehold: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }));
+vi.mock('@/hooks/useHouseholdDetail', () => ({
+  useHouseholdDetail: () => ({ data: undefined, isPending: false }),
+}));
 
 const [owner, member] = TEST_HOUSEHOLDS as [Household, Household];
 
