@@ -11,6 +11,7 @@ import { householdsApi } from '@/api/households';
 import { ApiError } from '@/auth/apiError';
 import type {
   CreateHouseholdRequest,
+  DeleteHouseholdResponse,
   Household,
   HouseholdResponse,
   UpdateMyHouseholdRequest,
@@ -55,13 +56,14 @@ export function useUpdateMyHouseholdName(
   });
 }
 
-/** Resolves to true when the household was already gone (404). */
-async function removeHousehold(hid: string): Promise<boolean> {
+/** Resolves to null when the household was already gone (404). */
+async function removeHousehold(
+  hid: string
+): Promise<DeleteHouseholdResponse | null> {
   try {
-    await householdsApi.remove(hid);
-    return false;
+    return await householdsApi.remove(hid);
   } catch (error) {
-    if (error instanceof ApiError && error.status === 404) return true;
+    if (error instanceof ApiError && error.status === 404) return null;
     throw error;
   }
 }
@@ -72,7 +74,7 @@ async function removeHousehold(hid: string): Promise<boolean> {
  * refetched since the cached one was stale.
  */
 export function useDeleteHousehold(): UseMutationResult<
-  boolean,
+  DeleteHouseholdResponse | null,
   unknown,
   string
 > {
@@ -80,12 +82,12 @@ export function useDeleteHousehold(): UseMutationResult<
   return useMutation({
     mutationFn: removeHousehold,
     meta: OWN_FORBIDDEN_META,
-    onSuccess: (alreadyGone, hid) => {
+    onSuccess: (result, hid) => {
       queryClient.setQueryData<Household[]>(HOUSEHOLDS_KEY, (list) =>
         list?.filter((h) => h.id !== hid)
       );
       queryClient.removeQueries({ queryKey: ['households', hid] });
-      if (alreadyGone) {
+      if (result === null) {
         void queryClient.invalidateQueries({
           queryKey: HOUSEHOLDS_KEY,
           exact: true,

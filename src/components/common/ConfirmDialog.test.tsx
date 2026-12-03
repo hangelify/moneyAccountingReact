@@ -5,6 +5,20 @@ import userEvent from '@testing-library/user-event';
 import { ConfirmDialog } from './ConfirmDialog';
 
 describe('ConfirmDialog', () => {
+  it('confirmDisabled disables only the confirm button', () => {
+    render(
+      <ConfirmDialog
+        open
+        onOpenChange={vi.fn()}
+        title="Proceed?"
+        onConfirm={vi.fn()}
+        confirmDisabled
+      />
+    );
+    expect(screen.getByRole('button', { name: 'Confirm' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Cancel' })).toBeEnabled();
+  });
+
   it('renders title and description when open', () => {
     render(
       <ConfirmDialog

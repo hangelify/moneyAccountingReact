@@ -84,9 +84,14 @@ describe('household mutations', () => {
     const { client, wrapper } = setup();
     client.setQueryData(['households', 'hh-1', 'bills'], { data: [] });
     client.setQueryData(['households', 'hh-2', 'bills'], { data: [] });
-    vi.mocked(householdsApi.remove).mockResolvedValue(undefined);
+    const outcome = {
+      outcome: 'deleted' as const,
+      transferred_to: null,
+      copies: [],
+    };
+    vi.mocked(householdsApi.remove).mockResolvedValue(outcome);
     const { result } = renderHook(() => useDeleteHousehold(), { wrapper });
-    await result.current.mutateAsync('hh-1');
+    expect(await result.current.mutateAsync('hh-1')).toEqual(outcome);
 
     const list = client.getQueryData<Household[]>(['households']);
     expect(list?.map((h) => h.id)).toEqual(['hh-2']);
@@ -103,7 +108,7 @@ describe('household mutations', () => {
       new ApiError(404, null, {}, 'Not Found')
     );
     const { result } = renderHook(() => useDeleteHousehold(), { wrapper });
-    await result.current.mutateAsync('hh-1');
+    expect(await result.current.mutateAsync('hh-1')).toBeNull();
 
     const list = client.getQueryData<Household[]>(['households']);
     expect(list?.map((h) => h.id)).toEqual(['hh-2']);
@@ -141,7 +146,11 @@ describe('household mutations', () => {
       created_at: '',
       member_count: 3,
     });
-    vi.mocked(householdsApi.remove).mockResolvedValue(undefined);
+    vi.mocked(householdsApi.remove).mockResolvedValue({
+      outcome: 'deleted',
+      transferred_to: null,
+      copies: [],
+    });
     const a = renderHook(() => useCreateHousehold(), { wrapper });
     const b = renderHook(() => useUpdateMyHouseholdName('hh-2'), { wrapper });
     const c = renderHook(() => useDeleteHousehold(), { wrapper });

@@ -2,7 +2,9 @@ import { apiClient } from '@/auth/apiClient';
 import { HOUSEHOLDS_ENDPOINTS, householdPath } from '@/const/households';
 import type {
   CreateHouseholdRequest,
+  DeleteHouseholdResponse,
   Household,
+  HouseholdDetail,
   HouseholdResponse,
   UpdateHouseholdRequest,
   UpdateMyHouseholdRequest,
@@ -42,7 +44,14 @@ export const householdsApi = {
     );
     return data;
   },
-  remove: async (hid: string): Promise<void> => {
-    await apiClient.delete(householdPath(hid));
+  get: async (hid: string): Promise<HouseholdDetail> => {
+    const { data } = await apiClient.get<HouseholdDetail>(householdPath(hid));
+    return data;
+  },
+  remove: async (hid: string): Promise<DeleteHouseholdResponse> => {
+    const { data } = await apiClient.delete<DeleteHouseholdResponse>(
+      householdPath(hid)
+    );
+    return data;
   },
 };

@@ -32,6 +32,20 @@ describe('pickActiveHousehold', () => {
   it('returns null for an empty list', () => {
     expect(pickActiveHousehold([], 'a')).toBeNull();
   });
+  it('falls back to the copy of a remembered id', () => {
+    const copy = { ...h('c'), copied_from: 'gone' };
+    expect(pickActiveHousehold([h('a'), copy], 'gone')).toBe(copy);
+  });
+  it('prefers an exact id over a copy of it', () => {
+    const copy = { ...h('c'), copied_from: 'a' };
+    const exact = h('a');
+    expect(pickActiveHousehold([copy, exact], 'a')).toBe(exact);
+  });
+  it('null remembered never matches copied_from: null', () => {
+    const first = h('a');
+    const plain = { ...h('p'), copied_from: null };
+    expect(pickActiveHousehold([first, plain], null)).toBe(first);
+  });
 });
 
 describe('remembered household id storage', () => {

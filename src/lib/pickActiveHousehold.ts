@@ -5,7 +5,13 @@ export const pickActiveHousehold = (
   list: Household[],
   rememberedId: string | null
 ): Household | null =>
-  list.find((h) => h.id === rememberedId) ?? list[0] ?? null;
+  list.find((h) => h.id === rememberedId) ??
+  // The remembered shared budget was deleted and this is the user's copy.
+  (rememberedId === null
+    ? undefined
+    : list.find((h) => h.copied_from === rememberedId)) ??
+  list[0] ??
+  null;
 
 export const readRememberedHouseholdId = (): string | null => {
   try {
