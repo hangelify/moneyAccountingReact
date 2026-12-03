@@ -4,7 +4,10 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { useHouseholdCategories } from '@/hooks/useCategoryTree';
-import { useCategoryLimitsQuery } from '@/hooks/useCategoryLimits';
+import {
+  useCategoryLimitHistoryQuery,
+  useCategoryLimitsQuery,
+} from '@/hooks/useCategoryLimits';
 import { HouseholdTestProvider, makeHouseholdValue } from '@/test/household';
 import { CategoryLimitsPage } from './CategoryLimitsPage';
 import { makeCategory, makeLimit } from './testLimits';
@@ -16,6 +19,7 @@ vi.mock('@/hooks/useCategoryTree', () => ({
 }));
 vi.mock('@/hooks/useCategoryLimits', () => ({
   useCategoryLimitsQuery: vi.fn(),
+  useCategoryLimitHistoryQuery: vi.fn(),
   useSaveCategoryLimit: () => ({ mutateAsync: saveMutate, isPending: false }),
   useRemoveCategoryLimit: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useRefreshCategoryLimits: () => vi.fn(),
@@ -26,6 +30,12 @@ const refetchLimits = vi.fn();
 
 function query(data: unknown, extra: Record<string, unknown> = {}): unknown {
   return { data, isPending: false, isError: false, ...extra };
+}
+
+function mockHistory(history: unknown): void {
+  vi.mocked(useCategoryLimitHistoryQuery).mockReturnValue(
+    history as ReturnType<typeof useCategoryLimitHistoryQuery>
+  );
 }
 
 function mockQueries(categories: unknown, limits: unknown): void {
@@ -65,6 +75,7 @@ describe('CategoryLimitsPage', () => {
       }),
       query([makeLimit({ currency: 'MDL' })], { refetch: refetchLimits })
     );
+    mockHistory(query([]));
   });
 
   it('shows the budget, its currency and the rows in order', () => {
@@ -155,5 +166,53 @@ describe('CategoryLimitsPage', () => {
     finish?.(makeLimit());
     await new Promise((r) => setTimeout(r, 0));
     expect(screen.getByLabelText('Amount')).toBeInTheDocument();
+  });
+
+  it('shows history and archived rows once history loads', () => {
+    mockHistory(
+      query([
+        makeLimit({ id: 'l2', effective_from: '2026-11-01' }),
+        makeLimit({
+          id: 'l1',
+          amount: 250,
+          effective_from: '2026-10-01',
+          effective_to: '2026-11-01',
+        }),
+        makeLimit({
+          id: 'l3',
+          category_id: 'c9',
+          category_name: 'Gym',
+          category_archived: true,
+          effective_to: '2026-11-01',
+        }),
+      ])
+    );
+    renderPage();
+    expect(
+      screen.getByRole('button', { name: 'Limit history for Food' })
+    ).toBeInTheDocument();
+    const gym = screen
+      .getAllByRole('listitem')
+      .find((li) => li.textContent.startsWith('Gym'));
+    expect(gym).toHaveTextContent('Archived');
+    expect(
+      screen.getByRole('button', { name: 'Limit history for Gym' })
+    ).toBeInTheDocument();
+  });
+
+  it('works without history when it fails', () => {
+    mockHistory(query(undefined, { isPending: false, isError: true }));
+    renderPage();
+    expect(screen.getAllByRole('listitem')).toHaveLength(2);
+    expect(
+      screen.queryByRole('button', { name: /Limit history/ })
+    ).not.toBeInTheDocument();
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('does not wait for history', () => {
+    mockHistory(query(undefined, { isPending: true }));
+    renderPage();
+    expect(screen.getAllByRole('listitem')).toHaveLength(2);
   });
 });

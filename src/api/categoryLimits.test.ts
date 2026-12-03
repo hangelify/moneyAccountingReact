@@ -66,6 +66,15 @@ describe('categoryLimitsApi', () => {
     await expect(categoryLimitsApi.list('hh-1')).resolves.toEqual([limit()]);
   });
 
+  it('history GETs every version with include_history=true', async () => {
+    mock
+      .onGet('/households/hh-1/category-limits', {
+        params: { include_history: true },
+      })
+      .reply(200, [limit()]);
+    await expect(categoryLimitsApi.history('hh-1')).resolves.toEqual([limit()]);
+  });
+
   it('create POSTs category, period and amount', async () => {
     mock.onPost('/households/hh-1/category-limits').reply(201, limit());
     const saved = await categoryLimitsApi.create('hh-1', {

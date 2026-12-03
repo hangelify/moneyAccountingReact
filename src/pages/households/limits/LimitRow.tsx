@@ -7,6 +7,7 @@ import { formatAmount, formatLongDate } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import type { CategoryLimit } from '@/types/categoryLimits';
 import { LimitForm } from './LimitForm';
+import { LimitHistory } from './LimitHistory';
 import type { LimitRowModel } from './limitRows';
 import { RemoveLimitDialog } from './RemoveLimitDialog';
 
@@ -77,6 +78,13 @@ export function LimitRow({
           <RowActions hid={hid} row={row} onEdit={onEdit} />
         </div>
       )}
+      {!editing && (
+        <LimitHistory
+          name={row.name}
+          entries={row.history}
+          hasCurrentLimit={row.limit !== null}
+        />
+      )}
     </li>
   );
 }
@@ -91,7 +99,9 @@ function LimitSummary({
   const { t, i18n } = useTranslation('limits');
   if (row.limit === null) {
     return (
-      <span className="text-sm text-muted-foreground">{t('row.noLimit')}</span>
+      <span className="text-sm text-muted-foreground">
+        {row.state === 'archived' ? t('row.expired') : t('row.noLimit')}
+      </span>
     );
   }
   return (

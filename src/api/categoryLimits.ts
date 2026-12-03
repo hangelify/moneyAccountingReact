@@ -22,6 +22,15 @@ export const categoryLimitsApi = {
     return data;
   },
 
+  /** Every version of every limit, past and current. */
+  history: async (hid: string): Promise<CategoryLimit[]> => {
+    const { data } = await apiClient.get<CategoryLimit[]>(
+      householdPath(hid, CATEGORY_LIMITS_ENDPOINTS.LIST),
+      { params: { include_history: true } }
+    );
+    return data;
+  },
+
   /** Limits versus spending for the period starting at `p.date`. */
   report: async (hid: string, p: LimitReportParams): Promise<LimitReport> => {
     const { data } = await apiClient.get<LimitReport>(

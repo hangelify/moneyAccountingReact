@@ -5,6 +5,7 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ApiError } from '@/auth/apiError';
 import { LimitRow } from './LimitRow';
+import type { HistoryEntry } from './limitHistory';
 import type { LimitRowModel } from './limitRows';
 import { makeLimit } from './testLimits';
 
@@ -27,8 +28,24 @@ const row = (overrides: Partial<LimitRowModel> = {}): LimitRowModel => ({
   limit: makeLimit({ amount: 400 }),
   state: 'active',
   otherCurrency: false,
+  history: [],
   ...overrides,
 });
+
+const twoVersions: HistoryEntry[] = [
+  {
+    kind: 'version',
+    from: '2026-11-01',
+    lastMonth: null,
+    limit: makeLimit({ amount: 400 }),
+  },
+  {
+    kind: 'version',
+    from: '2026-09-01',
+    lastMonth: '2026-10-01',
+    limit: makeLimit({ amount: 300 }),
+  },
+];
 
 function renderRow(
   model: LimitRowModel,
@@ -120,6 +137,39 @@ describe('LimitRow', () => {
   it('renders the inline form while editing', () => {
     renderRow(row(), true);
     expect(screen.getByLabelText('Amount')).toHaveValue('400');
+  });
+
+  it('hides history while editing', () => {
+    renderRow(row({ history: twoVersions }), true);
+    expect(
+      screen.queryByRole('button', { name: 'Limit history for Food' })
+    ).not.toBeInTheDocument();
+  });
+
+  it('shows Limit no longer applies for an archived row without a limit', () => {
+    renderRow(row({ limit: null, state: 'archived' }));
+    expect(screen.getByText('Limit no longer applies')).toBeInTheDocument();
+    expect(screen.queryByText('No limit')).not.toBeInTheDocument();
+  });
+
+  it('offers history on a row without a current limit', () => {
+    renderRow(row({ limit: null, state: 'none', history: twoVersions }));
+    expect(
+      screen.getByRole('button', { name: 'Limit history for Food' })
+    ).toBeInTheDocument();
+  });
+
+  it('offers a single past version on an archived row without a limit', () => {
+    renderRow(
+      row({
+        limit: null,
+        state: 'archived',
+        history: twoVersions.slice(1),
+      })
+    );
+    expect(
+      screen.getByRole('button', { name: 'Limit history for Food' })
+    ).toBeInTheDocument();
   });
 
   it('confirms removal with the date the limit ends', async () => {

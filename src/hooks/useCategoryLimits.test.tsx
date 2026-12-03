@@ -10,7 +10,9 @@ import type * as UseToastModule from '@/components/ui/use-toast';
 import { makeReportCategory } from '@/test/limitReport';
 import type { CategoryLimit } from '@/types/categoryLimits';
 import {
+  categoryLimitHistoryKey,
   categoryLimitsKey,
+  useCategoryLimitHistoryQuery,
   useRemoveCategoryLimit,
   useSaveCategoryLimit,
   useSetCarryOver,
@@ -25,6 +27,7 @@ vi.mock('@/api/categoryLimits', () => ({
     update: vi.fn(),
     remove: vi.fn(),
     setCarryOver: vi.fn(),
+    history: vi.fn(),
   },
 }));
 
@@ -99,6 +102,38 @@ describe('useSaveCategoryLimit', () => {
     ]);
   });
 
+  it('refetches the history after a save', async () => {
+    const { client, wrapper } = setup();
+    client.setQueryData(categoryLimitHistoryKey('hh-1'), []);
+    // The mount fetch still sees no history; only the post-save one does.
+    vi.mocked(categoryLimitsApi.history)
+      .mockResolvedValueOnce([])
+      .mockResolvedValue([limit()]);
+    vi.mocked(categoryLimitsApi.create).mockResolvedValue(
+      limit({ id: 'l3', category_id: 'c3' })
+    );
+    const { result } = renderHook(
+      () => ({
+        history: useCategoryLimitHistoryQuery('hh-1'),
+        save: useSaveCategoryLimit('hh-1'),
+      }),
+      { wrapper }
+    );
+    await waitFor(() => {
+      expect(categoryLimitsApi.history).toHaveBeenCalledTimes(1);
+    });
+
+    await result.current.save.mutateAsync({
+      categoryId: 'c3',
+      hasOpenLimit: false,
+      body: { period_type: 'MONTHLY', amount: 400 },
+    });
+
+    await waitFor(() => {
+      expect(result.current.history.data).toEqual([limit()]);
+    });
+  });
+
   it('invalidates a cached limits report after a save', async () => {
     const { client, wrapper } = setup();
     const key = [
@@ -149,6 +184,35 @@ describe('useSaveCategoryLimit', () => {
 });
 
 describe('useRemoveCategoryLimit', () => {
+  it('refetches the history after a removal', async () => {
+    const { client, wrapper } = setup();
+    client.setQueryData(categoryLimitHistoryKey('hh-1'), []);
+    vi.mocked(categoryLimitsApi.history)
+      .mockResolvedValueOnce([])
+      .mockResolvedValue([limit({ effective_to: '2026-12-01' })]);
+    vi.mocked(categoryLimitsApi.remove).mockResolvedValue(
+      limit({ effective_to: '2026-12-01' })
+    );
+    const { result } = renderHook(
+      () => ({
+        history: useCategoryLimitHistoryQuery('hh-1'),
+        remove: useRemoveCategoryLimit('hh-1'),
+      }),
+      { wrapper }
+    );
+    await waitFor(() => {
+      expect(categoryLimitsApi.history).toHaveBeenCalledTimes(1);
+    });
+
+    await result.current.remove.mutateAsync('c1');
+
+    await waitFor(() => {
+      expect(result.current.history.data).toEqual([
+        limit({ effective_to: '2026-12-01' }),
+      ]);
+    });
+  });
+
   it('DELETEs the limit and stores its end date', async () => {
     const { client, wrapper } = setup();
     const ending = limit({ effective_to: '2026-12-01' });
