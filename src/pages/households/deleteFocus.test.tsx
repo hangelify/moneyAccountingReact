@@ -19,7 +19,11 @@ vi.mock('@/api/households', () => ({
 describe('deleting a budget on the Budgets page', () => {
   it('moves focus to the page heading, not <body>', async () => {
     vi.mocked(householdsApi.list).mockResolvedValue(TEST_HOUSEHOLDS);
-    vi.mocked(householdsApi.remove).mockResolvedValue(undefined);
+    vi.mocked(householdsApi.remove).mockResolvedValue({
+      outcome: 'deleted',
+      transferred_to: null,
+      copies: [],
+    });
     const qc = new QueryClient({
       defaultOptions: { queries: { retry: false } },
     });

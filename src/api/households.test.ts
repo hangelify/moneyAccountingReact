@@ -86,9 +86,23 @@ describe('householdsApi create, updateMine, remove', () => {
     });
   });
 
-  it('remove deletes /households/hh-1', async () => {
-    mock.onDelete('/households/hh-1').reply(204);
-    await householdsApi.remove('hh-1');
+  it('remove deletes /households/hh-1 and returns the outcome', async () => {
+    const body = {
+      outcome: 'copied',
+      transferred_to: null,
+      copies: [{ user_id: 'u2', household_id: 'hh-9' }],
+    };
+    mock.onDelete('/households/hh-1').reply(200, body);
+    expect(await householdsApi.remove('hh-1')).toEqual(body);
     expect(mock.history.delete).toHaveLength(1);
+  });
+
+  it('get GETs /households/:hid and returns members', async () => {
+    const detail = {
+      id: 'hh-1',
+      members: [{ user_id: 'u2', first_name: 'Jane', last_name: 'Doe' }],
+    };
+    mock.onGet('/households/hh-1').reply(200, detail);
+    expect(await householdsApi.get('hh-1')).toEqual(detail);
   });
 });
