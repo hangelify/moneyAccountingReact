@@ -13,6 +13,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import i18n from '@/i18n';
 import { useAuth } from '@/contexts/AuthContext';
 import { toast } from '@/components/ui/use-toast';
+import { ApiError } from '@/auth/apiError';
 import { isHouseholdForbidden } from '@/auth/isHouseholdForbidden';
 import { householdsApi } from '@/api/households';
 import {
@@ -44,6 +45,12 @@ export const HOUSEHOLDS_KEY = ['households'] as const;
  */
 export const OWN_FORBIDDEN_META = { ownForbidden: true } as const;
 const NO_HOUSEHOLDS: Household[] = [];
+
+/** The hid in a `/households/<hid>/…` 403, else null. */
+function forbiddenHouseholdId(err: unknown): string | null {
+  if (!(err instanceof ApiError)) return null;
+  return /^\/households\/([^/?]+)/.exec(err.url)?.[1] ?? null;
+}
 
 export function HouseholdProvider({
   children,
@@ -139,7 +146,9 @@ export function HouseholdProvider({
     (err?: unknown): Promise<void> => {
       if (typeof err === 'object' && err !== null) handled.current.add(err);
       inFlight.current ??= (async () => {
-        const source = lastActiveId.current;
+        // The budget the 403 is about: a late one may name a budget that a
+        // copy already replaced, while the active id has moved to the copy.
+        const source = forbiddenHouseholdId(err) ?? lastActiveId.current;
         try {
           const { data } = await refetchList();
           // A copy replaced it: resolve through it, its toast explains.

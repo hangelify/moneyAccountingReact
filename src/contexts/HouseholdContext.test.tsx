@@ -297,6 +297,38 @@ describe('HouseholdProvider', () => {
     ).not.toBeInTheDocument();
   });
 
+  it('a late 403 for the replaced budget does not say access lost', async () => {
+    const copy = {
+      ...first,
+      id: 'hh-copy',
+      name: 'Family',
+      copied_from: 'hh-1',
+    };
+    list
+      .mockResolvedValueOnce(TEST_HOUSEHOLDS)
+      .mockResolvedValue([second, copy]);
+    const client = makeClient();
+    const { rerender } = render(tree(client));
+    await waitFor(() => expect(active()).toBe('hh-1'));
+    rerender(tree(client, <Forbidden name="x" />));
+    await waitFor(() => expect(active()).toBe('hh-copy'));
+    rerender(
+      tree(
+        client,
+        <>
+          <Forbidden name="x" />
+          <Forbidden name="late" />
+        </>
+      )
+    );
+    await waitFor(() => expect(list).toHaveBeenCalledTimes(3));
+    await act(() => Promise.resolve());
+    expect(
+      screen.queryByText('You no longer have access to this budget.')
+    ).not.toBeInTheDocument();
+    expect(toastSpy).toHaveBeenCalledTimes(1);
+  });
+
   it('ignores a 403 on the households list query itself', async () => {
     list.mockRejectedValue(
       new ApiError(403, null, {}, 'Forbidden', { url: '/households' })

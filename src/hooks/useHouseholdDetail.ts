@@ -11,5 +11,7 @@ export function useHouseholdDetail(
     queryKey: ['households', hid, 'detail'],
     queryFn: () => householdsApi.get(hid),
     enabled,
+    // Names who gets the budget: never trust a cached member list.
+    staleTime: 0,
   });
 }

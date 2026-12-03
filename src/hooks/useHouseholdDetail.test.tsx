@@ -35,4 +35,18 @@ describe('useHouseholdDetail', () => {
     await waitFor(() => expect(result.current.data).toEqual(detail));
     expect(get).toHaveBeenCalledWith('hh-1');
   });
+
+  it('refetches on open even when cached, so the name is current', async () => {
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false, staleTime: Infinity } },
+    });
+    client.setQueryData(['households', 'hh-1', 'detail'], { members: [] });
+    get.mockResolvedValue({ id: 'hh-1', members: [] } as never);
+    renderHook(() => useHouseholdDetail('hh-1', true), {
+      wrapper: ({ children }: { children: ReactNode }) => (
+        <QueryClientProvider client={client}>{children}</QueryClientProvider>
+      ),
+    });
+    await waitFor(() => expect(get).toHaveBeenCalledWith('hh-1'));
+  });
 });
