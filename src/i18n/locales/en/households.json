@@ -1,5 +1,6 @@
 {
   "accessLost": "You no longer have access to this budget.",
+  "copyActivated": "The owner deleted “{{name}}”. You now have your own copy.",
   "loadFailed": "Could not load your budgets.",
   "retry": "Try again",
   "switchedTo": "Switched to budget {{name}}",

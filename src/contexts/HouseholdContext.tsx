@@ -69,7 +69,6 @@ export function HouseholdProvider({
     () => pickActiveHousehold(households, rememberedId),
     [households, rememberedId]
   );
-  const activeId = activeHousehold?.id ?? null;
 
   let status: HouseholdContextValue['status'];
   if (!isAuthenticated) status = 'idle';
@@ -78,10 +77,31 @@ export function HouseholdProvider({
     status = query.isError ? 'error' : 'loading';
   else status = households.length === 0 ? 'empty' : 'ready';
 
-  // Write the resolved (re-validated) id back so a stale one is replaced.
+  // Budgets whose copy was announced, so a refetch does not toast again.
+  const announcedCopies = useRef(new Set<string>());
+  // The last resolved active id, for the 403 flow (set in the effect below).
+  const lastActiveId = useRef<string | null>(null);
+
+  // Write the resolved (re-validated) id back so a stale one is replaced. When
+  // it resolved through `copied_from`, the remembered budget was deleted and
+  // this is the user's copy of it: say so once.
   useEffect(() => {
-    if (activeId !== null) writeRememberedHouseholdId(activeId);
-  }, [activeId]);
+    if (activeHousehold === null) return;
+    lastActiveId.current = activeHousehold.id;
+    writeRememberedHouseholdId(activeHousehold.id);
+    if (
+      rememberedId !== null &&
+      activeHousehold.copied_from === rememberedId &&
+      !announcedCopies.current.has(rememberedId)
+    ) {
+      announcedCopies.current.add(rememberedId);
+      toast({
+        title: i18n.t('households:copyActivated', {
+          name: activeHousehold.name,
+        }),
+      });
+    }
+  }, [activeHousehold, rememberedId]);
 
   // Sign-out: forget the household. Only on a true -> false transition, since
   // `isAuthenticated` is also false while the session is still being restored.
@@ -119,8 +139,17 @@ export function HouseholdProvider({
     (err?: unknown): Promise<void> => {
       if (typeof err === 'object' && err !== null) handled.current.add(err);
       inFlight.current ??= (async () => {
+        const source = lastActiveId.current;
         try {
-          await refetchList();
+          const { data } = await refetchList();
+          // A copy replaced it: resolve through it, its toast explains.
+          if (
+            source !== null &&
+            data?.some((h) => h.copied_from === source) === true
+          ) {
+            setRememberedId(source);
+            return;
+          }
           toast({
             variant: 'destructive',
             title: i18n.t('households:accessLost'),
