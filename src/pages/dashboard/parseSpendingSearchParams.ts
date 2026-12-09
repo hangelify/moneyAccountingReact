@@ -54,11 +54,13 @@ export function toSpendingSearchParams(
   p: SpendingBreakdownParams,
   category: string | null = null
 ): URLSearchParams {
-  const sp = new URLSearchParams(
+  // Typed as a record so the literal is not also checked against `string`
+  // (another URLSearchParams init), where `anchor` is a deprecated method.
+  const init: Record<string, string> =
     p.period === 'custom'
       ? { period: p.period, from: p.from, to: p.to }
-      : { period: p.period, anchor: p.anchor }
-  );
+      : { period: p.period, anchor: p.anchor };
+  const sp = new URLSearchParams(init);
   if (category) sp.set('category', category);
   return sp;
 }

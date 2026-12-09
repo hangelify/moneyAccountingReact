@@ -127,3 +127,37 @@ describe('categoryLimitSchema', () => {
     expect(parse('10', 'WEEKLY').success).toBe(false);
   });
 });
+
+describe('email and password messages', () => {
+  const firstMessage = (
+    input: Record<string, string>,
+    path: string
+  ): string | undefined =>
+    registerSchema
+      .safeParse({ ...base, ...input })
+      .error?.issues.find((i) => i.path[0] === path)?.message;
+
+  it('reports a missing email as required, not as invalid', () => {
+    expect(firstMessage({ email: '' }, 'email')).toBe('Email is required');
+  });
+
+  it('reports a malformed email as invalid', () => {
+    expect(firstMessage({ email: 'not-an-email' }, 'email')).toBe(
+      'Please enter a valid email address'
+    );
+  });
+
+  it('reports the same email messages on login', () => {
+    const msg = (email: string): string | undefined =>
+      loginSchema.safeParse({ email, password: 'abc' }).error?.issues[0]
+        ?.message;
+    expect(msg('')).toBe('Email is required');
+    expect(msg('a@')).toBe('Please enter a valid email address');
+  });
+
+  it('reports a password over 72 bytes with the byte limit message', () => {
+    expect(firstMessage({ password: 'ж'.repeat(37) }, 'password')).toBe(
+      'Password must be at most 72 bytes long'
+    );
+  });
+});

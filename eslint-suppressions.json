@@ -400,11 +400,6 @@
       "count": 2
     }
   },
-  "src/lib/validation-schemas.ts": {
-    "@typescript-eslint/no-deprecated": {
-      "count": 1
-    }
-  },
   "src/pages/auth/Login.tsx": {
     "max-lines-per-function": {
       "count": 1
