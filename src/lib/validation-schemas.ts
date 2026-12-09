@@ -7,7 +7,7 @@ import { LIMIT_PERIOD_TYPES } from './limitPeriods';
 const emailSchema = z
   .string()
   .min(1, 'Email is required')
-  .email('Please enter a valid email address');
+  .pipe(z.email('Please enter a valid email address'));
 
 /**
  * Sign-up password schema.
@@ -23,7 +23,7 @@ const signUpPasswordSchema = z
   .min(1, 'Password is required')
   .min(8, 'Password must be at least 8 characters long')
   .refine((pw) => new TextEncoder().encode(pw).length <= MAX_PASSWORD_BYTES, {
-    message: 'Password must be at most 72 bytes long',
+    error: 'Password must be at most 72 bytes long',
   });
 
 const loginPasswordSchema = z.string().min(1, 'Password is required');
