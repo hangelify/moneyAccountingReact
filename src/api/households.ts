@@ -6,6 +6,8 @@ import type {
   Household,
   HouseholdDetail,
   HouseholdResponse,
+  Invite,
+  InviteCreated,
   UpdateHouseholdRequest,
   UpdateMyHouseholdRequest,
 } from '@/types/households';
@@ -53,5 +55,31 @@ export const householdsApi = {
       householdPath(hid)
     );
     return data;
+  },
+  createInvite: async (hid: string, email: string): Promise<InviteCreated> => {
+    const { data } = await apiClient.post<InviteCreated>(
+      householdPath(hid, '/invites'),
+      { email }
+    );
+    return data;
+  },
+  listInvites: async (hid: string): Promise<Invite[]> => {
+    const { data } = await apiClient.get<Invite[]>(
+      householdPath(hid, '/invites')
+    );
+    return data;
+  },
+  revokeInvite: async (hid: string, id: string): Promise<void> => {
+    await apiClient.delete(
+      householdPath(hid, `/invites/${encodeURIComponent(id)}`)
+    );
+  },
+  acceptInvite: async (token: string): Promise<void> => {
+    await apiClient.post(HOUSEHOLDS_ENDPOINTS.ACCEPT_INVITE, { token });
+  },
+  removeMember: async (hid: string, uid: string): Promise<void> => {
+    await apiClient.delete(
+      householdPath(hid, `/members/${encodeURIComponent(uid)}`)
+    );
   },
 };

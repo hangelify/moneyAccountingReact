@@ -54,3 +54,21 @@ export interface UpdateHouseholdRequest {
 export interface UpdateMyHouseholdRequest {
   display_name: string | null;
 }
+
+export type InviteStatus = 'pending' | 'accepted' | 'revoked' | 'expired';
+
+/** A row of GET /households/:hid/invites (owner only). */
+export interface Invite {
+  id: string;
+  invitee_email: string;
+  status: InviteStatus;
+  expires_at: string;
+  created_at: string;
+}
+
+/** Response of POST /households/:hid/invites: the link is sent only here. */
+export interface InviteCreated {
+  token: string;
+  invite_url: string;
+  expires_at: string;
+}
