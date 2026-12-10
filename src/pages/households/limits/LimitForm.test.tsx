@@ -186,9 +186,15 @@ describe('LimitForm', () => {
     await userEvent.type(amount(), '0');
     await userEvent.click(save());
     await screen.findByText('Amount must be greater than 0');
-    expect(
-      amount().closest('form')?.querySelector('.items-start')
-    ).toContainElement(save());
+    const row = save().parentElement?.parentElement;
+    expect(row).toHaveClass('items-start');
+    expect(row).toContainElement(amount());
+  });
+
+  it('does not push the fields below the buttons', () => {
+    renderForm();
+    expect(amount().closest('[class*="space-y"]')).toHaveClass('space-y-0');
+    expect(period().closest('[class*="space-y"]')).toHaveClass('space-y-0');
   });
 
   it('cancels on Escape', async () => {
