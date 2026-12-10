@@ -11,6 +11,7 @@ export interface TrackedBatch {
   thumbnails: Record<number, string>; // object URLs, by position; empty after a reload
   waiting: number[]; // positions moved back to queued
   unseen: boolean; // completed and not yet opened in the bell
+  viewed: number[]; // positions opened through Review; client-only
 }
 
 interface BillBatchState {
@@ -22,6 +23,7 @@ interface BillBatchState {
   ) => void;
   setWaiting: (batchId: string, change: WaitingChange) => void;
   markUnseen: (batchId: string) => void;
+  markViewed: (batchId: string, position: number) => void;
   markAllSeen: (hid: string) => void;
   dismiss: (batchId: string) => void;
   dismissCompleted: (hid: string, completedIds: string[]) => void;
@@ -50,7 +52,7 @@ function persist(batches: TrackedBatch[]): void {
 function fromStorage(raw: unknown): TrackedBatch | null {
   if (typeof raw !== 'object' || raw === null) return null;
   const r = raw as Record<string, unknown>;
-  const { batchId, hid, createdAt, waiting, unseen } = r;
+  const { batchId, hid, createdAt, waiting, unseen, viewed } = r;
   if (
     typeof batchId !== 'string' ||
     typeof hid !== 'string' ||
@@ -67,6 +69,9 @@ function fromStorage(raw: unknown): TrackedBatch | null {
       ? waiting.filter((p): p is number => typeof p === 'number')
       : [],
     unseen: typeof unseen === 'boolean' ? unseen : false,
+    viewed: Array.isArray(viewed)
+      ? viewed.filter((p): p is number => typeof p === 'number')
+      : [],
   };
 }
 
@@ -78,6 +83,36 @@ function mutate(
   const batches = fn(get().batches);
   set({ batches });
   persist(batches);
+}
+
+function withWaiting(
+  batches: TrackedBatch[],
+  batchId: string,
+  change: WaitingChange
+): TrackedBatch[] {
+  return batches.map((t) => {
+    if (t.batchId !== batchId) return t;
+    let waiting = t.waiting;
+    if (change.set !== undefined && !waiting.includes(change.set)) {
+      waiting = [...waiting, change.set];
+    }
+    if (change.clear !== undefined) {
+      waiting = waiting.filter((p) => p !== change.clear);
+    }
+    return { ...t, waiting };
+  });
+}
+
+function withViewed(
+  batches: TrackedBatch[],
+  batchId: string,
+  position: number
+): TrackedBatch[] {
+  return batches.map((t) =>
+    t.batchId === batchId && !t.viewed.includes(position)
+      ? { ...t, viewed: [...t.viewed, position] }
+      : t
+  );
 }
 
 export const useBillBatchStore = create<BillBatchState>((set, get) => ({
@@ -93,31 +128,24 @@ export const useBillBatchStore = create<BillBatchState>((set, get) => ({
         thumbnails,
         waiting: [],
         unseen: false,
+        viewed: [],
       },
       ...batches,
     ]);
   },
 
   setWaiting: (batchId, change) => {
-    mutate(set, get, (batches) =>
-      batches.map((t) => {
-        if (t.batchId !== batchId) return t;
-        let waiting = t.waiting;
-        if (change.set !== undefined && !waiting.includes(change.set)) {
-          waiting = [...waiting, change.set];
-        }
-        if (change.clear !== undefined) {
-          waiting = waiting.filter((p) => p !== change.clear);
-        }
-        return { ...t, waiting };
-      })
-    );
+    mutate(set, get, (batches) => withWaiting(batches, batchId, change));
   },
 
   markUnseen: (batchId) => {
     mutate(set, get, (batches) =>
       batches.map((t) => (t.batchId === batchId ? { ...t, unseen: true } : t))
     );
+  },
+
+  markViewed: (batchId, position) => {
+    mutate(set, get, (batches) => withViewed(batches, batchId, position));
   },
 
   markAllSeen: (hid) => {

@@ -29,6 +29,9 @@ export function applyBatchEvent(
           ...item,
           status: event.status,
           bill_id: event.bill_id ?? item.bill_id,
+          bill_status: event.bill_status ?? item.bill_status,
+          possible_duplicate:
+            event.possible_duplicate ?? item.possible_duplicate,
           parse_error_code: event.parse_error_code ?? null,
           parse_error_message: event.parse_error_message ?? null,
         }

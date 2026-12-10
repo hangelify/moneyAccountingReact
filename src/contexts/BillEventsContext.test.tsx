@@ -150,6 +150,7 @@ function storeRestored(batchId: string): void {
     thumbnails: {},
     waiting: [],
     unseen: false,
+    viewed: [],
   };
   sessionStorage.setItem('billBatches', JSON.stringify([stored]));
 }
@@ -269,6 +270,38 @@ describe('BillEventsProvider', () => {
     );
   });
 
+  it('an event during a refetch of a cached batch is not lost to the stale answer', async () => {
+    const base = makeBatch('b1');
+    const doneBatch: BillBatch = {
+      ...base,
+      items: base.items.map((i) =>
+        i.position === 0 ? { ...i, status: 'done' as const } : i
+      ),
+    };
+    const pending: { answer?: (b: BillBatch) => void } = {};
+    const api = vi
+      .spyOn(billsApi, 'batch')
+      .mockImplementationOnce(
+        () => new Promise<BillBatch>((r) => (pending.answer = r))
+      )
+      .mockResolvedValue(doneBatch);
+    const { qc } = setup();
+    trackNow(base);
+    // A bill mutation refreshes the bell while photos are still being read.
+    act(() => {
+      void qc.invalidateQueries({ queryKey: batchKey('hh-1', 'b1') });
+    });
+    await waitFor(() => expect(api).toHaveBeenCalledTimes(1));
+    fire('item.done', itemEvent('b1', 0, 'done'));
+    act(() => pending.answer?.(base));
+    await waitFor(() => expect(api).toHaveBeenCalledTimes(2));
+    await waitFor(() =>
+      expect(
+        qc.getQueryData<BillBatch>(batchKey('hh-1', 'b1'))?.items[0]?.status
+      ).toBe('done')
+    );
+  });
+
   it('a restored, uncached batch completed by me toasts and marks unseen', async () => {
     storeRestored('b1');
     const api = vi
@@ -353,6 +386,7 @@ describe('BillEventsProvider', () => {
       thumbnails: {},
       waiting: [],
       unseen: false,
+      viewed: [],
     };
     sessionStorage.setItem('billBatches', JSON.stringify([stored]));
     const api = vi.spyOn(billsApi, 'batch').mockResolvedValue(makeBatch('b1'));
@@ -372,6 +406,7 @@ describe('BillEventsProvider', () => {
       thumbnails: {},
       waiting: [],
       unseen: false,
+      viewed: [],
     };
     sessionStorage.setItem('billBatches', JSON.stringify([stored]));
     vi.spyOn(billsApi, 'batch').mockRejectedValue(new ApiError(404, {}));

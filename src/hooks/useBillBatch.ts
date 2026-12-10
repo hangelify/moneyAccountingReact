@@ -9,8 +9,12 @@ import { billsApi } from '@/api/bills';
 import { useBillBatchStore, type TrackedBatch } from '@/stores/billBatchStore';
 import type { BillBatch } from '@/types/bills';
 
+/** Every batch query of a budget; bill mutations refresh the bell with it. */
+export const batchesPrefix = (hid: string | null) =>
+  ['households', hid, 'bill-batches'] as const;
+
 export const batchKey = (hid: string, id: string) =>
-  ['households', hid, 'bill-batches', id] as const;
+  [...batchesPrefix(hid), id] as const;
 
 export type TrackBatchFn = (
   batch: BillBatch,

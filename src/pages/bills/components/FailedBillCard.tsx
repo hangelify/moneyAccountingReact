@@ -17,7 +17,7 @@ import {
   useHouseholds,
 } from '@/contexts/HouseholdContext';
 import { useBillImage } from '@/hooks/useBillImage';
-import { useTrackBatch } from '@/hooks/useBillBatch';
+import { batchesPrefix, useTrackBatch } from '@/hooks/useBillBatch';
 import type { DraftBillDto } from '@/types/bills';
 import { billsApi } from '@/api/bills';
 import { toBatchUploadFailure } from '@/api/batchUploadError';
@@ -46,6 +46,7 @@ export function FailedBillCard({ bill }: { bill: DraftBillDto }): ReactElement {
     void queryClient.invalidateQueries({
       queryKey: ['households', hid, 'bills', 'drafts'],
     });
+    void queryClient.invalidateQueries({ queryKey: batchesPrefix(hid) });
   };
 
   const retry = useMutation({

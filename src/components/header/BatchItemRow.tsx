@@ -3,6 +3,8 @@ import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import { billPath } from '@/lib/billPath';
+import { cn } from '@/lib/utils';
+import { batchItemChip, type BatchChip } from './batchItemChip';
 import type { BillBatchItem } from '@/types/bills';
 import type { ReactElement } from 'react';
 
@@ -12,6 +14,54 @@ interface BatchItemRowProps {
   hid: string;
   thumbnail?: string | undefined;
   waiting: boolean;
+  /** Opened through Review in this session. */
+  viewed: boolean;
+  onReview: () => void;
+}
+
+const CHIP_CLASS: Partial<Record<BatchChip, string>> = {
+  confirmed: 'bg-success text-success-foreground',
+  possibleDuplicate: 'bg-warning text-warning-foreground',
+};
+
+function RowLink({
+  item,
+  hid,
+  chip,
+  onReview,
+}: {
+  item: BillBatchItem;
+  hid: string;
+  chip: BatchChip;
+  onReview: () => void;
+}): ReactElement | null {
+  const { t } = useTranslation('header');
+  // What became of the bill decides first: a deleted bill has nowhere to go.
+  if (chip === 'discarded') return null;
+  if ((chip === 'confirmed' || chip === 'duplicate') && item.bill_id) {
+    return (
+      <DropdownMenuItem asChild className="shrink-0 py-0.5">
+        <Link to={billPath('confirmed', item.bill_id, hid)}>
+          {t('batches.openBill')}
+        </Link>
+      </DropdownMenuItem>
+    );
+  }
+  if (item.status === 'failed') {
+    return (
+      <DropdownMenuItem asChild className="shrink-0 py-0.5">
+        <Link to="/bills/drafts#failed">{t('batches.openFailed')}</Link>
+      </DropdownMenuItem>
+    );
+  }
+  if (item.status !== 'done' || !item.bill_id) return null;
+  return (
+    <DropdownMenuItem asChild className="shrink-0 py-0.5">
+      <Link to={billPath('drafts', item.bill_id, hid)} onClick={onReview}>
+        {t('batches.review')}
+      </Link>
+    </DropdownMenuItem>
+  );
 }
 
 export function BatchItemRow({
@@ -19,10 +69,12 @@ export function BatchItemRow({
   hid,
   thumbnail,
   waiting,
+  viewed,
+  onReview,
 }: BatchItemRowProps): ReactElement {
   const { t } = useTranslation('header');
   const n = item.position + 1;
-  const chipKey = item.status === 'queued' && waiting ? 'waiting' : item.status;
+  const chip = batchItemChip(item, { waiting, viewed });
 
   return (
     <div className="flex items-center gap-2 px-2 py-1.5 text-sm">
@@ -38,11 +90,14 @@ export function BatchItemRow({
         </span>
       )}
       <span className="shrink-0">{t('batches.photo', { n })}</span>
-      <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-xs">
-        {item.status === 'processing' && (
-          <Loader2 className="h-3 w-3 animate-spin" />
+      <span
+        className={cn(
+          'inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-xs',
+          CHIP_CLASS[chip] ?? 'bg-muted'
         )}
-        {t(`batches.chips.${chipKey}`)}
+      >
+        {chip === 'processing' && <Loader2 className="h-3 w-3 animate-spin" />}
+        {t(`batches.chips.${chip}`)}
       </span>
       <span className="ml-auto flex min-w-0 items-center gap-2">
         {item.status === 'failed' && item.parse_error_message && (
@@ -53,18 +108,7 @@ export function BatchItemRow({
             {item.parse_error_message}
           </span>
         )}
-        {item.status === 'done' && item.bill_id && (
-          <DropdownMenuItem asChild className="shrink-0 py-0.5">
-            <Link to={billPath('drafts', item.bill_id, hid)}>
-              {t('batches.review')}
-            </Link>
-          </DropdownMenuItem>
-        )}
-        {item.status === 'failed' && (
-          <DropdownMenuItem asChild className="shrink-0 py-0.5">
-            <Link to="/bills/drafts#failed">{t('batches.openFailed')}</Link>
-          </DropdownMenuItem>
-        )}
+        <RowLink item={item} hid={hid} chip={chip} onReview={onReview} />
       </span>
     </div>
   );

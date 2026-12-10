@@ -28,6 +28,7 @@ function BatchSection({
   const { t: tc } = useTranslation('common');
   const { tracked, query } = entry;
   const batch = query.data;
+  const markViewed = useBillBatchStore((s) => s.markViewed);
 
   if (!batch) {
     return (
@@ -90,6 +91,8 @@ function BatchSection({
           hid={tracked.hid}
           thumbnail={tracked.thumbnails[item.position]}
           waiting={tracked.waiting.includes(item.position)}
+          viewed={tracked.viewed.includes(item.position)}
+          onReview={() => markViewed(tracked.batchId, item.position)}
         />
       ))}
     </div>

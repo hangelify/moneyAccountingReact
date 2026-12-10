@@ -188,6 +188,113 @@ describe('BatchBell', () => {
     ).toHaveAttribute('href', '/bills/drafts');
   });
 
+  it('rows show Confirmed, Duplicate, Possible duplicate, Discarded by bill state', async () => {
+    seed(
+      makeBatch(
+        'st',
+        [
+          item(0, 'done', { bill_id: 'b0', bill_status: 'confirmed' }),
+          item(1, 'done', { bill_id: 'b1', bill_status: 'duplicate' }),
+          item(2, 'done', {
+            bill_id: 'b2',
+            bill_status: 'draft',
+            possible_duplicate: true,
+          }),
+          item(3, 'done', { bill_id: 'b3', bill_status: 'discarded' }),
+        ],
+        true
+      )
+    );
+    renderBell();
+    await open();
+    expect(await screen.findByText('Confirmed')).toBeInTheDocument();
+    expect(screen.getByText('Duplicate')).toBeInTheDocument();
+    expect(screen.getByText('Possible duplicate')).toBeInTheDocument();
+    expect(screen.getByText('Discarded')).toBeInTheDocument();
+  });
+
+  it('Confirmed chip is green and Possible duplicate is amber', async () => {
+    seed(
+      makeBatch(
+        'g',
+        [
+          item(0, 'done', { bill_id: 'b0', bill_status: 'confirmed' }),
+          item(1, 'done', {
+            bill_id: 'b1',
+            bill_status: 'draft',
+            possible_duplicate: true,
+          }),
+        ],
+        true
+      )
+    );
+    renderBell();
+    await open();
+    expect(await screen.findByText('Confirmed')).toHaveClass('bg-success');
+    expect(screen.getByText('Possible duplicate')).toHaveClass('bg-warning');
+  });
+
+  it('clicking Review marks the row Viewed', async () => {
+    seed(
+      makeBatch(
+        'v',
+        [item(0, 'done', { bill_id: 'b0', bill_status: 'draft' })],
+        true
+      )
+    );
+    renderBell();
+    await open();
+    await userEvent.click(
+      await screen.findByRole('menuitem', { name: 'Review' })
+    );
+    expect(useBillBatchStore.getState().batches[0]?.viewed).toEqual([0]);
+    await open();
+    expect(await screen.findByText('Viewed')).toBeInTheDocument();
+  });
+
+  it('a confirmed or duplicate row links to the bill; a discarded row has no link', async () => {
+    seed(
+      makeBatch(
+        'k',
+        [
+          item(0, 'done', { bill_id: 'b0', bill_status: 'confirmed' }),
+          item(1, 'done', { bill_id: 'b1', bill_status: 'duplicate' }),
+          item(2, 'done', { bill_id: 'b2', bill_status: 'discarded' }),
+        ],
+        true
+      )
+    );
+    renderBell();
+    await open();
+    const links = await screen.findAllByRole('menuitem', { name: 'Open' });
+    expect(links.map((l) => l.getAttribute('href'))).toEqual([
+      `/bills/confirmed/b0?hid=${TEST_HID}`,
+      `/bills/confirmed/b1?hid=${TEST_HID}`,
+    ]);
+    expect(
+      screen.queryByRole('menuitem', { name: 'Review' })
+    ).not.toBeInTheDocument();
+  });
+
+  it('a failed row that was discarded has no link; confirmed links to the bill', async () => {
+    seed(
+      makeBatch(
+        'fd',
+        [
+          item(0, 'failed', { bill_id: 'f0', bill_status: 'discarded' }),
+          item(1, 'failed', { bill_id: 'f1', bill_status: 'confirmed' }),
+        ],
+        true
+      )
+    );
+    renderBell();
+    await open();
+    const links = await screen.findAllByRole('menuitem', { name: 'Open' });
+    expect(links.map((l) => l.getAttribute('href'))).toEqual([
+      `/bills/confirmed/f1?hid=${TEST_HID}`,
+    ]);
+  });
+
   it('the batch summary reads "3 photos · 1 read · 1 failed · 1 in progress"', async () => {
     seed(
       makeBatch('s', [
