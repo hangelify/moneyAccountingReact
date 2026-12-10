@@ -46,6 +46,27 @@ describe('billBatchStore', () => {
     });
   });
 
+  it('track starts with no viewed rows', () => {
+    store().track(makeBatch('a'), 'h1', {});
+    expect(store().batches[0]?.viewed).toEqual([]);
+  });
+
+  it('markViewed adds a position once', () => {
+    store().track(makeBatch('a'), 'h1', {});
+    store().markViewed('a', 2);
+    store().markViewed('a', 2);
+    store().markViewed('a', 0);
+    expect(store().batches[0]?.viewed).toEqual([2, 0]);
+  });
+
+  it('viewed survives restore', () => {
+    store().track(makeBatch('a'), 'h1', {});
+    store().markViewed('a', 1);
+    __resetBillBatchStore();
+    store().restore();
+    expect(store().batches[0]?.viewed).toEqual([1]);
+  });
+
   it('setWaiting adds and removes positions', () => {
     store().track(makeBatch('a'), 'h1', {});
     store().setWaiting('a', { set: 2 });
@@ -128,7 +149,7 @@ describe('billBatchStore', () => {
     expect(store().batches).toEqual([]);
   });
 
-  it('restore() forces thumbnails to {} and defaults waiting and unseen', () => {
+  it('restore() forces thumbnails to {} and defaults waiting, unseen and viewed', () => {
     sessionStorage.setItem(
       'billBatches',
       JSON.stringify([
@@ -153,6 +174,7 @@ describe('billBatchStore', () => {
         thumbnails: {},
         waiting: [1, 2],
         unseen: false,
+        viewed: [],
       },
       {
         batchId: 'b',
@@ -161,6 +183,7 @@ describe('billBatchStore', () => {
         thumbnails: {},
         waiting: [],
         unseen: false,
+        viewed: [],
       },
       {
         batchId: 'c',
@@ -169,6 +192,7 @@ describe('billBatchStore', () => {
         thumbnails: {},
         waiting: [3],
         unseen: true,
+        viewed: [],
       },
     ]);
   });

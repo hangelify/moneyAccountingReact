@@ -372,6 +372,7 @@ describe('HouseholdProvider', () => {
           thumbnails: {},
           waiting: [],
           unseen: false,
+          viewed: [],
         },
       ],
     });

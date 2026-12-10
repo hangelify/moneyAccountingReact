@@ -150,6 +150,7 @@ function storeRestored(batchId: string): void {
     thumbnails: {},
     waiting: [],
     unseen: false,
+    viewed: [],
   };
   sessionStorage.setItem('billBatches', JSON.stringify([stored]));
 }
@@ -353,6 +354,7 @@ describe('BillEventsProvider', () => {
       thumbnails: {},
       waiting: [],
       unseen: false,
+      viewed: [],
     };
     sessionStorage.setItem('billBatches', JSON.stringify([stored]));
     const api = vi.spyOn(billsApi, 'batch').mockResolvedValue(makeBatch('b1'));
@@ -372,6 +374,7 @@ describe('BillEventsProvider', () => {
       thumbnails: {},
       waiting: [],
       unseen: false,
+      viewed: [],
     };
     sessionStorage.setItem('billBatches', JSON.stringify([stored]));
     vi.spyOn(billsApi, 'batch').mockRejectedValue(new ApiError(404, {}));
