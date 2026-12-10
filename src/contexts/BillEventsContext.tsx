@@ -180,6 +180,11 @@ function applyTracked(
   } else {
     const { batch, waiting } = applyBatchEvent(cached, type, data);
     latest.queryClient.setQueryData(key, batch);
+    // A refetch started before the event would answer with older state:
+    // replace it with one that sees the event (cancelRefetch by default).
+    if (latest.queryClient.isFetching({ queryKey: key }) > 0) {
+      void latest.queryClient.invalidateQueries({ queryKey: key });
+    }
     if (waiting.set !== undefined || waiting.clear !== undefined) {
       store.setWaiting(id, waiting);
     }

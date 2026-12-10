@@ -276,6 +276,25 @@ describe('BatchBell', () => {
     ).not.toBeInTheDocument();
   });
 
+  it('a failed row that was discarded has no link; confirmed links to the bill', async () => {
+    seed(
+      makeBatch(
+        'fd',
+        [
+          item(0, 'failed', { bill_id: 'f0', bill_status: 'discarded' }),
+          item(1, 'failed', { bill_id: 'f1', bill_status: 'confirmed' }),
+        ],
+        true
+      )
+    );
+    renderBell();
+    await open();
+    const links = await screen.findAllByRole('menuitem', { name: 'Open' });
+    expect(links.map((l) => l.getAttribute('href'))).toEqual([
+      `/bills/confirmed/f1?hid=${TEST_HID}`,
+    ]);
+  });
+
   it('the batch summary reads "3 photos · 1 read · 1 failed · 1 in progress"', async () => {
     seed(
       makeBatch('s', [

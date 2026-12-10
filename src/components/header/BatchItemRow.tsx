@@ -36,17 +36,9 @@ function RowLink({
   onReview: () => void;
 }): ReactElement | null {
   const { t } = useTranslation('header');
-  if (item.status === 'failed') {
-    return (
-      <DropdownMenuItem asChild className="shrink-0 py-0.5">
-        <Link to="/bills/drafts#failed">{t('batches.openFailed')}</Link>
-      </DropdownMenuItem>
-    );
-  }
-  if (item.status !== 'done' || !item.bill_id || chip === 'discarded') {
-    return null;
-  }
-  if (chip === 'confirmed' || chip === 'duplicate') {
+  // What became of the bill decides first: a deleted bill has nowhere to go.
+  if (chip === 'discarded') return null;
+  if ((chip === 'confirmed' || chip === 'duplicate') && item.bill_id) {
     return (
       <DropdownMenuItem asChild className="shrink-0 py-0.5">
         <Link to={billPath('confirmed', item.bill_id, hid)}>
@@ -55,6 +47,14 @@ function RowLink({
       </DropdownMenuItem>
     );
   }
+  if (item.status === 'failed') {
+    return (
+      <DropdownMenuItem asChild className="shrink-0 py-0.5">
+        <Link to="/bills/drafts#failed">{t('batches.openFailed')}</Link>
+      </DropdownMenuItem>
+    );
+  }
+  if (item.status !== 'done' || !item.bill_id) return null;
   return (
     <DropdownMenuItem asChild className="shrink-0 py-0.5">
       <Link to={billPath('drafts', item.bill_id, hid)} onClick={onReview}>
