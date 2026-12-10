@@ -55,26 +55,29 @@ export function LimitForm({
     <div onKeyDown={onKeyDown}>
       <Form form={form} onSubmit={submit} className="space-y-2">
         <div className="flex flex-wrap items-start gap-2">
-          <AmountField
-            form={form}
-            currency={currency}
-            categoryName={categoryName}
-            disabled={pending}
-          />
-          <PeriodField form={form} disabled={pending} />
-          <SaveButton disabled={unchanged} pending={pending}>
-            {t('form.save')}
-          </SaveButton>
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            onClick={() => {
-              onDone(false);
-            }}
-          >
-            {t('form.cancel')}
-          </Button>
+          <div className="flex w-full gap-2 sm:w-auto">
+            <AmountField
+              form={form}
+              currency={currency}
+              categoryName={categoryName}
+              disabled={pending}
+            />
+            <PeriodField form={form} disabled={pending} />
+          </div>
+          <div className="flex gap-2">
+            <SaveButton size="default" disabled={unchanged} pending={pending}>
+              {t('form.save')}
+            </SaveButton>
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={() => {
+                onDone(false);
+              }}
+            >
+              {t('form.cancel')}
+            </Button>
+          </div>
         </div>
         <p aria-live="polite" className="text-xs text-muted-foreground">
           {hintText(hint, periodType, t, i18n.language)}
@@ -106,7 +109,7 @@ function AmountField({
       control={form.control}
       name="amount"
       render={({ field }) => (
-        <FormItem className="w-40">
+        <FormItem className="min-w-0 flex-1 space-y-0 sm:w-40 sm:flex-none">
           <FormLabel className="sr-only">{t('form.amount')}</FormLabel>
           <div className="flex items-center gap-1">
             <FormControl>
@@ -121,7 +124,7 @@ function AmountField({
             </FormControl>
             <span className="text-sm text-muted-foreground">{currency}</span>
           </div>
-          <FormMessage />
+          <FormMessage className="mt-1" />
         </FormItem>
       )}
     />
@@ -141,7 +144,7 @@ function PeriodField({
       control={form.control}
       name="period_type"
       render={({ field }) => (
-        <FormItem className="w-36">
+        <FormItem className="w-36 shrink-0 space-y-0">
           <FormLabel className="sr-only">{t('form.period')}</FormLabel>
           <FormControl>
             <Select disabled={disabled} {...field}>

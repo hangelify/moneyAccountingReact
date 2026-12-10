@@ -37,6 +37,8 @@ function renderForm(current: CategoryLimit | null = null): {
 const amount = (): HTMLElement => screen.getByLabelText('Amount');
 const period = (): HTMLElement => screen.getByLabelText('Period');
 const save = (): HTMLElement => screen.getByRole('button', { name: 'Save' });
+const cancel = (): HTMLElement =>
+  screen.getByRole('button', { name: 'Cancel' });
 
 describe('LimitForm', () => {
   beforeEach(() => {
@@ -164,6 +166,29 @@ describe('LimitForm', () => {
       await screen.findByText('Amount must be greater than 0')
     ).toBeInTheDocument();
     expect(mutateAsync).not.toHaveBeenCalled();
+  });
+
+  it('makes Save and Cancel as tall as the fields', () => {
+    renderForm();
+    expect(save()).toHaveClass('h-9');
+    expect(cancel()).toHaveClass('h-9');
+  });
+
+  it('keeps Save and Cancel together, apart from the fields', () => {
+    renderForm();
+    const buttons = save().parentElement;
+    expect(buttons).toContainElement(cancel());
+    expect(buttons).not.toContainElement(amount());
+  });
+
+  it('keeps the buttons level with the amount when it shows an error', async () => {
+    renderForm();
+    await userEvent.type(amount(), '0');
+    await userEvent.click(save());
+    await screen.findByText('Amount must be greater than 0');
+    expect(
+      amount().closest('form')?.querySelector('.items-start')
+    ).toContainElement(save());
   });
 
   it('cancels on Escape', async () => {
