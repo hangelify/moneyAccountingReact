@@ -264,7 +264,7 @@ export interface BillDetailResponseDto
 export type BatchItemStatus = 'queued' | 'processing' | 'done' | 'failed';
 export type ParseErrorCode = 'not_a_receipt' | 'ai_failed' | 'save_failed';
 // What became of an item's bill; discarded = deleted.
-export type BatchItemBillStatus =
+type BatchItemBillStatus =
   | 'draft'
   | 'confirmed'
   | 'duplicate'
