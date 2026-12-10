@@ -9,11 +9,18 @@ import type { Household } from '@/types/households';
 import {
   useCreateHousehold,
   useDeleteHousehold,
+  useLeaveHousehold,
+  useRemoveMember,
   useUpdateMyHouseholdName,
 } from './useHouseholdMutations';
 
 vi.mock('@/api/households', () => ({
-  householdsApi: { create: vi.fn(), updateMine: vi.fn(), remove: vi.fn() },
+  householdsApi: {
+    create: vi.fn(),
+    updateMine: vi.fn(),
+    remove: vi.fn(),
+    removeMember: vi.fn(),
+  },
 }));
 
 function setup(): {
@@ -163,5 +170,36 @@ describe('household mutations', () => {
     for (const m of all) {
       expect(m.options.meta?.ownForbidden).toBe(true);
     }
+  });
+
+  it('removeMember invalidates the detail and the list', async () => {
+    const { client, wrapper } = setup();
+    vi.mocked(householdsApi.removeMember).mockResolvedValue(undefined);
+    const invalidate = vi.spyOn(client, 'invalidateQueries');
+    const { result } = renderHook(() => useRemoveMember('hh-1'), { wrapper });
+    await result.current.mutateAsync('u-2');
+    expect(householdsApi.removeMember).toHaveBeenCalledWith('hh-1', 'u-2');
+    expect(invalidate).toHaveBeenCalledWith({
+      queryKey: ['households', 'hh-1', 'detail'],
+    });
+    expect(invalidate).toHaveBeenCalledWith({
+      queryKey: ['households'],
+      exact: true,
+    });
+  });
+
+  it('leave drops the budget from the cached list', async () => {
+    const { client, wrapper } = setup();
+    vi.mocked(householdsApi.removeMember).mockResolvedValue(undefined);
+    client.setQueryData(['households', 'hh-2', 'detail'], { id: 'hh-2' });
+    const { result } = renderHook(() => useLeaveHousehold(), { wrapper });
+    await result.current.mutateAsync({ hid: 'hh-2', uid: 'u-2' });
+    expect(householdsApi.removeMember).toHaveBeenCalledWith('hh-2', 'u-2');
+    expect(
+      client.getQueryData<Household[]>(['households'])?.map((h) => h.id)
+    ).toEqual(['hh-1']);
+    expect(
+      client.getQueryData(['households', 'hh-2', 'detail'])
+    ).toBeUndefined();
   });
 });
