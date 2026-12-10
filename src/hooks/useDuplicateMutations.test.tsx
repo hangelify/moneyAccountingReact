@@ -52,6 +52,18 @@ describe('useDuplicateMutations', () => {
     );
   });
 
+  it('Mark as duplicate refetches the bell batch', async () => {
+    mock.onPost(`${BASE}/b1/mark-duplicate`).reply(200, { id: 'b1' });
+    const spy = vi.spyOn(qc, 'invalidateQueries');
+    const result = setup();
+    await act(() =>
+      result.current.mark.mutateAsync({ id: 'b1', duplicateOfId: 'b0' })
+    );
+    expect(spy).toHaveBeenCalledWith({
+      queryKey: ['households', 'hh-1', 'bill-batches'],
+    });
+  });
+
   it('mark invalidates lists, bills and dashboard', async () => {
     mock.onPost(`${BASE}/b1/mark-duplicate`).reply(200, { id: 'b1' });
     const spy = vi.spyOn(qc, 'invalidateQueries');

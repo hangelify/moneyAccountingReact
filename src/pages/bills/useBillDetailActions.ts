@@ -2,6 +2,7 @@
 import { useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { batchesPrefix } from '@/hooks/useBillBatch';
 import { useTranslation } from 'react-i18next';
 import { useBillDetail } from '@/hooks/useBillDetail';
 import { useDuplicateMutations } from '@/hooks/useDuplicateMutations';
@@ -140,6 +141,7 @@ export function useBillDetailActions(
       void queryClient.invalidateQueries({
         queryKey: ['households', hid, 'markets'],
       });
+      void queryClient.invalidateQueries({ queryKey: batchesPrefix(hid) });
       setEdit(null);
       setPending(null);
       toast({ title: t('confirmed.detail.confirmed') });
@@ -244,6 +246,8 @@ export function useBillDetailActions(
     void queryClient.invalidateQueries({
       queryKey: ['households', hid, 'dashboard'],
     });
+    // The bell shows what became of batch bills.
+    void queryClient.invalidateQueries({ queryKey: batchesPrefix(hid) });
   };
 
   const removeMutation = useMutation({

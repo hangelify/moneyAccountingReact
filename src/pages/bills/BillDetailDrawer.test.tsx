@@ -365,6 +365,22 @@ describe('BillDetailDrawer', () => {
       spy.mockRestore();
     });
 
+    it('Confirm refetches the bell batch', async () => {
+      const spy = vi.spyOn(QueryClient.prototype, 'invalidateQueries');
+      mock.onGet(DETAIL).reply(200, draftBill);
+      mock.onPost(CONFIRM).reply(200, { ...draftBill, status: 'confirmed' });
+      renderAt('/bills/drafts/d1');
+      await userEvent.click(
+        await screen.findByRole('button', { name: /confirm/i })
+      );
+      await waitFor(() =>
+        expect(spy).toHaveBeenCalledWith({
+          queryKey: ['households', 'hh-1', 'bill-batches'],
+        })
+      );
+      spy.mockRestore();
+    });
+
     it('confirms the edited values and leaves edit mode', async () => {
       mock.onGet(DETAIL).reply(200, draftBill);
       mock
@@ -632,6 +648,20 @@ describe('BillDetailDrawer delete', () => {
         /^\/bills\/confirmed$/
       )
     );
+  });
+
+  it('Delete refetches the bell batch', async () => {
+    const spy = vi.spyOn(QueryClient.prototype, 'invalidateQueries');
+    mock.onGet(DETAIL).reply(200, bill);
+    mock.onDelete(DETAIL).reply(204);
+    renderAt('/bills/confirmed/b1');
+    await confirmDelete();
+    await waitFor(() =>
+      expect(spy).toHaveBeenCalledWith({
+        queryKey: ['households', 'hh-1', 'bill-batches'],
+      })
+    );
+    spy.mockRestore();
   });
 
   it('refreshes the bills lists and the dashboard after delete', async () => {

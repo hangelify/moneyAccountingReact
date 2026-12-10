@@ -340,6 +340,24 @@ describe('FailedBillsGroup', () => {
     );
   });
 
+  it('deleting a failed bill refetches the bell batch', async () => {
+    two();
+    mock.onDelete('/households/hh-1/bills/f1').reply(204);
+    renderIt();
+    const spy = vi.spyOn(qc, 'invalidateQueries');
+    await screen.findByText('This is not a receipt');
+    await userEvent.click(
+      at(screen.getAllByRole('button', { name: 'Delete' }), 0)
+    );
+    const dialogBtns = await screen.findAllByRole('button', { name: 'Delete' });
+    await userEvent.click(at(dialogBtns, dialogBtns.length - 1));
+    await waitFor(() =>
+      expect(spy).toHaveBeenCalledWith({
+        queryKey: ['households', 'hh-1', 'bill-batches'],
+      })
+    );
+  });
+
   it('Enter manually navigates to /bills/drafts/{id}', async () => {
     two();
     renderIt();
