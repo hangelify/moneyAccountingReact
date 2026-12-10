@@ -1,6 +1,10 @@
 import { ApiError } from './apiError';
 
-const REASONS = ['household_limit', 'last_household'] as const;
+const REASONS = [
+  'household_limit',
+  'last_household',
+  'already_member',
+] as const;
 
 export type HouseholdErrorReason = (typeof REASONS)[number];
 

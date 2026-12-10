@@ -1,5 +1,6 @@
 export const HOUSEHOLDS_ENDPOINTS = {
   LIST: '/households',
+  ACCEPT_INVITE: '/households/invites/accept',
 } as const;
 
 export const ACTIVE_HOUSEHOLD_STORAGE_KEY = 'activeHouseholdId';

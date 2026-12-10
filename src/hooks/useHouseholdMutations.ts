@@ -96,3 +96,43 @@ export function useDeleteHousehold(): UseMutationResult<
     },
   });
 }
+
+/** The owner removes a member (variable is their user id). */
+export function useRemoveMember(
+  hid: string
+): UseMutationResult<void, unknown, string> {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (uid: string) => householdsApi.removeMember(hid, uid),
+    meta: OWN_FORBIDDEN_META,
+    onSuccess: () => {
+      void queryClient.invalidateQueries({
+        queryKey: ['households', hid, 'detail'],
+      });
+      void queryClient.invalidateQueries({
+        queryKey: HOUSEHOLDS_KEY,
+        exact: true,
+      });
+    },
+  });
+}
+
+/** A member leaves a budget: it leaves their list and its cache. */
+export function useLeaveHousehold(): UseMutationResult<
+  void,
+  unknown,
+  { hid: string; uid: string }
+> {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ hid, uid }: { hid: string; uid: string }) =>
+      householdsApi.removeMember(hid, uid),
+    meta: OWN_FORBIDDEN_META,
+    onSuccess: (_result, { hid }) => {
+      queryClient.setQueryData<Household[]>(HOUSEHOLDS_KEY, (list) =>
+        list?.filter((h) => h.id !== hid)
+      );
+      queryClient.removeQueries({ queryKey: ['households', hid] });
+    },
+  });
+}

@@ -24,4 +24,10 @@ describe('householdErrorReason', () => {
   it('ignores non-ApiError', () => {
     expect(householdErrorReason(new Error())).toBeNull();
   });
+
+  it('knows already_member', () => {
+    expect(
+      householdErrorReason(new ApiError(409, { reason: 'already_member' }))
+    ).toBe('already_member');
+  });
 });

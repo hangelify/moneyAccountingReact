@@ -105,4 +105,51 @@ describe('householdsApi create, updateMine, remove', () => {
     mock.onGet('/households/hh-1').reply(200, detail);
     expect(await householdsApi.get('hh-1')).toEqual(detail);
   });
+
+  it('createInvite posts the email and returns the link', async () => {
+    const body = {
+      token: 't',
+      invite_url: 'https://x/invite/t',
+      expires_at: '2026-12-17T00:00:00Z',
+    };
+    mock.onPost('/households/hh-1/invites').reply(201, body);
+    expect(await householdsApi.createInvite('hh-1', 'a@b.c')).toEqual(body);
+    expect(JSON.parse(mock.history.post[0]?.data as string)).toEqual({
+      email: 'a@b.c',
+    });
+  });
+
+  it('listInvites returns rows', async () => {
+    const rows = [
+      {
+        id: 'i-1',
+        invitee_email: 'a@b.c',
+        status: 'pending',
+        expires_at: '2026-12-17T00:00:00Z',
+        created_at: '2026-12-10T00:00:00Z',
+      },
+    ];
+    mock.onGet('/households/hh-1/invites').reply(200, rows);
+    expect(await householdsApi.listInvites('hh-1')).toEqual(rows);
+  });
+
+  it('revokeInvite deletes by id', async () => {
+    mock.onDelete('/households/hh-1/invites/i-1').reply(204);
+    await householdsApi.revokeInvite('hh-1', 'i-1');
+    expect(mock.history.delete[0]?.url).toBe('/households/hh-1/invites/i-1');
+  });
+
+  it('acceptInvite posts the token', async () => {
+    mock.onPost('/households/invites/accept').reply(204);
+    await expect(householdsApi.acceptInvite('t')).resolves.toBeUndefined();
+    expect(JSON.parse(mock.history.post[0]?.data as string)).toEqual({
+      token: 't',
+    });
+  });
+
+  it('removeMember deletes the member', async () => {
+    mock.onDelete('/households/hh-1/members/u-2').reply(204);
+    await householdsApi.removeMember('hh-1', 'u-2');
+    expect(mock.history.delete[0]?.url).toBe('/households/hh-1/members/u-2');
+  });
 });
