@@ -13,6 +13,12 @@ describe('inviteErrorReason', () => {
     expect(inviteErrorReason(new ApiError(410, { reason }))).toBe(reason);
   });
 
+  it('reads a malformed token (400) as an invalid link', () => {
+    expect(inviteErrorReason(new ApiError(400, { message: ['token'] }))).toBe(
+      'not_found'
+    );
+  });
+
   it('ignores an unknown 410 reason', () => {
     expect(inviteErrorReason(new ApiError(410, { reason: 'x' }))).toBeNull();
   });

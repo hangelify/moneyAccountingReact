@@ -25,6 +25,8 @@ function bodyField(err: ApiError, field: string): unknown {
 /** Why POST /households/invites/accept failed, or null when it is not one of the known refusals. */
 export function inviteErrorReason(err: unknown): InviteErrorReason | null {
   if (!(err instanceof ApiError)) return null;
+  // The token failed validation: the link was cut or mistyped.
+  if (err.status === 400) return 'not_found';
   if (err.status === 410) {
     const reason = bodyField(err, 'reason');
     return (GONE_REASONS as readonly unknown[]).includes(reason)
