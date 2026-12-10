@@ -168,4 +168,30 @@ describe('applyBatchEvent', () => {
     applyBatchEvent(start, 'item.done', itemEvent(0, 'done', { bill_id: 'x' }));
     expect(start).toEqual(snapshot);
   });
+
+  it('item.done copies bill_status and possible_duplicate', () => {
+    const { batch } = applyBatchEvent(
+      makeBatch(),
+      'item.done',
+      itemEvent(1, 'done', {
+        bill_id: 'x',
+        bill_status: 'draft',
+        possible_duplicate: true,
+      })
+    );
+    expect(batch.items[1]).toMatchObject({
+      bill_status: 'draft',
+      possible_duplicate: true,
+    });
+  });
+
+  it('an event without them leaves them undefined', () => {
+    const { batch } = applyBatchEvent(
+      makeBatch(),
+      'item.done',
+      itemEvent(1, 'done', { bill_id: 'x' })
+    );
+    expect(batch.items[1]?.bill_status).toBeUndefined();
+    expect(batch.items[1]?.possible_duplicate).toBeUndefined();
+  });
 });

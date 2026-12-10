@@ -263,12 +263,23 @@ export interface BillDetailResponseDto
 
 export type BatchItemStatus = 'queued' | 'processing' | 'done' | 'failed';
 export type ParseErrorCode = 'not_a_receipt' | 'ai_failed' | 'save_failed';
+// What became of an item's bill; discarded = deleted.
+export type BatchItemBillStatus =
+  | 'draft'
+  | 'confirmed'
+  | 'duplicate'
+  | 'failed'
+  | 'discarded';
 
 export interface BillBatchItem {
   id: string;
   position: number;
   status: BatchItemStatus;
   bill_id: string | null;
+  // Absent from an older server; null while queued or processing.
+  bill_status?: BatchItemBillStatus | null | undefined;
+  // A draft that may be the same purchase as a confirmed bill.
+  possible_duplicate?: boolean | undefined;
   parse_error_code: ParseErrorCode | null;
   parse_error_message: string | null;
 }
@@ -294,6 +305,8 @@ export interface ItemEventData {
   status: BatchItemStatus;
   created_by_user_id: string | null;
   bill_id?: string;
+  bill_status?: BatchItemBillStatus;
+  possible_duplicate?: boolean;
   parse_error_code?: ParseErrorCode;
   parse_error_message?: string;
 }
