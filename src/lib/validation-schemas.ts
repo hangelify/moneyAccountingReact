@@ -128,3 +128,6 @@ export const categoryLimitSchema = z.object({
 
 export type CategoryLimitFormInput = z.input<typeof categoryLimitSchema>;
 export type CategoryLimitFormData = z.output<typeof categoryLimitSchema>;
+
+export const inviteSchema = z.object({ email: emailSchema });
+export type InviteFormData = z.infer<typeof inviteSchema>;

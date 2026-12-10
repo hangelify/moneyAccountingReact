@@ -98,5 +98,30 @@
     "left": "You left “{{name}}”",
     "lastHousehold": "You can't leave your only budget",
     "failed": "Something went wrong. Try again."
+  },
+  "invites": {
+    "title": "Invites",
+    "email": "Email",
+    "submit": "Invite",
+    "link": "Invite link",
+    "linkHint": "Send this link to {{email}}. It works once, until {{date}}.",
+    "copy": "Copy",
+    "copied": "Link copied",
+    "copyManually": "Select the link and copy it",
+    "empty": "No invites yet",
+    "status": {
+      "pending": "Pending",
+      "accepted": "Accepted",
+      "revoked": "Revoked",
+      "expired": "Expired"
+    },
+    "until": "until {{date}}",
+    "revoke": "Revoke",
+    "revokeLabel": "Revoke invite for {{email}}",
+    "revokeTitle": "Revoke the invite for {{email}}?",
+    "revoked": "Invite revoked",
+    "tooMany": "Too many open invites. Revoke one first.",
+    "failed": "Couldn't create the invite",
+    "loadFailed": "Couldn't load invites"
   }
 }
