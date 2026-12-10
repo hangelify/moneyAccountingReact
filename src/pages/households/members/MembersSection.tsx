@@ -1,13 +1,6 @@
-import {
-  useId,
-  useRef,
-  useState,
-  type ReactElement,
-  type ReactNode,
-} from 'react';
+import { useId, useRef, type ReactElement, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { householdErrorReason } from '@/auth/householdErrorReason';
-import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import { Button } from '@/components/ui/button';
 import { toast } from '@/components/ui/use-toast';
 import { useAuth } from '@/contexts/AuthContext';
@@ -17,6 +10,7 @@ import {
   useRemoveMember,
 } from '@/hooks/useHouseholdMutations';
 import type { Household, HouseholdMember } from '@/types/households';
+import { ConfirmButton } from './ConfirmButton';
 import { memberLabel, sortMembers } from './sortMembers';
 
 export function MembersSection({
@@ -118,7 +112,6 @@ function RemoveMemberButton({
 }): ReactElement {
   const { t } = useTranslation('households');
   const mutation = useRemoveMember(household.id);
-  const [open, setOpen] = useState(false);
   const name = memberLabel(member);
 
   const onConfirm = async (): Promise<void> => {
@@ -128,30 +121,17 @@ function RemoveMemberButton({
     } catch {
       toast({ variant: 'destructive', title: t('members.failed') });
     }
-    setOpen(false);
   };
 
   return (
-    <>
-      <Button
-        type="button"
-        variant="outline"
-        size="sm"
-        aria-label={t('members.removeLabel', { name })}
-        onClick={() => setOpen(true)}
-      >
-        {t('members.remove')}
-      </Button>
-      <ConfirmDialog
-        open={open}
-        onOpenChange={setOpen}
-        title={t('members.removeTitle', { name })}
-        description={t('members.removeBody')}
-        confirmLabel={t('members.remove')}
-        variant="destructive"
-        onConfirm={onConfirm}
-      />
-    </>
+    <ConfirmButton
+      label={t('members.remove')}
+      ariaLabel={t('members.removeLabel', { name })}
+      title={t('members.removeTitle', { name })}
+      description={t('members.removeBody')}
+      confirmLabel={t('members.remove')}
+      onConfirm={onConfirm}
+    />
   );
 }
 
@@ -166,7 +146,6 @@ function LeaveButton({
 }): ReactElement {
   const { t } = useTranslation('households');
   const mutation = useLeaveHousehold();
-  const [open, setOpen] = useState(false);
   const left = useRef(false);
   const name = household.name;
 
@@ -182,34 +161,21 @@ function LeaveButton({
           : 'members.failed';
       toast({ variant: 'destructive', title: t(key) });
     }
-    setOpen(false);
   };
 
   return (
-    <>
-      <Button
-        type="button"
-        variant="outline"
-        size="sm"
-        onClick={() => setOpen(true)}
-      >
-        {t('members.leave')}
-      </Button>
-      <ConfirmDialog
-        open={open}
-        onOpenChange={setOpen}
-        title={t('members.leaveTitle', { name })}
-        description={t('members.leaveBody')}
-        confirmLabel={t('members.leaveConfirm')}
-        variant="destructive"
-        onConfirm={onConfirm}
-        onCloseAutoFocus={(event) => {
-          if (!left.current) return;
-          // The trigger is gone with the card: focus would fall to <body>.
-          event.preventDefault();
-          onLeft?.();
-        }}
-      />
-    </>
+    <ConfirmButton
+      label={t('members.leave')}
+      title={t('members.leaveTitle', { name })}
+      description={t('members.leaveBody')}
+      confirmLabel={t('members.leaveConfirm')}
+      onConfirm={onConfirm}
+      onCloseAutoFocus={(event) => {
+        if (!left.current) return;
+        // The trigger is gone with the card: focus would fall to <body>.
+        event.preventDefault();
+        onLeft?.();
+      }}
+    />
   );
 }

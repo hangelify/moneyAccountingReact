@@ -3,7 +3,6 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '@/auth/apiError';
-import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import { Button } from '@/components/ui/button';
 import { Form } from '@/components/ui/form';
 import { toast } from '@/components/ui/use-toast';
@@ -16,6 +15,7 @@ import { inviteSchema, type InviteFormData } from '@/lib/validation-schemas';
 import type { Household, Invite, InviteStatus } from '@/types/households';
 import { NameField } from '../NameField';
 import { SaveButton } from '../SaveButton';
+import { ConfirmButton } from './ConfirmButton';
 import { InviteLink } from './InviteLink';
 
 interface CreatedLink {
@@ -188,7 +188,6 @@ function RevokeButton({
 }): ReactElement {
   const { t } = useTranslation('households');
   const mutation = useRevokeInvite(hid);
-  const [open, setOpen] = useState(false);
   const email = invite.invitee_email;
 
   const onConfirm = async (): Promise<void> => {
@@ -198,28 +197,15 @@ function RevokeButton({
     } catch {
       toast({ variant: 'destructive', title: t('members.failed') });
     }
-    setOpen(false);
   };
 
   return (
-    <>
-      <Button
-        type="button"
-        variant="outline"
-        size="sm"
-        aria-label={t('invites.revokeLabel', { email })}
-        onClick={() => setOpen(true)}
-      >
-        {t('invites.revoke')}
-      </Button>
-      <ConfirmDialog
-        open={open}
-        onOpenChange={setOpen}
-        title={t('invites.revokeTitle', { email })}
-        confirmLabel={t('invites.revoke')}
-        variant="destructive"
-        onConfirm={onConfirm}
-      />
-    </>
+    <ConfirmButton
+      label={t('invites.revoke')}
+      ariaLabel={t('invites.revokeLabel', { email })}
+      title={t('invites.revokeTitle', { email })}
+      confirmLabel={t('invites.revoke')}
+      onConfirm={onConfirm}
+    />
   );
 }
