@@ -29,6 +29,18 @@ export function Section(): ReactElement {
       <Select aria-label="Invalid" aria-invalid="true">
         <option>Invalid</option>
       </Select>
+      <Select aria-label="Long list" defaultValue="">
+        <option value="">Choose a currency…</option>
+        <option value="EUR">EUR</option>
+        <option value="RSD">RSD</option>
+        <option value="USD">USD</option>
+        <option value="GBP">GBP</option>
+        <option value="CHF">CHF</option>
+        <option value="JPY">JPY</option>
+        <option value="BTC" disabled>
+          BTC (not supported)
+        </option>
+      </Select>
     </div>
   );
 }
