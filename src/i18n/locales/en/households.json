@@ -80,5 +80,23 @@
     "onlyOne": "You can't delete your only budget",
     "forbidden": "Only the owner can delete this budget",
     "failed": "Couldn't delete the budget"
+  },
+  "members": {
+    "title": "Members",
+    "loading": "Loading members…",
+    "loadFailed": "Couldn't load members",
+    "you": "(you)",
+    "remove": "Remove",
+    "removeLabel": "Remove {{name}}",
+    "removeTitle": "Remove {{name}} from the budget?",
+    "removeBody": "They lose access to its bills. You can invite them again later.",
+    "removed": "{{name}} removed",
+    "leave": "Leave budget",
+    "leaveConfirm": "Leave",
+    "leaveTitle": "Leave “{{name}}”?",
+    "leaveBody": "You lose access to its bills until the owner invites you again.",
+    "left": "You left “{{name}}”",
+    "lastHousehold": "You can't leave your only budget",
+    "failed": "Something went wrong. Try again."
   }
 }
