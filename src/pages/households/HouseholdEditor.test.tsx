@@ -26,6 +26,12 @@ vi.mock('@/hooks/useHouseholdMutations', () => ({
   }),
   useDeleteHousehold: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }));
+vi.mock('./members/MembersSection', () => ({
+  MembersSection: () => <p>members-section</p>,
+}));
+vi.mock('./members/InvitesSection', () => ({
+  InvitesSection: () => <p>invites-section</p>,
+}));
 vi.mock('@/hooks/useHouseholdDetail', () => ({
   useHouseholdDetail: () => ({ data: undefined, isPending: false }),
 }));
@@ -52,6 +58,18 @@ describe('HouseholdEditor', () => {
     update.mockReset().mockResolvedValue({});
     updateMine.mockReset().mockResolvedValue({});
     minePending = false;
+  });
+
+  it('owner sees members and invites', () => {
+    renderEditor(owner);
+    expect(screen.getByText('members-section')).toBeInTheDocument();
+    expect(screen.getByText('invites-section')).toBeInTheDocument();
+  });
+
+  it('member sees members but no invites', () => {
+    renderEditor(member);
+    expect(screen.getByText('members-section')).toBeInTheDocument();
+    expect(screen.queryByText('invites-section')).toBeNull();
   });
 
   it('owner form starts from original_name', () => {

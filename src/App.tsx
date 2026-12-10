@@ -68,6 +68,11 @@ const DuplicateSuggestions = lazy(() =>
     default: m.DuplicateSuggestions,
   }))
 );
+const InvitePage = lazy(() =>
+  import('@/pages/invite/InvitePage').then((m) => ({
+    default: m.InvitePage,
+  }))
+);
 const BillDetailRoute = lazy(() =>
   import('@/pages/bills/BillDetailRoute').then((m) => ({
     default: m.BillDetailRoute,
@@ -125,6 +130,7 @@ function App(): ReactElement {
               path="/households/settings"
               element={<Navigate to="/households" replace />}
             />
+            <Route path="/invite/:token" element={guard(<InvitePage />)} />
             <Route path="/login" element={<Login />} />
             <Route path="/register" element={<Register />} />
             {DevUi && <Route path="/dev/ui" element={<DevUi />} />}

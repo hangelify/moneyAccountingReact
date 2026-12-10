@@ -14,6 +14,8 @@ import type { Household } from '@/types/households';
 import { changedFields } from './changedFields';
 import { CurrencyField } from './CurrencyField';
 import { DeleteHouseholdButton } from './DeleteHouseholdButton';
+import { InvitesSection } from './members/InvitesSection';
+import { MembersSection } from './members/MembersSection';
 import { NameField } from './NameField';
 import { OwnNameForm } from './OwnNameForm';
 import { SaveButton } from './SaveButton';
@@ -29,6 +31,8 @@ export function HouseholdEditor({
     <div className="space-y-4 border-t pt-4">
       <MainFields household={household} />
       <OwnNameForm household={household} />
+      <MembersSection household={household} onLeft={onDeleted} />
+      {household.role === 'owner' && <InvitesSection household={household} />}
       {household.role === 'owner' && (
         <DeleteHouseholdButton household={household} onDeleted={onDeleted} />
       )}

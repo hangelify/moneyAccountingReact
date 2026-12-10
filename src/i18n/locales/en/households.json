@@ -123,5 +123,24 @@
     "tooMany": "Too many open invites. Revoke one first.",
     "failed": "Couldn't create the invite",
     "loadFailed": "Couldn't load invites"
+  },
+  "invite": {
+    "title": "Join a shared budget",
+    "body": "You were invited to a shared budget. Accept to see its bills and add your own.",
+    "accept": "Accept invite",
+    "joined": "You joined “{{name}}”",
+    "toBudgets": "Go to budgets",
+    "error": {
+      "not_found": "This invite link is not valid.",
+      "revoked": "The owner revoked this invite.",
+      "expired": "This invite has expired. Ask the owner for a new one.",
+      "already_accepted": "This invite has already been used.",
+      "household_deleted": "This budget no longer exists.",
+      "wrong_email": "This invite was sent to a different email. Sign in with that email to accept it.",
+      "email_not_verified": "Your email isn't confirmed yet, so you can't join. Ask the owner for help.",
+      "household_limit": "You already have 5 budgets. Leave one to join this one.",
+      "already_member": "You're already in this budget.",
+      "unknown": "Couldn't accept the invite. Try again."
+    }
   }
 }

@@ -198,4 +198,27 @@ describe('App routes', () => {
     ).toBe('/households');
     window.history.pushState({}, '', '/');
   });
+
+  it('sends a signed-out invitee to login and back to the invite', async () => {
+    window.history.pushState({}, '', '/invite/t1');
+    render(
+      <ThemeProvider>
+        <QueryClientProvider client={createTestQueryClient()}>
+          <BrowserRouter>
+            <AuthProvider>
+              <App />
+            </AuthProvider>
+          </BrowserRouter>
+        </QueryClientProvider>
+      </ThemeProvider>
+    );
+    await waitFor(() => {
+      expect(window.location.pathname).toBe('/login');
+    });
+    expect(
+      (window.history.state as { usr?: { from?: { pathname?: string } } }).usr
+        ?.from?.pathname
+    ).toBe('/invite/t1');
+    window.history.pushState({}, '', '/');
+  });
 });
