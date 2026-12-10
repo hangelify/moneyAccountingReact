@@ -4,7 +4,30 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Select } from './select';
 
+// The browser paints the open list itself and, on Linux, ignores
+// color-scheme: options must carry the theme colours (HAN-178).
+const OPTION_CLASSES = [
+  '[&_option]:bg-popover',
+  '[&_option]:text-popover-foreground',
+  '[&_optgroup]:bg-popover',
+  '[&_optgroup]:text-popover-foreground',
+  '[&_option:disabled]:text-muted-foreground',
+];
+
 describe('Select', () => {
+  it('paints the open list in theme colours, keeping the field transparent', () => {
+    render(<Select aria-label="s" />);
+    const select = screen.getByRole('combobox');
+    expect(select).toHaveClass(...OPTION_CLASSES, 'bg-transparent');
+  });
+
+  it('keeps the option colours when the caller sets its own background', () => {
+    render(<Select aria-label="s" className="bg-muted" />);
+    const select = screen.getByRole('combobox');
+    expect(select).toHaveClass(...OPTION_CLASSES, 'bg-muted');
+    expect(select).not.toHaveClass('bg-transparent');
+  });
+
   it('forwards the ref to the native select', () => {
     const ref = createRef<HTMLSelectElement>();
     render(<Select ref={ref} aria-label="s" />);
