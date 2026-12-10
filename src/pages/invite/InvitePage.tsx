@@ -1,4 +1,4 @@
-import { useState, type ReactElement } from 'react';
+import { useRef, useState, type ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
@@ -22,16 +22,27 @@ export function InvitePage(): ReactElement {
   const { token = '' } = useParams();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const { households, refetch, setActiveHouseholdId } = useHouseholds();
+  const { status, households, refetch, setActiveHouseholdId } = useHouseholds();
   const mutation = useAcceptInvite();
   const [failure, setFailure] = useState<Failure | undefined>(undefined);
+  // Set from the click until a failure: covers the POST and the list reload
+  // after it, so a second click cannot send the invite again.
+  const busy = useRef(false);
+  const [accepting, setAccepting] = useState(false);
 
   const onAccept = async (): Promise<void> => {
+    if (busy.current) return;
+    busy.current = true;
+    setAccepting(true);
+    // Read once the list has loaded (Accept is disabled until then): the
+    // joined budget is the one missing from it.
     const before = new Set(households.map((h) => h.id));
     setFailure(undefined);
     try {
       await mutation.mutateAsync(token);
     } catch (error) {
+      busy.current = false;
+      setAccepting(false);
       setFailure(inviteErrorReason(error));
       return;
     }
@@ -68,12 +79,10 @@ export function InvitePage(): ReactElement {
       {canAccept && (
         <Button
           type="button"
-          disabled={mutation.isPending}
+          disabled={accepting || mutation.isPending || status !== 'ready'}
           onClick={() => void onAccept()}
         >
-          {mutation.isPending && (
-            <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-          )}
+          {accepting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
           {t('invite.accept')}
         </Button>
       )}

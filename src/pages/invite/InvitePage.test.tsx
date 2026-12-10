@@ -1,7 +1,7 @@
 import '@/i18n';
 import type { ReactNode } from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
@@ -36,21 +36,32 @@ const SHARED: Household = {
 const toastTitles = (): unknown[] =>
   vi.mocked(toast).mock.calls.map((c) => c[0].title);
 
-function renderPage(): {
+function renderPage(
+  opts: {
+    status?: 'loading' | 'ready';
+    listLoaded?: Promise<void>;
+  } = {}
+): {
   setActive: ReturnType<typeof vi.fn>;
   refetch: ReturnType<typeof vi.fn>;
 } {
   const client = new QueryClient();
   client.setQueryData(['households'], TEST_HOUSEHOLDS);
   const setActive = vi.fn();
-  const refetch = vi.fn(() => {
+  const refetch = vi.fn(async () => {
+    await opts.listLoaded;
     client.setQueryData(['households'], [...TEST_HOUSEHOLDS, SHARED]);
-    return Promise.resolve();
   });
   const wrap = (children: ReactNode): React.JSX.Element => (
     <QueryClientProvider client={client}>
       <HouseholdTestProvider
-        value={makeHouseholdValue({ setActiveHouseholdId: setActive, refetch })}
+        value={makeHouseholdValue({
+          setActiveHouseholdId: setActive,
+          refetch,
+          ...(opts.status === 'loading'
+            ? { status: 'loading', households: [], activeHousehold: null }
+            : {}),
+        })}
       >
         {children}
       </HouseholdTestProvider>
@@ -94,6 +105,26 @@ describe('InvitePage', () => {
     expect(accept).toHaveBeenCalledWith('t1');
     expect(setActive).toHaveBeenCalledWith('hh-9');
     expect(toastTitles()).toContain('You joined “Shared”');
+  });
+
+  it('Accept stays disabled after the join while the budgets reload', async () => {
+    let loaded = (): void => undefined;
+    const listLoaded = new Promise<void>((resolve) => {
+      loaded = resolve;
+    });
+    renderPage({ listLoaded });
+    await userEvent.click(acceptButton());
+    await waitFor(() => expect(accept).toHaveBeenCalledTimes(1));
+    expect(acceptButton()).toBeDisabled();
+    await userEvent.click(acceptButton());
+    expect(accept).toHaveBeenCalledTimes(1);
+    loaded();
+    expect(await screen.findByText('budgets-page')).toBeInTheDocument();
+  });
+
+  it('Accept waits for the budget list to load', () => {
+    renderPage({ status: 'loading' });
+    expect(acceptButton()).toBeDisabled();
   });
 
   it('Accept is disabled while pending', () => {
