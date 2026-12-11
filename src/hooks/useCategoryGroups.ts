@@ -155,6 +155,8 @@ export interface MoveCategoryVars {
   /** The group it leaves and the one it joins; null = in no group. */
   from: string | null;
   to: string | null;
+  /** Limits of the category the user has agreed to end. */
+  replaceLimitIds?: string[];
 }
 
 /** Moves a category between groups. The list changes once the server has
@@ -164,10 +166,16 @@ export function useMoveCategory(
 ): UseMutationResult<void, unknown, MoveCategoryVars> {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: async ({ category, from, to }: MoveCategoryVars) => {
+    mutationFn: async ({
+      category,
+      from,
+      to,
+      replaceLimitIds,
+    }: MoveCategoryVars) => {
       if (to !== null) {
         await categoryGroupsApi.assignCategories(hid, to, {
           category_ids: [category.id],
+          ...(replaceLimitIds && { replace_limit_ids: replaceLimitIds }),
         });
       } else if (from !== null) {
         await categoryGroupsApi.removeCategory(hid, from, category.id);

@@ -6,7 +6,7 @@ import { categoryGroupsApi } from '@/api/categoryGroups';
 import { toast } from '@/components/ui/use-toast';
 import type * as UseToastModule from '@/components/ui/use-toast';
 import type { CategoryGroup, CategoryGroupList } from '@/types/categoryGroups';
-import { LIST, failure, renderPage, rowsOf } from './testGroups';
+import { LIST, failure, limitConflict, renderPage, rowsOf } from './testGroups';
 
 vi.mock('@/api/categoryGroups', () => ({
   categoryGroupsApi: {
@@ -277,5 +277,121 @@ describe('moving a category', () => {
     for (const key of keys) {
       expect(client.getQueryState(key)?.isInvalidated).toBe(true);
     }
+  });
+});
+
+describe('moving a category with a limit into a group with one', () => {
+  // The last one is in force.
+  const CONFLICT = limitConflict(
+    { id: 'l1', amount: 80 },
+    { id: 'l2', amount: 100 }
+  );
+  const CONFIRM = 'Move and end limit';
+  const description = (): string => screen.getByRole('dialog').textContent;
+
+  async function moveIntoConflict(): Promise<void> {
+    api.assignCategories.mockRejectedValueOnce(CONFLICT);
+    await renderPage();
+    await move('Bread', 'Home');
+    await screen.findByRole('dialog', { name: 'Move “Bread” to “Home”?' });
+  }
+  const confirm = (): Promise<void> =>
+    userEvent.click(screen.getByRole('button', { name: CONFIRM }));
+  const dialogGone = (): Promise<void> =>
+    waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+
+  it('asks before ending the limit of the category', async () => {
+    await moveIntoConflict();
+    expect(screen.getByRole('dialog')).toHaveAccessibleDescription(
+      "“Home” has its own limit, so the limit of “Bread” (€100.00 / month) will end now. Its history in the current period of the group's limit will be deleted."
+    );
+    expect(screen.getByText('Bread')).toBeInTheDocument();
+    expect(toast).not.toHaveBeenCalled();
+  });
+
+  it('moves and ends every named limit when confirmed', async () => {
+    await moveIntoConflict();
+    await confirm();
+    await dialogGone();
+    expect(api.assignCategories).toHaveBeenLastCalledWith('hh-2', 'g2', {
+      category_ids: ['c1'],
+      replace_limit_ids: ['l1', 'l2'],
+    });
+    await waitFor(() => {
+      expect(rowsOf('Home')).toEqual(['Bread']);
+    });
+    expect(toastTitles()).toEqual(['Bread moved to Home']);
+    await waitFor(() => {
+      expect(menuButton('Dairy')).toHaveFocus();
+    });
+  });
+
+  it.each(['Cancel', 'Esc'])('sends nothing more on %s', async (way) => {
+    await moveIntoConflict();
+    if (way === 'Esc') await userEvent.keyboard('{Escape}');
+    else await userEvent.click(screen.getByRole('button', { name: way }));
+    await dialogGone();
+    expect(api.assignCategories).toHaveBeenCalledTimes(1);
+    expect(rowsOf('Groceries')).toEqual(['Bread', 'Dairy', 'Fruits']);
+    await waitFor(() => {
+      expect(menuButton('Bread')).toHaveFocus();
+    });
+  });
+
+  it('asks again when the limit has changed meanwhile', async () => {
+    await moveIntoConflict();
+    api.assignCategories.mockRejectedValueOnce(
+      limitConflict({ id: 'l3', amount: 120 })
+    );
+    await confirm();
+    await waitFor(() => {
+      expect(description()).toContain('(€120.00 / month)');
+    });
+    expect(description()).toContain(
+      'The limit has just changed. Please check it again.'
+    );
+    await confirm();
+    await dialogGone();
+    expect(api.assignCategories).toHaveBeenLastCalledWith('hh-2', 'g2', {
+      category_ids: ['c1'],
+      replace_limit_ids: ['l3'],
+    });
+  });
+
+  it.each([
+    [
+      'the group is gone',
+      404,
+      'The group or category was changed by someone else — the list was refreshed',
+      2,
+    ],
+    [
+      'the server fails',
+      500,
+      "Couldn't move the category. Please try again.",
+      1,
+    ],
+  ])('closes when %s', async (_what, status, message, lists) => {
+    await moveIntoConflict();
+    api.assignCategories.mockRejectedValueOnce(failure(status));
+    await confirm();
+    await dialogGone();
+    expect(toastTitles()).toEqual([message]);
+    expect(api.list).toHaveBeenCalledTimes(lists);
+    expect(rowsOf('Groceries')).toEqual(['Bread', 'Dairy', 'Fruits']);
+  });
+
+  it('treats a 409 without limits as a failure', async () => {
+    api.assignCategories.mockRejectedValue(failure(409));
+    await renderPage();
+    await move('Bread', 'Home');
+    await waitFor(() => {
+      expect(toastTitles()).toEqual([
+        "Couldn't move the category. Please try again.",
+      ]);
+    });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 });

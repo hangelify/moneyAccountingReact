@@ -45,6 +45,20 @@ export const failure = (status: number, body: unknown = {}): ApiError =>
     url: '/households/hh-2/category-groups/g2/categories',
   });
 
+/** The refusal to move a category with a limit into a group with one. */
+export const limitConflict = (
+  ...limits: { id: string; amount: number }[]
+): ApiError =>
+  failure(409, {
+    message: 'Category has a limit',
+    reason: 'move_conflicts_with_group_limit',
+    conflicts: limits.map((l) => ({
+      ...l,
+      currency: 'EUR',
+      period_type: 'MONTHLY',
+    })),
+  });
+
 export async function renderPage(): Promise<QueryClient> {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },

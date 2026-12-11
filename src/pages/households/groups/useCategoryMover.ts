@@ -1,5 +1,6 @@
-import { useEffect, useRef } from 'react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { readLimitConflicts, type LimitConflict } from '@/api/limitConflicts';
 import { ApiError } from '@/auth/apiError';
 import { isHouseholdForbidden } from '@/auth/isHouseholdForbidden';
 import { toast } from '@/components/ui/use-toast';
@@ -9,16 +10,38 @@ import type {
   CategoryGroupList,
   CategoryRef,
 } from '@/types/categoryGroups';
+import { useMoveFocus, type MoveFocus } from './useMoveFocus';
 
 /** A card as the source or the target of a move; null = "No group". */
 export type GroupRef = Pick<CategoryGroup, 'id' | 'name'> | null;
 
-export interface CategoryMover {
+interface Move {
+  category: CategoryRef;
+  from: GroupRef;
+  to: GroupRef;
+  /** The category that gets focus after it. */
+  next: string | undefined;
+}
+
+/** A move the server refused: the category and the group both have a limit. */
+export interface MoveConflict extends Move {
+  to: NonNullable<GroupRef>;
+  limits: LimitConflict[];
+  /** Not the limits the user has just agreed to end. */
+  changed: boolean;
+}
+
+export interface CategoryMover extends Pick<
+  MoveFocus,
+  'menuButton' | 'returnFocus'
+> {
   /** A move is being saved; no other starts meanwhile. */
   saving: boolean;
   move: (category: CategoryRef, from: GroupRef, to: GroupRef) => void;
-  /** Registers the «⋯» of a category, so that focus can go to it. */
-  menuButton: (categoryId: string) => (el: HTMLButtonElement | null) => void;
+  /** Waits for the user: end these limits or leave the category. */
+  conflict: MoveConflict | null;
+  confirm: () => Promise<void>;
+  cancel: () => void;
 }
 
 /** The next category of the same card, else the previous one. */
@@ -41,62 +64,59 @@ export function useCategoryMover(
 ): CategoryMover {
   const { t } = useTranslation('categoryGroups');
   const mutation = useMoveCategory(hid);
-  const buttons = useRef(new Map<string, HTMLButtonElement>());
+  const focus = useMoveFocus(list, focusNew);
+  const [conflict, setConflict] = useState<MoveConflict | null>(null);
 
-  const afterMove = useRef<{ next: string | undefined } | null>(null);
-  const shown = useRef(list);
-
-  const focusCategory = (id: string | undefined): void => {
-    const button = id === undefined ? undefined : buttons.current.get(id);
-    if (button) button.focus({ preventScroll: true });
-    else focusNew({ preventScroll: true });
-  };
-
-  // Once the list shows the move: the row, and focus with it, is gone then.
-  // Focus that is somewhere else was put there by the user.
-  useEffect(() => {
-    if (shown.current === list) return;
-    shown.current = list;
-    const after = afterMove.current;
-    afterMove.current = null;
-    if (after && document.activeElement === document.body) {
-      focusCategory(after.next);
-    }
-  });
-
-  const move: CategoryMover['move'] = (category, from, to) => {
-    if (mutation.isPending) return;
-    const next = neighbourOf(list, category.id);
-    mutation.mutate(
-      { category, from: from?.id ?? null, to: to?.id ?? null },
-      {
-        onSuccess: () => {
-          afterMove.current = { next };
-          toast({
-            title: to
-              ? t('move.moved', { category: category.name, group: to.name })
-              : t('move.removed', { category: category.name }),
-          });
-        },
-        onError: (error) => {
-          // The household provider handles 403 for every mutation.
-          if (isHouseholdForbidden(error)) return;
-          const gone = error instanceof ApiError && error.status === 404;
-          toast({
-            variant: 'destructive',
-            title: t(gone ? 'move.gone' : 'move.failed'),
-          });
-        },
+  const save = async (move: Move, agreed?: LimitConflict[]): Promise<void> => {
+    const { category, from, to, next } = move;
+    try {
+      await mutation.mutateAsync({
+        category,
+        from: from?.id ?? null,
+        to: to?.id ?? null,
+        ...(agreed && { replaceLimitIds: agreed.map((l) => l.id) }),
+      });
+    } catch (error) {
+      const limits = readLimitConflicts(error);
+      if (limits && to) {
+        setConflict({ ...move, to, limits, changed: agreed !== undefined });
+        return;
       }
-    );
+      setConflict(null);
+      // The household provider handles 403 for every mutation.
+      if (isHouseholdForbidden(error)) return;
+      const gone = error instanceof ApiError && error.status === 404;
+      toast({
+        variant: 'destructive',
+        title: t(gone ? 'move.gone' : 'move.failed'),
+      });
+      return;
+    }
+    focus.onMoved(next);
+    setConflict(null);
+    toast({
+      title: to
+        ? t('move.moved', { category: category.name, group: to.name })
+        : t('move.removed', { category: category.name }),
+    });
   };
 
   return {
     saving: mutation.isPending,
-    move,
-    menuButton: (id) => (el) => {
-      if (el) buttons.current.set(id, el);
-      else buttons.current.delete(id);
+    move: (category, from, to) => {
+      if (mutation.isPending) return;
+      focus.onStart(category.id);
+      const next = neighbourOf(list, category.id);
+      void save({ category, from, to, next });
     },
+    conflict,
+    confirm: async () => {
+      if (conflict) await save(conflict, conflict.limits);
+    },
+    cancel: () => {
+      setConflict(null);
+    },
+    menuButton: focus.menuButton,
+    returnFocus: focus.returnFocus,
   };
 }

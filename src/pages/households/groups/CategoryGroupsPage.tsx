@@ -21,6 +21,7 @@ import {
 import { CategoryGroupCard } from './CategoryGroupCard';
 import { CategoryMenu } from './CategoryMenu';
 import { GroupMenu } from './GroupMenu';
+import { MoveConflictDialog } from './MoveConflictDialog';
 import { GroupNameDialog } from './GroupNameDialog';
 import { useCategoryMover, type GroupRef } from './useCategoryMover';
 
@@ -172,6 +173,9 @@ function GroupCards({
           categories={ungrouped}
           renderActions={categoryMenu(null)}
         />
+      )}
+      {mover.conflict && (
+        <MoveConflictDialog conflict={mover.conflict} mover={mover} />
       )}
     </>
   );

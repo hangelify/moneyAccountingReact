@@ -38,7 +38,13 @@
     "moved": "{{category}} moved to {{group}}",
     "removed": "{{category}} is in no group now",
     "gone": "The group or category was changed by someone else — the list was refreshed",
-    "failed": "Couldn't move the category. Please try again."
+    "failed": "Couldn't move the category. Please try again.",
+    "conflict": {
+      "title": "Move “{{category}}” to “{{group}}”?",
+      "description": "“{{group}}” has its own limit, so the limit of “{{category}}” ({{limit}}) will end now. Its history in the current period of the group's limit will be deleted.",
+      "changed": "The limit has just changed. Please check it again.",
+      "confirm": "Move and end limit"
+    }
   },
   "errors": {
     "duplicate": "A group with this name already exists",
