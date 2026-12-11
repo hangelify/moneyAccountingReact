@@ -8,6 +8,11 @@ import {
 } from '@tanstack/react-query';
 import { categoryGroupsApi } from '@/api/categoryGroups';
 import { ApiError } from '@/auth/apiError';
+import {
+  withoutGroup,
+  withPositions,
+  withSavedGroup,
+} from '@/lib/categoryGroupList';
 import { orderChanges } from '@/lib/categoryGroupOrder';
 import type {
   CategoryGroup,
@@ -40,17 +45,29 @@ function refreshGroups(client: QueryClient, hid: string): Promise<void> {
   return client.invalidateQueries({ queryKey: categoryGroupsKey(hid) });
 }
 
+/** Shows what the server has confirmed at once: the refetch may fail. */
+function patchGroups(
+  client: QueryClient,
+  hid: string,
+  patch: (list: CategoryGroupList) => CategoryGroupList
+): void {
+  client.setQueryData<CategoryGroupList>(
+    categoryGroupsKey(hid),
+    (list) => list && patch(list)
+  );
+}
+
 const hasStatus = (error: unknown, status: number): boolean =>
   error instanceof ApiError && error.status === status;
 
-/** The group is gone (404): the list on screen is out of date. The mutation
- *  stays pending until the fresh one is in, as after a success. */
-async function refreshIfGone(
+/** The group is gone, deleted here or (404) by somebody else. */
+function dropGroup(
   client: QueryClient,
   hid: string,
-  error: unknown
+  id: string
 ): Promise<void> {
-  if (hasStatus(error, 404)) await refreshGroups(client, hid);
+  patchGroups(client, hid, (list) => withoutGroup(list, id));
+  return refreshGroups(client, hid);
 }
 
 export interface SaveCategoryGroupVars {
@@ -69,11 +86,16 @@ export function useSaveCategoryGroup(
       id === null
         ? categoryGroupsApi.create(hid, { name })
         : categoryGroupsApi.update(hid, id, { name }),
-    onSuccess: () => refreshGroups(client, hid),
-    onError: (error) => {
+    onSuccess: (saved) => {
+      patchGroups(client, hid, (list) => withSavedGroup(list, saved));
+      return refreshGroups(client, hid);
+    },
+    onError: async (error, { id }) => {
       // Somebody took the name: show their group behind the dialog.
       if (hasStatus(error, 409)) void refreshGroups(client, hid);
-      return refreshIfGone(client, hid, error);
+      if (id !== null && hasStatus(error, 404)) {
+        await dropGroup(client, hid, id);
+      }
     },
   });
 }
@@ -84,37 +106,27 @@ export function useReorderCategoryGroups(
   hid: string
 ): UseMutationResult<undefined, unknown, CategoryGroup[]> {
   const client = useQueryClient();
-  const key = categoryGroupsKey(hid);
-  return useMutation<
-    undefined,
-    unknown,
-    CategoryGroup[],
-    CategoryGroupList | undefined
-  >({
+  return useMutation<undefined, unknown, CategoryGroup[]>({
     onMutate: async (groups) => {
       // A refetch in flight would bring the old order back.
-      await client.cancelQueries({ queryKey: key });
-      const before = client.getQueryData<CategoryGroupList>(key);
-      client.setQueryData<CategoryGroupList>(
-        key,
-        (list) =>
-          list && {
-            ...list,
-            groups: groups.map((g, place) => ({ ...g, sort_order: place })),
-          }
+      await client.cancelQueries({ queryKey: categoryGroupsKey(hid) });
+      patchGroups(client, hid, (list) =>
+        withPositions(list, new Map(groups.map((g, place) => [g.id, place])))
       );
-      return before;
     },
-    // One by one: after a failure nothing more is sent.
     mutationFn: async (groups) => {
-      for (const { id, sort_order } of orderChanges(groups)) {
-        await categoryGroupsApi.update(hid, id, { sort_order });
+      const saved = new Map(groups.map((g) => [g.id, g.sort_order]));
+      try {
+        // One by one: after a failure nothing more is sent.
+        for (const { id, sort_order } of orderChanges(groups)) {
+          await categoryGroupsApi.update(hid, id, { sort_order });
+          saved.set(id, sort_order);
+        }
+      } catch (error) {
+        // Maybe saved halfway: back to the positions the server has.
+        patchGroups(client, hid, (list) => withPositions(list, saved));
+        throw error;
       }
-    },
-    // The order may be saved halfway: the refetch below brings the real one,
-    // and this is what stays if it fails too.
-    onError: (_error, _groups, before) => {
-      client.setQueryData(key, before);
     },
     onSettled: () => {
       void refreshGroups(client, hid);
@@ -129,7 +141,9 @@ export function useRemoveCategoryGroup(
   const client = useQueryClient();
   return useMutation({
     mutationFn: (id: string) => categoryGroupsApi.remove(hid, id),
-    onSuccess: () => refreshGroups(client, hid),
-    onError: (error: unknown) => refreshIfGone(client, hid, error),
+    onSuccess: (_answer, id) => dropGroup(client, hid, id),
+    onError: async (error: unknown, id) => {
+      if (hasStatus(error, 404)) await dropGroup(client, hid, id);
+    },
   });
 }

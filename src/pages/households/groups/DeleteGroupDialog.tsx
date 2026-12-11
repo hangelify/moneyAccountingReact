@@ -1,4 +1,4 @@
-import { useState, type ReactElement } from 'react';
+import type { ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '@/auth/apiError';
 import { isHouseholdForbidden } from '@/auth/isHouseholdForbidden';
@@ -17,11 +17,17 @@ function useLimitWarning(
 ): { text: string; loading: boolean } {
   const { t, i18n } = useTranslation('categoryGroups');
   const { t: tLimits } = useTranslation('limits');
-  const { data: limit, isFetching, isError } = useGroupLimitQuery(hid, groupId);
+  const {
+    data: limit,
+    isFetching,
+    isPaused,
+    isError,
+  } = useGroupLimitQuery(hid, groupId);
 
   if (isFetching) return { text: '', loading: true };
-  // An old answer may miss a new limit.
-  if (isError) return { text: t('delete.maybeLimit'), loading: false };
+  // Failed or offline: an old answer may miss a new limit.
+  if (isError || isPaused)
+    return { text: t('delete.maybeLimit'), loading: false };
   if (!limit) return { text: '', loading: false };
   const amount = formatAmount(limit.amount, limit.currency, i18n.language);
   const per = tLimits(`per.${limit.period_type}`);
@@ -46,12 +52,8 @@ export function DeleteGroupDialog({
   const { t } = useTranslation('categoryGroups');
   const mutation = useRemoveCategoryGroup(hid);
   const warning = useLimitWarning(hid, group.id);
-  // The refresh after deleting finds no limit: without this the warning would
-  // vanish before the dialog does.
-  const [confirmedText, setConfirmedText] = useState<string | null>(null);
 
   const onConfirm = async (): Promise<void> => {
-    setConfirmedText(warning.text);
     try {
       await mutation.mutateAsync(group.id);
     } catch (error) {
@@ -75,7 +77,7 @@ export function DeleteGroupDialog({
       }}
       variant="destructive"
       title={t('delete.title', { name: group.name })}
-      description={`${t('delete.description')} ${confirmedText ?? warning.text}`.trim()}
+      description={`${t('delete.description')} ${warning.text}`.trim()}
       confirmLabel={t('delete.confirm')}
       confirmDisabled={warning.loading}
       onConfirm={onConfirm}

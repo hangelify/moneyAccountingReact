@@ -2,7 +2,11 @@ import '@/i18n';
 import { beforeEach, describe, it, expect, vi } from 'vitest';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import {
+  QueryClient,
+  QueryClientProvider,
+  onlineManager,
+} from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { categoryGroupsApi } from '@/api/categoryGroups';
 import { categoryLimitsApi } from '@/api/categoryLimits';
@@ -216,7 +220,7 @@ describe('creating a category group', () => {
     expect(toast).not.toHaveBeenCalled();
   });
 
-  it('keeps the groups on screen when a refetch fails', async () => {
+  it('shows the new group even when the refetch fails', async () => {
     await renderPage();
     api.create.mockResolvedValue(savedAs('g4', 'Food'));
     api.list.mockRejectedValue(failure(500));
@@ -227,10 +231,30 @@ describe('creating a category group', () => {
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     });
     expect(api.list).toHaveBeenCalledTimes(2);
-    expect(cardNames()).toEqual(['Groceries', 'Home', 'Pets', 'No group']);
+    expect(cardNames()).toEqual([
+      'Groceries',
+      'Home',
+      'Pets',
+      'Food',
+      'No group',
+    ]);
     expect(
       screen.queryByText("Couldn't load category groups")
     ).not.toBeInTheDocument();
+  });
+
+  it('shows the new name even when the refetch fails', async () => {
+    await renderPage();
+    api.update.mockResolvedValue(savedAs('g2', 'House'));
+    api.list.mockRejectedValue(failure(500));
+    await openRename('Home');
+    await userEvent.clear(nameField());
+    await userEvent.type(nameField(), 'House');
+    await userEvent.click(button('Save'));
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+    expect(cardNames()).toEqual(['Groceries', 'House', 'Pets', 'No group']);
   });
 
   it('refreshes categories, limits and the report after a change', async () => {
@@ -430,6 +454,32 @@ describe('ordering category groups', () => {
     });
     expect(cardNames()).toEqual(['Groceries', 'Home', 'Pets', 'No group']);
   });
+
+  it('counts on from what was saved after an order saved halfway', async () => {
+    await renderPage();
+    api.update.mockResolvedValueOnce(savedAs('g3', 'Pets'));
+    api.update.mockRejectedValueOnce(failure(500));
+    api.list.mockRejectedValue(failure(500));
+    await openMenu('Pets');
+    await userEvent.click(menuItem('Move up'));
+    await waitFor(() => {
+      expect(toast).toHaveBeenCalledTimes(1);
+    });
+    // Home and Pets are both 1 on the server now: the name decides.
+    expect(cardNames()).toEqual(['Groceries', 'Home', 'Pets', 'No group']);
+
+    api.update.mockClear();
+    api.update.mockResolvedValue(savedAs('g2', 'Home'));
+    await openMenu('Home');
+    await userEvent.click(menuItem('Move up'));
+    await waitFor(() => {
+      expect(api.update.mock.calls).toEqual([
+        ['hh-2', 'g2', { sort_order: 0 }],
+        ['hh-2', 'g1', { sort_order: 1 }],
+        ['hh-2', 'g3', { sort_order: 2 }],
+      ]);
+    });
+  });
 });
 
 describe('deleting a category group', () => {
@@ -490,21 +540,40 @@ describe('deleting a category group', () => {
     expect(title.parentElement).toHaveClass('min-w-0');
   });
 
-  it('keeps the warning on screen while the group is being deleted', async () => {
-    limitsList.mockResolvedValueOnce([makeGroupLimit('g2', 'Home')]);
+  it('takes the group away even when the refetch fails', async () => {
+    const bread = { id: 'c1', name: 'Bread' };
+    const soap = { id: 'c2', name: 'Soap' };
+    api.list.mockResolvedValue({
+      groups: [GROCERIES, { ...HOME, categories: [soap] }],
+      ungrouped: [bread, { id: 'c3', name: 'Toys' }],
+    });
     await renderPage();
-    await openDelete('Home');
+    api.list.mockRejectedValue(failure(500));
+    await confirmDelete('Home');
     await waitFor(() => {
-      expect(button('Delete')).toBeEnabled();
+      expect(cardNames()).toEqual(['Groceries', 'No group']);
     });
-    // Deleted, and the limits are without it, but the groups are still loading.
-    api.list.mockReturnValue(new Promise(() => undefined));
-    await userEvent.click(button('Delete'));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(
+      screen.getAllByRole('listitem').map((item) => item.textContent)
+    ).toEqual(['Bread', 'Soap', 'Toys']);
     await waitFor(() => {
-      expect(api.list).toHaveBeenCalledTimes(2);
+      expect(button('New group')).toHaveFocus();
     });
-    await new Promise((resolve) => setTimeout(resolve, 20));
-    expect(dialog()).toHaveAccessibleDescription(/Its limit \(€400\.00/);
+  });
+
+  it('says the group may have a limit when offline', async () => {
+    const client = await renderPage();
+    client.setQueryData(['households', 'hh-2', 'category-limits'], []);
+    onlineManager.setOnline(false);
+    try {
+      await openDelete('Home');
+      expect(dialog()).toHaveAccessibleDescription(
+        `${NO_LIMIT} If it has a limit, the limit will stop applying.`
+      );
+    } finally {
+      onlineManager.setOnline(true);
+    }
   });
 
   it('does not warn about the limit of another group', async () => {
