@@ -1,5 +1,4 @@
 import { useEffect, useRef } from 'react';
-import type { CategoryGroupList } from '@/types/categoryGroups';
 
 export interface MoveFocus {
   /** Registers the «⋯» of a category, so that focus can go to it. */
@@ -14,11 +13,11 @@ export interface MoveFocus {
 
 /** Keeps focus, and the page, in place while categories leave the card. */
 export function useMoveFocus(
-  list: CategoryGroupList,
   focusNew: (options?: FocusOptions) => void
 ): MoveFocus {
   const buttons = useRef(new Map<string, HTMLButtonElement>());
-  const shown = useRef(list);
+  /** The «⋯» of the moved category in the card it leaves. */
+  const leaving = useRef<HTMLButtonElement | undefined>(undefined);
   const afterMove = useRef<{ next: string | undefined } | null>(null);
   const afterDialog = useRef<string | undefined>(undefined);
 
@@ -28,16 +27,14 @@ export function useMoveFocus(
     else focusNew({ preventScroll: true });
   };
 
-  // Once the list shows the move: the row, and focus with it, is gone then.
+  // Once the old row is gone, and focus with it: that is after the answer, or
+  // before it when a refetch was faster. The end of the save renders anyway.
   // Focus that is somewhere else was put there by the user.
   useEffect(() => {
-    if (shown.current === list) return;
-    shown.current = list;
     const after = afterMove.current;
+    if (after === null || leaving.current?.isConnected) return;
     afterMove.current = null;
-    if (after && document.activeElement === document.body) {
-      focusCategory(after.next);
-    }
+    if (document.activeElement === document.body) focusCategory(after.next);
   });
 
   return {
@@ -47,6 +44,8 @@ export function useMoveFocus(
     },
     onStart: (id) => {
       afterDialog.current = id;
+      afterMove.current = null;
+      leaving.current = buttons.current.get(id);
     },
     onMoved: (next) => {
       afterMove.current = { next };

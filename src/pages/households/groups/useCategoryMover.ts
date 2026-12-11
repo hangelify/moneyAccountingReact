@@ -64,7 +64,7 @@ export function useCategoryMover(
 ): CategoryMover {
   const { t } = useTranslation('categoryGroups');
   const mutation = useMoveCategory(hid);
-  const focus = useMoveFocus(list, focusNew);
+  const focus = useMoveFocus(focusNew);
   const [conflict, setConflict] = useState<MoveConflict | null>(null);
 
   const save = async (move: Move, agreed?: LimitConflict[]): Promise<void> => {

@@ -5,6 +5,7 @@ import userEvent from '@testing-library/user-event';
 import { categoryGroupsApi } from '@/api/categoryGroups';
 import { toast } from '@/components/ui/use-toast';
 import type * as UseToastModule from '@/components/ui/use-toast';
+import { withMovedCategory } from '@/lib/categoryGroupList';
 import type { CategoryGroup, CategoryGroupList } from '@/types/categoryGroups';
 import { LIST, failure, limitConflict, renderPage, rowsOf } from './testGroups';
 
@@ -172,6 +173,26 @@ describe('moving a category', () => {
       expect(rowsOf('Home')).toEqual(['Bread']);
     });
     expect(menuButton('Electronics')).toHaveFocus();
+  });
+
+  it('moves focus even when a refetch shows the move before the answer', async () => {
+    const answer = deferred<undefined>();
+    api.assignCategories.mockReturnValue(answer.promise);
+    const client = await renderPage();
+    await move('Bread', 'Home');
+    act(() => {
+      client.setQueryData(
+        ['households', 'hh-2', 'category-groups'],
+        withMovedCategory(LIST, { id: 'c1', name: 'Bread' }, 'g2')
+      );
+    });
+    await waitFor(() => {
+      expect(rowsOf('Home')).toEqual(['Bread']);
+    });
+    answer.resolve(undefined);
+    await waitFor(() => {
+      expect(menuButton('Dairy')).toHaveFocus();
+    });
   });
 
   it('is not undone by a late refetch of the move before', async () => {

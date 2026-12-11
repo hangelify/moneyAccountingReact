@@ -15,6 +15,13 @@ export interface CardDrag {
   row: (category: CategoryRef) => Pick<DragProps, 'onDragStart' | 'onDragEnd'>;
 }
 
+/** Marks our drags. A row that goes away while dragged gets no `dragend`, so
+ *  remembering the category alone doesn't tell that it is still on its way. */
+const CATEGORY_TYPE = 'application/x-category';
+
+const carriesCategory = (event: DragEvent<HTMLElement>): boolean =>
+  event.dataTransfer.types.includes(CATEGORY_TYPE);
+
 const idOf = (card: GroupRef): string | null => card?.id ?? null;
 
 /** Leaving the card itself, not one of the elements inside it. */
@@ -55,7 +62,7 @@ export function useCategoryDrag(
       enabled: !busy,
       card: {
         onDragOver: (event) => {
-          if (!accepted) return;
+          if (!accepted || !carriesCategory(event)) return;
           event.preventDefault();
           event.dataTransfer.dropEffect = 'move';
           setOver(id);
@@ -64,7 +71,7 @@ export function useCategoryDrag(
           if (isLeaving(event)) setOver(undefined);
         },
         onDrop: (event) => {
-          if (!accepted) return;
+          if (!accepted || !carriesCategory(event)) return;
           event.preventDefault();
           end();
           move(accepted.category, accepted.from, card);
@@ -75,6 +82,7 @@ export function useCategoryDrag(
           event.dataTransfer.effectAllowed = 'move';
           // Firefox starts no drag without data.
           event.dataTransfer.setData('text/plain', category.name);
+          event.dataTransfer.setData(CATEGORY_TYPE, category.id);
           setDragged({ category, from: card });
         },
         onDragEnd: end,

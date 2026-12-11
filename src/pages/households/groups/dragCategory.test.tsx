@@ -17,6 +17,7 @@ import {
   within,
 } from '@testing-library/react';
 import { categoryGroupsApi } from '@/api/categoryGroups';
+import { withMovedCategory } from '@/lib/categoryGroupList';
 import { mockMatchMedia } from '@/test/matchMedia';
 import { LIST, card, limitConflict, renderPage, rowsOf } from './testGroups';
 
@@ -44,8 +45,12 @@ afterEach(() => {
   media.restore();
 });
 
-const transfer = (): { setData: Mock; [key: string]: unknown } => ({
+/** What the browser carries along; a category by default. */
+const transfer = (
+  types = ['text/plain', 'application/x-category']
+): { setData: Mock; [key: string]: unknown } => ({
   setData: vi.fn(),
+  types,
   effectAllowed: 'uninitialized',
   dropEffect: 'none',
 });
@@ -101,6 +106,10 @@ describe('dragging a category', () => {
     const dataTransfer = transfer();
     fireEvent.dragStart(row('Groceries', 'Bread'), { dataTransfer });
     expect(dataTransfer.setData).toHaveBeenCalledWith('text/plain', 'Bread');
+    expect(dataTransfer.setData).toHaveBeenCalledWith(
+      'application/x-category',
+      'c1'
+    );
   });
 
   it('takes a category dropped on "No group" out of its group', async () => {
@@ -143,6 +152,29 @@ describe('dragging a category', () => {
     fireEvent.dragEnd(row('Groceries', 'Bread'));
     expect(highlighted()).toEqual([]);
     expect(accepts('Home')).toBe(false);
+    expect(api.assignCategories).not.toHaveBeenCalled();
+  });
+
+  it('refuses a file after the dragged row has gone without a dragend', async () => {
+    const client = await renderPage();
+    const bread = row('Groceries', 'Bread');
+    start('Groceries', 'Bread');
+    // Another member has moved it: a refetch puts the row into another card.
+    act(() => {
+      client.setQueryData(
+        ['households', 'hh-2', 'category-groups'],
+        withMovedCategory(LIST, { id: 'c1', name: 'Bread' }, 'g2')
+      );
+    });
+    await waitFor(() => {
+      expect(rowsOf('Home')).toEqual(['Bread']);
+    });
+    fireEvent.dragEnd(bread);
+    const file = { dataTransfer: transfer(['Files']) };
+    expect(fireEvent.dragOver(card('Pets'), file)).toBe(true);
+    expect(highlighted()).toEqual([]);
+    fireEvent.drop(card('Pets'), file);
+    await settled();
     expect(api.assignCategories).not.toHaveBeenCalled();
   });
 
