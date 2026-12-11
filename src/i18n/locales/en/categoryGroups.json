@@ -12,7 +12,8 @@
     "label": "Actions for {{name}}",
     "rename": "Rename",
     "moveUp": "Move up",
-    "moveDown": "Move down"
+    "moveDown": "Move down",
+    "delete": "Delete"
   },
   "form": {
     "createTitle": "New group",
@@ -22,6 +23,14 @@
     "create": "Create",
     "save": "Save",
     "cancel": "Cancel"
+  },
+  "delete": {
+    "title": "Delete the group “{{name}}”?",
+    "description": "Its categories will have no group.",
+    "limit": "Its limit ({{limit}}) will stop applying.",
+    "maybeLimit": "If it has a limit, the limit will stop applying.",
+    "confirm": "Delete",
+    "failed": "Couldn't delete the group. Please try again."
   },
   "errors": {
     "duplicate": "A group with this name already exists",

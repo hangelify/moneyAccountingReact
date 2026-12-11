@@ -14,6 +14,7 @@ import { toast } from '@/components/ui/use-toast';
 import { formatAmount } from '@/lib/format';
 import type {
   CategoryLimit,
+  GroupLimit,
   SpendingLimit,
   UpdateCategoryLimitRequest,
 } from '@/types/categoryLimits';
@@ -52,6 +53,24 @@ export function useCategoryLimitsQuery(
     queryKey: categoryLimitsKey(hid),
     queryFn: () => categoryLimitsApi.list(hid),
     select: onlyCategories,
+  });
+}
+
+/** The limit of one group in force today; null without one. Asks the server
+ *  on every mount: another member may have set it a minute ago. */
+export function useGroupLimitQuery(
+  hid: string,
+  groupId: string
+): UseQueryResult<GroupLimit | null> {
+  return useQuery({
+    queryKey: categoryLimitsKey(hid),
+    queryFn: () => categoryLimitsApi.list(hid),
+    select: (limits) =>
+      limits.find(
+        (l): l is GroupLimit =>
+          l.category_id === null && l.target.id === groupId
+      ) ?? null,
+    refetchOnMount: 'always',
   });
 }
 

@@ -38,4 +38,11 @@ export const categoryGroupsApi = {
     );
     return data;
   },
+
+  /** The categories of the group stay, in no group; its limit ends. */
+  remove: async (hid: string, id: string): Promise<void> => {
+    await apiClient.delete(
+      householdPath(hid, CATEGORY_GROUPS_ENDPOINTS.ONE(id))
+    );
+  },
 };

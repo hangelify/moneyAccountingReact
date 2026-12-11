@@ -78,4 +78,10 @@ describe('categoryGroupsApi changes', () => {
       await categoryGroupsApi.update('hh-1', 'g1', { sort_order: 2 })
     ).toEqual(saved);
   });
+
+  it('remove DELETEs the group', async () => {
+    mock.onDelete('/households/hh-1/category-groups/g1').reply(204);
+    await categoryGroupsApi.remove('hh-1', 'g1');
+    expect(mock.history.delete).toHaveLength(1);
+  });
 });

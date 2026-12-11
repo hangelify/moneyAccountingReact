@@ -5,19 +5,30 @@ import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { categoryGroupsApi } from '@/api/categoryGroups';
+import { categoryLimitsApi } from '@/api/categoryLimits';
 import { ApiError } from '@/auth/apiError';
 import { toast } from '@/components/ui/use-toast';
 import type * as UseToastModule from '@/components/ui/use-toast';
+import { makeGroupLimit } from '@/test/groupLimit';
 import { HouseholdTestProvider } from '@/test/household';
 import type {
   CategoryGroup,
   CategoryGroupList,
   SavedCategoryGroup,
 } from '@/types/categoryGroups';
+import { makeLimit } from '../limits/testLimits';
 import { CategoryGroupsPage } from './CategoryGroupsPage';
 
 vi.mock('@/api/categoryGroups', () => ({
-  categoryGroupsApi: { list: vi.fn(), create: vi.fn(), update: vi.fn() },
+  categoryGroupsApi: {
+    list: vi.fn(),
+    create: vi.fn(),
+    update: vi.fn(),
+    remove: vi.fn(),
+  },
+}));
+vi.mock('@/api/categoryLimits', () => ({
+  categoryLimitsApi: { list: vi.fn() },
 }));
 vi.mock('@/components/ui/use-toast', async (importOriginal) => {
   const actual = await importOriginal<typeof UseToastModule>();
@@ -25,6 +36,7 @@ vi.mock('@/components/ui/use-toast', async (importOriginal) => {
 });
 
 const api = vi.mocked(categoryGroupsApi);
+const limitsList = vi.mocked(categoryLimitsApi.list);
 
 const group = (id: string, name: string, sort_order = 0): CategoryGroup => ({
   id,
@@ -101,6 +113,7 @@ async function renderPage(): Promise<QueryClient> {
 beforeEach(() => {
   vi.resetAllMocks();
   api.list.mockResolvedValue(listOf(GROCERIES, HOME, PETS));
+  limitsList.mockResolvedValue([]);
 });
 
 describe('creating a category group', () => {
@@ -281,6 +294,9 @@ describe('renaming a category group', () => {
     expect(toastTitles()).toEqual([
       'The group was already deleted — the list was refreshed',
     ]);
+    await waitFor(() => {
+      expect(button('New group')).toHaveFocus();
+    });
   });
 
   it.each(['Cancel', 'Esc'])(
@@ -413,5 +429,138 @@ describe('ordering category groups', () => {
       expect(api.list).toHaveBeenCalledTimes(2);
     });
     expect(cardNames()).toEqual(['Groceries', 'Home', 'Pets', 'No group']);
+  });
+});
+
+describe('deleting a category group', () => {
+  const NO_LIMIT = 'Its categories will have no group.';
+  const dialog = (): HTMLElement => screen.getByRole('dialog');
+
+  async function openDelete(name: string): Promise<void> {
+    await openMenu(name);
+    await userEvent.click(menuItem('Delete'));
+  }
+  async function confirmDelete(name: string): Promise<void> {
+    await openDelete(name);
+    await waitFor(() => {
+      expect(button('Delete')).toBeEnabled();
+    });
+    await userEvent.click(button('Delete'));
+  }
+
+  it('deletes a group after a confirmation', async () => {
+    await renderPage();
+    await openDelete('Home');
+    expect(dialog()).toHaveAccessibleName('Delete the group “Home”?');
+    await waitFor(() => {
+      expect(button('Delete')).toBeEnabled();
+    });
+    expect(dialog()).toHaveAccessibleDescription(NO_LIMIT);
+    expect(api.remove).not.toHaveBeenCalled();
+
+    api.list.mockResolvedValue(listOf(GROCERIES, PETS));
+    await userEvent.click(button('Delete'));
+    await waitFor(() => {
+      expect(cardNames()).toEqual(['Groceries', 'Pets', 'No group']);
+    });
+    expect(api.remove).toHaveBeenCalledWith('hh-2', 'g2');
+    await waitFor(() => {
+      expect(button('New group')).toHaveFocus();
+    });
+  });
+
+  it('warns that the limit of the group will stop applying', async () => {
+    limitsList.mockResolvedValue([makeGroupLimit('g2', 'Home'), makeLimit()]);
+    await renderPage();
+    await openDelete('Home');
+    await waitFor(() => {
+      expect(dialog()).toHaveAccessibleDescription(
+        `${NO_LIMIT} Its limit (€400.00 / month) will stop applying.`
+      );
+    });
+  });
+
+  it('does not warn about the limit of another group', async () => {
+    limitsList.mockResolvedValue([makeGroupLimit('g1', 'Groceries')]);
+    await renderPage();
+    await openDelete('Home');
+    await waitFor(() => {
+      expect(button('Delete')).toBeEnabled();
+    });
+    expect(dialog()).toHaveAccessibleDescription(NO_LIMIT);
+  });
+
+  it('asks for fresh limits even when they are cached', async () => {
+    const client = await renderPage();
+    client.setDefaultOptions({ queries: { retry: false, staleTime: 300_000 } });
+    client.setQueryData(['households', 'hh-2', 'category-limits'], []);
+    limitsList.mockResolvedValue([makeGroupLimit('g2', 'Home')]);
+    await openDelete('Home');
+    await waitFor(() => {
+      expect(dialog()).toHaveAccessibleDescription(/Its limit \(€400\.00/);
+    });
+  });
+
+  it('waits for the limits before letting delete', async () => {
+    limitsList.mockReturnValue(new Promise(() => undefined));
+    await renderPage();
+    await openDelete('Home');
+    expect(button('Delete')).toBeDisabled();
+  });
+
+  it('still deletes when the limits cannot be loaded', async () => {
+    limitsList.mockRejectedValue(failure(500));
+    await renderPage();
+    await openDelete('Home');
+    await waitFor(() => {
+      expect(button('Delete')).toBeEnabled();
+    });
+    expect(dialog()).toHaveAccessibleDescription(
+      `${NO_LIMIT} If it has a limit, the limit will stop applying.`
+    );
+    await userEvent.click(button('Delete'));
+    await waitFor(() => {
+      expect(api.remove).toHaveBeenCalledWith('hh-2', 'g2');
+    });
+  });
+
+  it('refreshes when the group is already gone', async () => {
+    await renderPage();
+    api.remove.mockRejectedValue(failure(404));
+    api.list.mockResolvedValue(listOf(GROCERIES, PETS));
+    await confirmDelete('Home');
+    await waitFor(() => {
+      expect(cardNames()).toEqual(['Groceries', 'Pets', 'No group']);
+    });
+    expect(toastTitles()).toEqual([
+      'The group was already deleted — the list was refreshed',
+    ]);
+    await waitFor(() => {
+      expect(button('New group')).toHaveFocus();
+    });
+  });
+
+  it('says so when deleting fails', async () => {
+    await renderPage();
+    api.remove.mockRejectedValue(failure(500));
+    await confirmDelete('Home');
+    await waitFor(() => {
+      expect(toastTitles()).toEqual([
+        "Couldn't delete the group. Please try again.",
+      ]);
+    });
+    await waitFor(() => {
+      expect(button('Actions for Home')).toHaveFocus();
+    });
+  });
+
+  it('returns focus to the menu button when the delete is cancelled', async () => {
+    await renderPage();
+    await openDelete('Home');
+    await userEvent.click(button('Cancel'));
+    await waitFor(() => {
+      expect(button('Actions for Home')).toHaveFocus();
+    });
+    expect(api.remove).not.toHaveBeenCalled();
   });
 });

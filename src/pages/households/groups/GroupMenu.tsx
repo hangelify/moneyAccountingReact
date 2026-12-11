@@ -9,6 +9,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import type { CategoryGroup } from '@/types/categoryGroups';
+import { DeleteGroupDialog } from './DeleteGroupDialog';
 import { GroupNameDialog } from './GroupNameDialog';
 
 interface GroupMenuProps {
@@ -17,6 +18,8 @@ interface GroupMenuProps {
   /** Undefined when the group can't go there (now). */
   onMoveUp: (() => void) | undefined;
   onMoveDown: (() => void) | undefined;
+  /** Moves focus on when this card, and its button, is gone. */
+  onDeleted: () => void;
 }
 
 /** The actions on one group and the dialogs they open. */
@@ -25,15 +28,18 @@ export function GroupMenu({
   group,
   onMoveUp,
   onMoveDown,
+  onDeleted,
 }: GroupMenuProps): ReactElement {
   const { t } = useTranslation('categoryGroups');
   const [renaming, setRenaming] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const menuButton = useRef<HTMLButtonElement>(null);
 
   // The menu item that opened the dialog is gone by the time it closes.
   const returnFocus = (event: Event): void => {
     event.preventDefault();
-    menuButton.current?.focus();
+    if (menuButton.current) menuButton.current.focus();
+    else onDeleted();
   };
 
   return (
@@ -70,6 +76,13 @@ export function GroupMenu({
           >
             {t('menu.moveDown')}
           </DropdownMenuItem>
+          <DropdownMenuItem
+            onSelect={() => {
+              setDeleting(true);
+            }}
+          >
+            {t('menu.delete')}
+          </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
       <GroupNameDialog
@@ -79,6 +92,16 @@ export function GroupMenu({
         onOpenChange={setRenaming}
         onCloseAutoFocus={returnFocus}
       />
+      {deleting && (
+        <DeleteGroupDialog
+          hid={hid}
+          group={group}
+          onClose={() => {
+            setDeleting(false);
+          }}
+          onCloseAutoFocus={returnFocus}
+        />
+      )}
     </>
   );
 }

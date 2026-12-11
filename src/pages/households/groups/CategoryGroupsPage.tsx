@@ -65,6 +65,7 @@ function Groups({
   const { t } = useTranslation('categoryGroups');
   const [creating, setCreating] = useState(false);
   const newButton = useRef<HTMLButtonElement>(null);
+  const focusNew = (): void => newButton.current?.focus();
   return (
     <>
       <Button
@@ -86,10 +87,10 @@ function Groups({
         onOpenChange={setCreating}
         onCloseAutoFocus={(event) => {
           event.preventDefault();
-          newButton.current?.focus();
+          focusNew();
         }}
       />
-      <GroupCards hid={hid} list={list} />
+      <GroupCards hid={hid} list={list} onDeleted={focusNew} />
     </>
   );
 }
@@ -97,9 +98,11 @@ function Groups({
 function GroupCards({
   hid,
   list,
+  onDeleted,
 }: {
   hid: string;
   list: CategoryGroupList;
+  onDeleted: () => void;
 }): ReactElement {
   const { t } = useTranslation('categoryGroups');
   const { groups, ungrouped } = list;
@@ -137,6 +140,7 @@ function GroupCards({
               group={group}
               onMoveUp={mover(index, -1)}
               onMoveDown={mover(index, 1)}
+              onDeleted={onDeleted}
             />
           }
         />

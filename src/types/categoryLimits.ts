@@ -16,7 +16,7 @@ export interface CategoryLimit {
 }
 
 /** The limit of a category group: no category, see `target`. */
-interface GroupLimit extends Omit<
+export interface GroupLimit extends Omit<
   CategoryLimit,
   'category_id' | 'category_name' | 'category_archived'
 > {

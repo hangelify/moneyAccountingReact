@@ -40,10 +40,18 @@ function refreshGroups(client: QueryClient, hid: string): Promise<void> {
   return client.invalidateQueries({ queryKey: categoryGroupsKey(hid) });
 }
 
-/** True when the list on screen is out of date: the group is gone (404), or
- *  somebody took the name (409). */
-const isStaleList = (error: unknown): boolean =>
-  error instanceof ApiError && (error.status === 404 || error.status === 409);
+const hasStatus = (error: unknown, status: number): boolean =>
+  error instanceof ApiError && error.status === status;
+
+/** The group is gone (404): the list on screen is out of date. The mutation
+ *  stays pending until the fresh one is in, as after a success. */
+async function refreshIfGone(
+  client: QueryClient,
+  hid: string,
+  error: unknown
+): Promise<void> {
+  if (hasStatus(error, 404)) await refreshGroups(client, hid);
+}
 
 export interface SaveCategoryGroupVars {
   /** null creates a group. */
@@ -63,7 +71,9 @@ export function useSaveCategoryGroup(
         : categoryGroupsApi.update(hid, id, { name }),
     onSuccess: () => refreshGroups(client, hid),
     onError: (error) => {
-      if (isStaleList(error)) void refreshGroups(client, hid);
+      // Somebody took the name: show their group behind the dialog.
+      if (hasStatus(error, 409)) void refreshGroups(client, hid);
+      return refreshIfGone(client, hid, error);
     },
   });
 }
@@ -109,5 +119,17 @@ export function useReorderCategoryGroups(
     onSettled: () => {
       void refreshGroups(client, hid);
     },
+  });
+}
+
+/** Deletes a group; pending until the list is without it. */
+export function useRemoveCategoryGroup(
+  hid: string
+): UseMutationResult<void, unknown, string> {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => categoryGroupsApi.remove(hid, id),
+    onSuccess: () => refreshGroups(client, hid),
+    onError: (error: unknown) => refreshIfGone(client, hid, error),
   });
 }
