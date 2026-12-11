@@ -22,6 +22,12 @@
     "manage": "Manage budgets"
   },
   "limitReached": "You can have up to 5 budgets",
+  "page": {
+    "back": "Budgets",
+    "notFound": "Budget not found",
+    "backToList": "Back to budgets",
+    "retry": "Retry"
+  },
   "list": {
     "title": "Budgets",
     "new": "New budget",
