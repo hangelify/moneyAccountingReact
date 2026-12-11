@@ -59,7 +59,11 @@ export function ConfirmDialog({
       <DialogContent onCloseAutoFocus={onCloseAutoFocus}>
         <DialogHeader className="min-w-0">
           <DialogTitle className="break-words">{title}</DialogTitle>
-          {description && <DialogDescription>{description}</DialogDescription>}
+          {description && (
+            <DialogDescription className="break-words">
+              {description}
+            </DialogDescription>
+          )}
         </DialogHeader>
         <DialogFooter>
           <Button

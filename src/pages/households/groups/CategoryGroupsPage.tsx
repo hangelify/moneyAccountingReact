@@ -10,7 +10,7 @@ import {
   useReorderCategoryGroups,
 } from '@/hooks/useCategoryGroups';
 import { moveGroup } from '@/lib/categoryGroupOrder';
-import type { CategoryGroupList } from '@/types/categoryGroups';
+import type { CategoryGroupList, CategoryRef } from '@/types/categoryGroups';
 import type { Household } from '@/types/households';
 import {
   HouseholdPage,
@@ -19,8 +19,12 @@ import {
   LoadFailed,
 } from '../HouseholdPage';
 import { CategoryGroupCard } from './CategoryGroupCard';
+import { CategoryMenu } from './CategoryMenu';
 import { GroupMenu } from './GroupMenu';
+import { MoveConflictDialog } from './MoveConflictDialog';
 import { GroupNameDialog } from './GroupNameDialog';
+import { useCategoryDrag } from './useCategoryDrag';
+import { useCategoryMover, type GroupRef } from './useCategoryMover';
 
 /** `/households/:id/category-groups`: how a budget's categories are grouped. */
 export function CategoryGroupsPage(): ReactElement {
@@ -65,7 +69,8 @@ function Groups({
   const { t } = useTranslation('categoryGroups');
   const [creating, setCreating] = useState(false);
   const newButton = useRef<HTMLButtonElement>(null);
-  const focusNew = (): void => newButton.current?.focus();
+  const focusNew = (options?: FocusOptions): void =>
+    newButton.current?.focus(options);
   return (
     <>
       <Button
@@ -90,7 +95,7 @@ function Groups({
           focusNew();
         }}
       />
-      <GroupCards hid={hid} list={list} onDeleted={focusNew} />
+      <GroupCards hid={hid} list={list} focusNew={focusNew} />
     </>
   );
 }
@@ -98,19 +103,22 @@ function Groups({
 function GroupCards({
   hid,
   list,
-  onDeleted,
+  focusNew,
 }: {
   hid: string;
   list: CategoryGroupList;
-  onDeleted: () => void;
+  focusNew: (options?: FocusOptions) => void;
 }): ReactElement {
   const { t } = useTranslation('categoryGroups');
   const { groups, ungrouped } = list;
   const reorder = useReorderCategoryGroups(hid);
+  const mover = useCategoryMover(hid, list, focusNew);
+  const busy = reorder.isPending || mover.saving;
+  const dragOf = useCategoryDrag(mover.move, busy);
 
-  /** Undefined past the ends of the list and while an order is being saved. */
-  const mover = (index: number, by: -1 | 1): (() => void) | undefined => {
-    if (reorder.isPending || groups[index + by] === undefined) return undefined;
+  /** Undefined past the ends of the list and while something is being saved. */
+  const orderMover = (index: number, by: -1 | 1): (() => void) | undefined => {
+    if (busy || groups[index + by] === undefined) return undefined;
     return () => {
       reorder.mutate(moveGroup(groups, index, by), {
         onError: (error) => {
@@ -120,6 +128,21 @@ function GroupCards({
       });
     };
   };
+
+  const categoryMenu =
+    (from: GroupRef) =>
+    (category: CategoryRef): ReactElement => (
+      <CategoryMenu
+        category={category}
+        from={from}
+        groups={groups}
+        disabled={busy}
+        onMove={(to) => {
+          mover.move(category, from, to);
+        }}
+        buttonRef={mover.menuButton(category.id)}
+      />
+    );
 
   if (groups.length === 0 && ungrouped.length === 0) {
     return <p className="text-muted-foreground">{t('noCategories')}</p>;
@@ -134,19 +157,29 @@ function GroupCards({
           key={group.id}
           title={group.name}
           categories={group.categories}
+          renderActions={categoryMenu(group)}
+          drag={dragOf(group)}
           actions={
             <GroupMenu
               hid={hid}
               group={group}
-              onMoveUp={mover(index, -1)}
-              onMoveDown={mover(index, 1)}
-              onDeleted={onDeleted}
+              onMoveUp={orderMover(index, -1)}
+              onMoveDown={orderMover(index, 1)}
+              onDeleted={focusNew}
             />
           }
         />
       ))}
       {ungrouped.length > 0 && (
-        <CategoryGroupCard title={t('ungrouped')} categories={ungrouped} />
+        <CategoryGroupCard
+          title={t('ungrouped')}
+          categories={ungrouped}
+          renderActions={categoryMenu(null)}
+          drag={dragOf(null)}
+        />
+      )}
+      {mover.conflict && (
+        <MoveConflictDialog conflict={mover.conflict} mover={mover} />
       )}
     </>
   );

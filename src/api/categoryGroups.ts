@@ -45,4 +45,28 @@ export const categoryGroupsApi = {
       householdPath(hid, CATEGORY_GROUPS_ENDPOINTS.ONE(id))
     );
   },
+
+  /** Adds categories to the group, out of any other. A 409 names the limits in
+   *  the way; with their ids in `replace_limit_ids` the server ends them. */
+  assignCategories: async (
+    hid: string,
+    id: string,
+    body: { category_ids: string[]; replace_limit_ids?: string[] }
+  ): Promise<void> => {
+    await apiClient.put(
+      householdPath(hid, CATEGORY_GROUPS_ENDPOINTS.CATEGORIES(id)),
+      body
+    );
+  },
+
+  /** The category is in no group then. 404 when it isn't in this one. */
+  removeCategory: async (
+    hid: string,
+    id: string,
+    categoryId: string
+  ): Promise<void> => {
+    await apiClient.delete(
+      householdPath(hid, CATEGORY_GROUPS_ENDPOINTS.CATEGORY(id, categoryId))
+    );
+  },
 };
