@@ -1,4 +1,4 @@
-import type { ReactElement } from 'react';
+import { useState, type ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '@/auth/apiError';
 import { isHouseholdForbidden } from '@/auth/isHouseholdForbidden';
@@ -46,8 +46,12 @@ export function DeleteGroupDialog({
   const { t } = useTranslation('categoryGroups');
   const mutation = useRemoveCategoryGroup(hid);
   const warning = useLimitWarning(hid, group.id);
+  // The refresh after deleting finds no limit: without this the warning would
+  // vanish before the dialog does.
+  const [confirmedText, setConfirmedText] = useState<string | null>(null);
 
   const onConfirm = async (): Promise<void> => {
+    setConfirmedText(warning.text);
     try {
       await mutation.mutateAsync(group.id);
     } catch (error) {
@@ -71,7 +75,7 @@ export function DeleteGroupDialog({
       }}
       variant="destructive"
       title={t('delete.title', { name: group.name })}
-      description={`${t('delete.description')} ${warning.text}`.trim()}
+      description={`${t('delete.description')} ${confirmedText ?? warning.text}`.trim()}
       confirmLabel={t('delete.confirm')}
       confirmDisabled={warning.loading}
       onConfirm={onConfirm}

@@ -480,6 +480,33 @@ describe('deleting a category group', () => {
     });
   });
 
+  it('wraps a long name without spaces in the question', async () => {
+    const name = 'x'.repeat(40);
+    api.list.mockResolvedValue(listOf(group('g9', name, 0)));
+    await renderPage();
+    await openDelete(name);
+    const title = within(dialog()).getByRole('heading');
+    expect(title).toHaveClass('break-words');
+    expect(title.parentElement).toHaveClass('min-w-0');
+  });
+
+  it('keeps the warning on screen while the group is being deleted', async () => {
+    limitsList.mockResolvedValueOnce([makeGroupLimit('g2', 'Home')]);
+    await renderPage();
+    await openDelete('Home');
+    await waitFor(() => {
+      expect(button('Delete')).toBeEnabled();
+    });
+    // Deleted, and the limits are without it, but the groups are still loading.
+    api.list.mockReturnValue(new Promise(() => undefined));
+    await userEvent.click(button('Delete'));
+    await waitFor(() => {
+      expect(api.list).toHaveBeenCalledTimes(2);
+    });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(dialog()).toHaveAccessibleDescription(/Its limit \(€400\.00/);
+  });
+
   it('does not warn about the limit of another group', async () => {
     limitsList.mockResolvedValue([makeGroupLimit('g1', 'Groceries')]);
     await renderPage();
