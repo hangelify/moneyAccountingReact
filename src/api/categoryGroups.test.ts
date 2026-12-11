@@ -42,3 +42,46 @@ describe('categoryGroupsApi.list', () => {
     );
   });
 });
+
+describe('categoryGroupsApi changes', () => {
+  let mock: MockAdapter;
+  const saved = {
+    id: 'g1',
+    name: 'Food',
+    sort_order: 2,
+    template_key: null,
+    created_at: '2026-12-10T00:00:00Z',
+    updated_at: '2026-12-11T00:00:00Z',
+  };
+
+  beforeEach(() => {
+    mock = new MockAdapter(apiClient);
+  });
+  afterEach(() => {
+    mock.restore();
+  });
+
+  it('create POSTs the name', async () => {
+    mock
+      .onPost('/households/hh-1/category-groups', { name: 'Food' })
+      .reply(201, saved);
+    expect(await categoryGroupsApi.create('hh-1', { name: 'Food' })).toEqual(
+      saved
+    );
+  });
+
+  it('update PUTs the sent fields', async () => {
+    mock
+      .onPut('/households/hh-1/category-groups/g1', { sort_order: 2 })
+      .reply(200, saved);
+    expect(
+      await categoryGroupsApi.update('hh-1', 'g1', { sort_order: 2 })
+    ).toEqual(saved);
+  });
+
+  it('remove DELETEs the group', async () => {
+    mock.onDelete('/households/hh-1/category-groups/g1').reply(204);
+    await categoryGroupsApi.remove('hh-1', 'g1');
+    expect(mock.history.delete).toHaveLength(1);
+  });
+});

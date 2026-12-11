@@ -89,6 +89,21 @@ export const createHouseholdSchema = z.object({
   currency: z.string().min(1),
 });
 
+const MAX_GROUP_NAME_LENGTH = 40;
+
+/** Create or rename a category group. */
+export const categoryGroupSchema = z.object({
+  name: z
+    .string()
+    .trim()
+    .min(1, 'Name is required')
+    // The server counts code points, `max` would count UTF-16 units.
+    .refine((name) => Array.from(name).length <= MAX_GROUP_NAME_LENGTH, {
+      error: 'Name must be at most 40 characters',
+    }),
+});
+
+export type CategoryGroupFormData = z.infer<typeof categoryGroupSchema>;
 export type LoginFormData = z.infer<typeof loginSchema>;
 export type RegisterFormData = z.infer<typeof registerSchema>;
 export type CreateHouseholdFormData = z.infer<typeof createHouseholdSchema>;

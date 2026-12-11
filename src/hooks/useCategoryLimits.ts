@@ -14,6 +14,8 @@ import { toast } from '@/components/ui/use-toast';
 import { formatAmount } from '@/lib/format';
 import type {
   CategoryLimit,
+  GroupLimit,
+  SpendingLimit,
   UpdateCategoryLimitRequest,
 } from '@/types/categoryLimits';
 import type {
@@ -38,12 +40,37 @@ export interface SaveCategoryLimitVars {
   body: UpdateCategoryLimitRequest;
 }
 
+/** The cache holds the whole answer; the screens of limits show only the ones
+ *  of categories. Outside the hooks, so React Query doesn't rerun it. */
+const onlyCategories = (limits: SpendingLimit[]): CategoryLimit[] =>
+  limits.filter((l) => l.category_id !== null);
+
+/** Limits of categories; the ones of groups are left out. */
 export function useCategoryLimitsQuery(
   hid: string
 ): UseQueryResult<CategoryLimit[]> {
   return useQuery({
     queryKey: categoryLimitsKey(hid),
     queryFn: () => categoryLimitsApi.list(hid),
+    select: onlyCategories,
+  });
+}
+
+/** The limit of one group in force today; null without one. Asks the server
+ *  on every mount: another member may have set it a minute ago. */
+export function useGroupLimitQuery(
+  hid: string,
+  groupId: string
+): UseQueryResult<GroupLimit | null> {
+  return useQuery({
+    queryKey: categoryLimitsKey(hid),
+    queryFn: () => categoryLimitsApi.list(hid),
+    select: (limits) =>
+      limits.find(
+        (l): l is GroupLimit =>
+          l.category_id === null && l.target.id === groupId
+      ) ?? null,
+    refetchOnMount: 'always',
   });
 }
 
@@ -53,6 +80,7 @@ export function useCategoryLimitHistoryQuery(
   return useQuery({
     queryKey: categoryLimitHistoryKey(hid),
     queryFn: () => categoryLimitsApi.history(hid),
+    select: onlyCategories,
   });
 }
 
@@ -62,7 +90,7 @@ function storeLimit(
   hid: string,
   saved: CategoryLimit
 ): void {
-  client.setQueryData<CategoryLimit[]>(categoryLimitsKey(hid), (list = []) =>
+  client.setQueryData<SpendingLimit[]>(categoryLimitsKey(hid), (list = []) =>
     list.some((l) => l.category_id === saved.category_id)
       ? list.map((l) => (l.category_id === saved.category_id ? saved : l))
       : [...list, saved]

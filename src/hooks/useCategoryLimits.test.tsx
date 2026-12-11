@@ -7,12 +7,14 @@ import { categoryLimitsApi } from '@/api/categoryLimits';
 import { ApiError } from '@/auth/apiError';
 import { toast } from '@/components/ui/use-toast';
 import type * as UseToastModule from '@/components/ui/use-toast';
+import { makeGroupLimit } from '@/test/groupLimit';
 import { makeReportCategory } from '@/test/limitReport';
 import type { CategoryLimit } from '@/types/categoryLimits';
 import {
   categoryLimitHistoryKey,
   categoryLimitsKey,
   useCategoryLimitHistoryQuery,
+  useCategoryLimitsQuery,
   useRemoveCategoryLimit,
   useSaveCategoryLimit,
   useSetCarryOver,
@@ -69,6 +71,45 @@ function setup(): {
   );
   return { client, wrapper };
 }
+
+describe('limits of groups', () => {
+  it('leaves limits of groups out of the limits and the history', async () => {
+    const { wrapper } = setup();
+    const answer = [makeGroupLimit(), limit()];
+    vi.mocked(categoryLimitsApi.list).mockResolvedValue(answer);
+    vi.mocked(categoryLimitsApi.history).mockResolvedValue(answer);
+    const { result } = renderHook(
+      () => ({
+        limits: useCategoryLimitsQuery('hh-9'),
+        history: useCategoryLimitHistoryQuery('hh-9'),
+      }),
+      { wrapper }
+    );
+    await waitFor(() => {
+      expect(result.current.limits.data).toEqual([limit()]);
+      expect(result.current.history.data).toEqual([limit()]);
+    });
+  });
+
+  it('keeps a limit of a group in the cache when a category limit is saved', async () => {
+    const { client, wrapper } = setup();
+    client.setQueryData(categoryLimitsKey('hh-1'), [makeGroupLimit(), limit()]);
+    const updated = limit({ id: 'l9', amount: 450 });
+    vi.mocked(categoryLimitsApi.update).mockResolvedValue(updated);
+    const { result } = renderHook(() => useSaveCategoryLimit('hh-1'), {
+      wrapper,
+    });
+    await result.current.mutateAsync({
+      categoryId: 'c1',
+      hasOpenLimit: true,
+      body: { period_type: 'MONTHLY', amount: 450 },
+    });
+    expect(client.getQueryData(categoryLimitsKey('hh-1'))).toEqual([
+      makeGroupLimit(),
+      updated,
+    ]);
+  });
+});
 
 describe('useSaveCategoryLimit', () => {
   beforeEach(() => {

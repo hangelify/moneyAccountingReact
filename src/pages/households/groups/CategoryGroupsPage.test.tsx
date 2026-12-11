@@ -3,14 +3,17 @@ import { beforeEach, describe, it, expect, vi } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useCategoryGroupsQuery } from '@/hooks/useCategoryGroups';
+import type * as UseCategoryGroupsModule from '@/hooks/useCategoryGroups';
 import { HouseholdTestProvider } from '@/test/household';
 import type { CategoryGroup, CategoryGroupList } from '@/types/categoryGroups';
 import { CategoryGroupsPage } from './CategoryGroupsPage';
 
-vi.mock('@/hooks/useCategoryGroups', () => ({
-  useCategoryGroupsQuery: vi.fn(),
-}));
+vi.mock('@/hooks/useCategoryGroups', async (importOriginal) => {
+  const actual = await importOriginal<typeof UseCategoryGroupsModule>();
+  return { ...actual, useCategoryGroupsQuery: vi.fn() };
+});
 
 const group = (
   id: string,
@@ -51,16 +54,18 @@ function mockQuery(
 
 function renderPage(path = '/households/hh-2/category-groups'): void {
   render(
-    <MemoryRouter initialEntries={[path]}>
-      <HouseholdTestProvider>
-        <Routes>
-          <Route
-            path="/households/:id/category-groups"
-            element={<CategoryGroupsPage />}
-          />
-        </Routes>
-      </HouseholdTestProvider>
-    </MemoryRouter>
+    <QueryClientProvider client={new QueryClient()}>
+      <MemoryRouter initialEntries={[path]}>
+        <HouseholdTestProvider>
+          <Routes>
+            <Route
+              path="/households/:id/category-groups"
+              element={<CategoryGroupsPage />}
+            />
+          </Routes>
+        </HouseholdTestProvider>
+      </MemoryRouter>
+    </QueryClientProvider>
   );
 }
 

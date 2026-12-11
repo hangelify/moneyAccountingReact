@@ -57,8 +57,8 @@ export function ConfirmDialog({
   return (
     <Dialog open={open} onOpenChange={pending ? noop : onOpenChange}>
       <DialogContent onCloseAutoFocus={onCloseAutoFocus}>
-        <DialogHeader>
-          <DialogTitle>{title}</DialogTitle>
+        <DialogHeader className="min-w-0">
+          <DialogTitle className="break-words">{title}</DialogTitle>
           {description && <DialogDescription>{description}</DialogDescription>}
         </DialogHeader>
         <DialogFooter>
