@@ -15,6 +15,20 @@ export interface CategoryLimit {
   effective_to: string | null;
 }
 
+/** The limit of a category group: no category, see `target`. */
+interface GroupLimit extends Omit<
+  CategoryLimit,
+  'category_id' | 'category_name' | 'category_archived'
+> {
+  category_id: null;
+  category_name: null;
+  category_archived: null;
+  target: { type: 'group'; id: string; name: string };
+}
+
+/** What `GET /category-limits` lists: limits of groups and of categories. */
+export type SpendingLimit = CategoryLimit | GroupLimit;
+
 export interface CreateCategoryLimitRequest {
   category_id: string;
   period_type: LimitPeriodType;

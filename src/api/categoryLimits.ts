@@ -4,6 +4,7 @@ import { householdPath } from '@/const/households';
 import type {
   CategoryLimit,
   CreateCategoryLimitRequest,
+  SpendingLimit,
   UpdateCategoryLimitRequest,
 } from '@/types/categoryLimits';
 import type {
@@ -14,17 +15,17 @@ import type {
 } from '@/types/limitReport';
 
 export const categoryLimitsApi = {
-  /** Limits in force today (open and ending), one per category. */
-  list: async (hid: string): Promise<CategoryLimit[]> => {
-    const { data } = await apiClient.get<CategoryLimit[]>(
+  /** Limits in force today (open and ending), one per category or group. */
+  list: async (hid: string): Promise<SpendingLimit[]> => {
+    const { data } = await apiClient.get<SpendingLimit[]>(
       householdPath(hid, CATEGORY_LIMITS_ENDPOINTS.LIST)
     );
     return data;
   },
 
   /** Every version of every limit, past and current. */
-  history: async (hid: string): Promise<CategoryLimit[]> => {
-    const { data } = await apiClient.get<CategoryLimit[]>(
+  history: async (hid: string): Promise<SpendingLimit[]> => {
+    const { data } = await apiClient.get<SpendingLimit[]>(
       householdPath(hid, CATEGORY_LIMITS_ENDPOINTS.LIST),
       { params: { include_history: true } }
     );
