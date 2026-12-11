@@ -4,6 +4,7 @@ import {
   registerSchema,
   firstNameSchema,
   householdSettingsSchema,
+  categoryGroupSchema,
   categoryLimitSchema,
 } from './validation-schemas';
 
@@ -159,5 +160,26 @@ describe('email and password messages', () => {
     expect(firstMessage({ password: 'ж'.repeat(37) }, 'password')).toBe(
       'Password must be at most 72 bytes long'
     );
+  });
+});
+
+describe('categoryGroupSchema', () => {
+  const messages = (name: string): string[] =>
+    categoryGroupSchema
+      .safeParse({ name })
+      .error?.issues.map((i) => i.message) ?? [];
+
+  it('counts a group name in code points', () => {
+    expect(messages('🍎'.repeat(40))).toEqual([]);
+    expect(messages('🍎'.repeat(41))).toEqual([
+      'Name must be at most 40 characters',
+    ]);
+  });
+
+  it('trims a group name and requires one', () => {
+    expect(categoryGroupSchema.parse({ name: '  Food ' })).toEqual({
+      name: 'Food',
+    });
+    expect(messages('   ')).toEqual(['Name is required']);
   });
 });

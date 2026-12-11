@@ -14,6 +14,9 @@ export interface CategoryGroup {
   categories: CategoryRef[];
 }
 
+/** What creating or changing a group answers. */
+export type SavedCategoryGroup = Omit<CategoryGroup, 'categories'>;
+
 /** A budget's groups and the categories in none, in the server's order. */
 export interface CategoryGroupList {
   groups: CategoryGroup[];

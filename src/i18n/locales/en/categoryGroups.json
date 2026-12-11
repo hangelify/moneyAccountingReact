@@ -6,5 +6,24 @@
   "ungrouped": "No group",
   "emptyGroup": "No categories",
   "count_one": "{{count}} category",
-  "count_other": "{{count}} categories"
+  "count_other": "{{count}} categories",
+  "new": "New group",
+  "menu": {
+    "label": "Actions for {{name}}",
+    "rename": "Rename"
+  },
+  "form": {
+    "createTitle": "New group",
+    "renameTitle": "Rename group",
+    "description": "A group name is unique in the budget, up to 40 characters.",
+    "name": "Name",
+    "create": "Create",
+    "save": "Save",
+    "cancel": "Cancel"
+  },
+  "errors": {
+    "duplicate": "A group with this name already exists",
+    "gone": "The group was already deleted — the list was refreshed",
+    "saveFailed": "Couldn't save the group. Please try again."
+  }
 }

@@ -1,0 +1,307 @@
+import '@/i18n';
+import { beforeEach, describe, it, expect, vi } from 'vitest';
+import { render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { categoryGroupsApi } from '@/api/categoryGroups';
+import { ApiError } from '@/auth/apiError';
+import { toast } from '@/components/ui/use-toast';
+import type * as UseToastModule from '@/components/ui/use-toast';
+import { HouseholdTestProvider } from '@/test/household';
+import type {
+  CategoryGroup,
+  CategoryGroupList,
+  SavedCategoryGroup,
+} from '@/types/categoryGroups';
+import { CategoryGroupsPage } from './CategoryGroupsPage';
+
+vi.mock('@/api/categoryGroups', () => ({
+  categoryGroupsApi: { list: vi.fn(), create: vi.fn(), update: vi.fn() },
+}));
+vi.mock('@/components/ui/use-toast', async (importOriginal) => {
+  const actual = await importOriginal<typeof UseToastModule>();
+  return { ...actual, toast: vi.fn() };
+});
+
+const api = vi.mocked(categoryGroupsApi);
+
+const group = (id: string, name: string, sort_order = 0): CategoryGroup => ({
+  id,
+  name,
+  sort_order,
+  template_key: null,
+  created_at: '2026-12-10T00:00:00Z',
+  updated_at: '2026-12-10T00:00:00Z',
+  categories: [],
+});
+const listOf = (...groups: CategoryGroup[]): CategoryGroupList => ({
+  groups,
+  ungrouped: [{ id: 'c1', name: 'Electronics' }],
+});
+const GROCERIES = group('g1', 'Groceries', 0);
+const HOME = group('g2', 'Home', 1);
+const PETS = group('g3', 'Pets', 2);
+
+const savedAs = (id: string, name: string): SavedCategoryGroup => ({
+  id,
+  name,
+  sort_order: 0,
+  template_key: null,
+  created_at: '2026-12-10T00:00:00Z',
+  updated_at: '2026-12-10T00:00:00Z',
+});
+const failure = (status: number, body: unknown = {}): ApiError =>
+  new ApiError(status, body, {}, undefined, {
+    url: '/households/hh-2/category-groups',
+  });
+
+const toastTitles = (): unknown[] =>
+  vi.mocked(toast).mock.calls.map((c) => c[0].title);
+/** The names of the cards, "No group" included. */
+const cardNames = (): (string | null)[] =>
+  screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent);
+const button = (name: string): HTMLElement =>
+  screen.getByRole('button', { name });
+const menuItem = (name: string): HTMLElement =>
+  screen.getByRole('menuitem', { name });
+const nameField = (): HTMLElement => screen.getByLabelText('Name');
+
+async function openMenu(name: string): Promise<void> {
+  await userEvent.click(button(`Actions for ${name}`));
+}
+
+async function openRename(name: string): Promise<void> {
+  await openMenu(name);
+  await userEvent.click(menuItem('Rename'));
+}
+
+async function renderPage(): Promise<QueryClient> {
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter initialEntries={['/households/hh-2/category-groups']}>
+        <HouseholdTestProvider>
+          <Routes>
+            <Route
+              path="/households/:id/category-groups"
+              element={<CategoryGroupsPage />}
+            />
+          </Routes>
+        </HouseholdTestProvider>
+      </MemoryRouter>
+    </QueryClientProvider>
+  );
+  await screen.findByRole('button', { name: 'New group' });
+  return client;
+}
+
+beforeEach(() => {
+  vi.resetAllMocks();
+  api.list.mockResolvedValue(listOf(GROCERIES, HOME, PETS));
+});
+
+describe('creating a category group', () => {
+  it('creates a group with a trimmed name and shows it', async () => {
+    await renderPage();
+    api.create.mockResolvedValue(savedAs('g4', 'Food'));
+    api.list.mockResolvedValue(
+      listOf(GROCERIES, HOME, PETS, group('g4', 'Food', 3))
+    );
+    await userEvent.click(button('New group'));
+    await userEvent.type(nameField(), '  Food ');
+    await userEvent.click(button('Create'));
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+    expect(api.create).toHaveBeenCalledWith('hh-2', { name: 'Food' });
+    expect(cardNames()).toEqual([
+      'Groceries',
+      'Home',
+      'Pets',
+      'Food',
+      'No group',
+    ]);
+    await waitFor(() => {
+      expect(button('New group')).toHaveFocus();
+    });
+  });
+
+  it('offers to create a group in a budget without categories', async () => {
+    api.list.mockResolvedValue({ groups: [], ungrouped: [] });
+    await renderPage();
+    expect(
+      screen.getByText('This budget has no categories')
+    ).toBeInTheDocument();
+    expect(button('New group')).toBeEnabled();
+  });
+
+  it('says the name is taken and keeps the dialog', async () => {
+    await renderPage();
+    api.create.mockRejectedValue(failure(409, { message: 'Conflict' }));
+    await userEvent.click(button('New group'));
+    await userEvent.type(nameField(), 'home');
+    await userEvent.click(button('Create'));
+    await waitFor(() => {
+      expect(nameField()).toHaveAccessibleDescription(
+        'A group with this name already exists'
+      );
+    });
+    expect(nameField()).toHaveValue('home');
+    expect(nameField()).toHaveFocus();
+    expect(toast).not.toHaveBeenCalled();
+  });
+
+  it('shows the reason of the server under the field on 400', async () => {
+    const reason =
+      'name must not contain line breaks, control or invisible characters';
+    await renderPage();
+    api.create.mockRejectedValue(failure(400, { message: [reason] }));
+    await userEvent.click(button('New group'));
+    await userEvent.type(nameField(), 'Food');
+    await userEvent.click(button('Create'));
+    await waitFor(() => {
+      expect(nameField()).toHaveAccessibleDescription(reason);
+    });
+  });
+
+  it('keeps the typed name when saving fails', async () => {
+    await renderPage();
+    api.create.mockRejectedValue(failure(500));
+    await userEvent.click(button('New group'));
+    await userEvent.type(nameField(), 'Food');
+    await userEvent.click(button('Create'));
+    await waitFor(() => {
+      expect(toastTitles()).toEqual([
+        "Couldn't save the group. Please try again.",
+      ]);
+    });
+    expect(nameField()).toHaveValue('Food');
+  });
+
+  it('sends one request on a double click', async () => {
+    await renderPage();
+    api.create.mockReturnValue(new Promise(() => undefined));
+    await userEvent.click(button('New group'));
+    await userEvent.type(nameField(), 'Food');
+    await userEvent.dblClick(button('Create'));
+    expect(api.create).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows no message on 403', async () => {
+    await renderPage();
+    api.create.mockRejectedValue(failure(403));
+    await userEvent.click(button('New group'));
+    await userEvent.type(nameField(), 'Food');
+    await userEvent.click(button('Create'));
+    await waitFor(() => {
+      expect(button('Create')).toBeEnabled();
+    });
+    expect(api.create).toHaveBeenCalledTimes(1);
+    expect(toast).not.toHaveBeenCalled();
+  });
+
+  it('keeps the groups on screen when a refetch fails', async () => {
+    await renderPage();
+    api.create.mockResolvedValue(savedAs('g4', 'Food'));
+    api.list.mockRejectedValue(failure(500));
+    await userEvent.click(button('New group'));
+    await userEvent.type(nameField(), 'Food');
+    await userEvent.click(button('Create'));
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+    expect(api.list).toHaveBeenCalledTimes(2);
+    expect(cardNames()).toEqual(['Groceries', 'Home', 'Pets', 'No group']);
+    expect(
+      screen.queryByText("Couldn't load category groups")
+    ).not.toBeInTheDocument();
+  });
+
+  it('refreshes categories, limits and the report after a change', async () => {
+    const client = await renderPage();
+    const keys = [
+      ['households', 'hh-2', 'categories'],
+      ['households', 'hh-2', 'category-limits'],
+      ['households', 'hh-2', 'category-limits', 'history'],
+      ['households', 'hh-2', 'dashboard', 'limits-report', 'any'],
+    ];
+    for (const key of keys) client.setQueryData(key, []);
+    const other = ['households', 'hh-1', 'categories'];
+    client.setQueryData(other, []);
+    api.create.mockResolvedValue(savedAs('g4', 'Food'));
+    await userEvent.click(button('New group'));
+    await userEvent.type(nameField(), 'Food');
+    await userEvent.click(button('Create'));
+    await waitFor(() => {
+      expect(api.list).toHaveBeenCalledTimes(2);
+    });
+    for (const key of keys) {
+      expect(client.getQueryState(key)?.isInvalidated).toBe(true);
+    }
+    expect(client.getQueryState(other)?.isInvalidated).toBe(false);
+  });
+});
+
+describe('renaming a category group', () => {
+  it('renames a group', async () => {
+    await renderPage();
+    api.update.mockResolvedValue(savedAs('g2', 'House'));
+    api.list.mockResolvedValue(
+      listOf(GROCERIES, group('g2', 'House', 1), PETS)
+    );
+    await openRename('Home');
+    expect(nameField()).toHaveValue('Home');
+    expect(button('Save')).toBeDisabled();
+    await userEvent.clear(nameField());
+    await userEvent.type(nameField(), 'House');
+    await userEvent.click(button('Save'));
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+    expect(api.update).toHaveBeenCalledWith('hh-2', 'g2', { name: 'House' });
+    await waitFor(() => {
+      expect(button('Actions for House')).toHaveFocus();
+    });
+  });
+
+  it('closes and refreshes when the renamed group is gone', async () => {
+    await renderPage();
+    api.update.mockRejectedValue(failure(404));
+    api.list.mockResolvedValue(listOf(GROCERIES, PETS));
+    await openRename('Home');
+    await userEvent.type(nameField(), '!');
+    await userEvent.click(button('Save'));
+    await waitFor(() => {
+      expect(cardNames()).toEqual(['Groceries', 'Pets', 'No group']);
+    });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(toastTitles()).toEqual([
+      'The group was already deleted — the list was refreshed',
+    ]);
+  });
+
+  it.each(['Cancel', 'Esc'])(
+    'returns focus to the menu button on %s',
+    async (way) => {
+      await renderPage();
+      await openRename('Home');
+      if (way === 'Esc') await userEvent.keyboard('{Escape}');
+      else await userEvent.click(button('Cancel'));
+      await waitFor(() => {
+        expect(button('Actions for Home')).toHaveFocus();
+      });
+    }
+  );
+
+  it('"No group" has no menu', async () => {
+    await renderPage();
+    expect(
+      within(screen.getByRole('region', { name: 'No group' })).queryByRole(
+        'button'
+      )
+    ).not.toBeInTheDocument();
+  });
+});

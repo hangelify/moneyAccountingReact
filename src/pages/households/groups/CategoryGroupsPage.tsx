@@ -1,6 +1,8 @@
-import type { ReactElement } from 'react';
+import { useRef, useState, type ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Plus } from 'lucide-react';
 import { LoadingFallback } from '@/components/common/LoadingFallback';
+import { Button } from '@/components/ui/button';
 import { useCategoryGroupsQuery } from '@/hooks/useCategoryGroups';
 import type { CategoryGroupList } from '@/types/categoryGroups';
 import type { Household } from '@/types/households';
@@ -11,6 +13,8 @@ import {
   LoadFailed,
 } from '../HouseholdPage';
 import { CategoryGroupCard } from './CategoryGroupCard';
+import { GroupMenu } from './GroupMenu';
+import { GroupNameDialog } from './GroupNameDialog';
 
 /** `/households/:id/category-groups`: how a budget's categories are grouped. */
 export function CategoryGroupsPage(): ReactElement {
@@ -30,7 +34,7 @@ function GroupsOf({ household }: { household: Household }): ReactElement {
   return (
     <HouseholdPageShell>
       <HouseholdPageHeader title={t('title', { name: household.name })} />
-      {query.isError ? (
+      {query.data === undefined ? (
         <LoadFailed
           message={t('loadFailed')}
           onRetry={() => {
@@ -38,13 +42,59 @@ function GroupsOf({ household }: { household: Household }): ReactElement {
           }}
         />
       ) : (
-        <GroupCards list={query.data} />
+        // A failed refetch keeps the groups already loaded on screen.
+        <Groups hid={household.id} list={query.data} />
       )}
     </HouseholdPageShell>
   );
 }
 
-function GroupCards({ list }: { list: CategoryGroupList }): ReactElement {
+function Groups({
+  hid,
+  list,
+}: {
+  hid: string;
+  list: CategoryGroupList;
+}): ReactElement {
+  const { t } = useTranslation('categoryGroups');
+  const [creating, setCreating] = useState(false);
+  const newButton = useRef<HTMLButtonElement>(null);
+  return (
+    <>
+      <Button
+        ref={newButton}
+        type="button"
+        variant="outline"
+        size="sm"
+        onClick={() => {
+          setCreating(true);
+        }}
+      >
+        <Plus className="mr-2 h-4 w-4" aria-hidden="true" />
+        {t('new')}
+      </Button>
+      <GroupNameDialog
+        hid={hid}
+        group={null}
+        open={creating}
+        onOpenChange={setCreating}
+        onCloseAutoFocus={(event) => {
+          event.preventDefault();
+          newButton.current?.focus();
+        }}
+      />
+      <GroupCards hid={hid} list={list} />
+    </>
+  );
+}
+
+function GroupCards({
+  hid,
+  list,
+}: {
+  hid: string;
+  list: CategoryGroupList;
+}): ReactElement {
   const { t } = useTranslation('categoryGroups');
   const { groups, ungrouped } = list;
 
@@ -61,6 +111,7 @@ function GroupCards({ list }: { list: CategoryGroupList }): ReactElement {
           key={group.id}
           title={group.name}
           categories={group.categories}
+          actions={<GroupMenu hid={hid} group={group} />}
         />
       ))}
       {ungrouped.length > 0 && (
