@@ -81,7 +81,7 @@ export async function renderPage(): Promise<QueryClient> {
   return client;
 }
 
-const card = (name: string): HTMLElement =>
+export const card = (name: string): HTMLElement =>
   screen.getByRole('region', { name });
 
 /** The names of the categories in a card. */

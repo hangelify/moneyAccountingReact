@@ -23,6 +23,7 @@ import { CategoryMenu } from './CategoryMenu';
 import { GroupMenu } from './GroupMenu';
 import { MoveConflictDialog } from './MoveConflictDialog';
 import { GroupNameDialog } from './GroupNameDialog';
+import { useCategoryDrag } from './useCategoryDrag';
 import { useCategoryMover, type GroupRef } from './useCategoryMover';
 
 /** `/households/:id/category-groups`: how a budget's categories are grouped. */
@@ -113,6 +114,7 @@ function GroupCards({
   const reorder = useReorderCategoryGroups(hid);
   const mover = useCategoryMover(hid, list, focusNew);
   const busy = reorder.isPending || mover.saving;
+  const dragOf = useCategoryDrag(mover.move, busy);
 
   /** Undefined past the ends of the list and while something is being saved. */
   const orderMover = (index: number, by: -1 | 1): (() => void) | undefined => {
@@ -156,6 +158,7 @@ function GroupCards({
           title={group.name}
           categories={group.categories}
           renderActions={categoryMenu(group)}
+          drag={dragOf(group)}
           actions={
             <GroupMenu
               hid={hid}
@@ -172,6 +175,7 @@ function GroupCards({
           title={t('ungrouped')}
           categories={ungrouped}
           renderActions={categoryMenu(null)}
+          drag={dragOf(null)}
         />
       )}
       {mover.conflict && (

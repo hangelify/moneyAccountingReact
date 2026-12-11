@@ -1,6 +1,8 @@
 import { useId, type ReactElement, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { cn } from '@/lib/utils';
 import type { CategoryRef } from '@/types/categoryGroups';
+import type { CardDrag } from './useCategoryDrag';
 
 interface CategoryGroupCardProps {
   title: string;
@@ -9,6 +11,8 @@ interface CategoryGroupCardProps {
   actions?: ReactNode;
   /** At the right end of a category's row, e.g. its menu. */
   renderActions?: (category: CategoryRef) => ReactNode;
+  /** Undefined when categories can't be dragged here. */
+  drag?: CardDrag | undefined;
 }
 
 /** A group (or "No group") with the categories in it. */
@@ -17,11 +21,17 @@ export function CategoryGroupCard({
   categories,
   actions,
   renderActions,
+  drag,
 }: CategoryGroupCardProps): ReactElement {
   const { t } = useTranslation('categoryGroups');
   const titleId = useId();
   return (
-    <section aria-labelledby={titleId} className="rounded-lg border bg-card">
+    <section
+      aria-labelledby={titleId}
+      data-drag-over={drag?.over ? '' : undefined}
+      className="rounded-lg border bg-card data-[drag-over]:ring-2 data-[drag-over]:ring-primary"
+      {...drag?.card}
+    >
       <div className="flex items-center justify-between gap-3 border-b px-4 py-3">
         <h2 id={titleId} className="min-w-0 break-words font-semibold">
           {title}
@@ -45,7 +55,12 @@ export function CategoryGroupCard({
           {categories.map((category) => (
             <li
               key={category.id}
-              className="flex min-h-10 items-center justify-between gap-3 break-words border-b text-sm last:border-b-0"
+              draggable={drag?.enabled}
+              className={cn(
+                'flex min-h-10 items-center justify-between gap-3 break-words border-b text-sm last:border-b-0',
+                drag?.enabled && 'cursor-grab'
+              )}
+              {...drag?.row(category)}
             >
               <span className="min-w-0 py-2">{category.name}</span>
               {renderActions?.(category)}
