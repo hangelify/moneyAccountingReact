@@ -8,7 +8,9 @@ import {
 } from '@tanstack/react-query';
 import { categoryGroupsApi } from '@/api/categoryGroups';
 import { ApiError } from '@/auth/apiError';
+import { orderChanges } from '@/lib/categoryGroupOrder';
 import type {
+  CategoryGroup,
   CategoryGroupList,
   SavedCategoryGroup,
 } from '@/types/categoryGroups';
@@ -62,6 +64,50 @@ export function useSaveCategoryGroup(
     onSuccess: () => refreshGroups(client, hid),
     onError: (error) => {
       if (isStaleList(error)) void refreshGroups(client, hid);
+    },
+  });
+}
+
+/** Saves the order of the list it is given: the groups in the new order, with
+ *  the `sort_order` the server has. The list on screen changes at once. */
+export function useReorderCategoryGroups(
+  hid: string
+): UseMutationResult<undefined, unknown, CategoryGroup[]> {
+  const client = useQueryClient();
+  const key = categoryGroupsKey(hid);
+  return useMutation<
+    undefined,
+    unknown,
+    CategoryGroup[],
+    CategoryGroupList | undefined
+  >({
+    onMutate: async (groups) => {
+      // A refetch in flight would bring the old order back.
+      await client.cancelQueries({ queryKey: key });
+      const before = client.getQueryData<CategoryGroupList>(key);
+      client.setQueryData<CategoryGroupList>(
+        key,
+        (list) =>
+          list && {
+            ...list,
+            groups: groups.map((g, place) => ({ ...g, sort_order: place })),
+          }
+      );
+      return before;
+    },
+    // One by one: after a failure nothing more is sent.
+    mutationFn: async (groups) => {
+      for (const { id, sort_order } of orderChanges(groups)) {
+        await categoryGroupsApi.update(hid, id, { sort_order });
+      }
+    },
+    // The order may be saved halfway: the refetch below brings the real one,
+    // and this is what stays if it fails too.
+    onError: (_error, _groups, before) => {
+      client.setQueryData(key, before);
+    },
+    onSettled: () => {
+      void refreshGroups(client, hid);
     },
   });
 }

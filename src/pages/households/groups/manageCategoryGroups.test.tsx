@@ -305,3 +305,113 @@ describe('renaming a category group', () => {
     ).not.toBeInTheDocument();
   });
 });
+
+describe('ordering category groups', () => {
+  const disabled = (name: string): boolean =>
+    menuItem(name).getAttribute('aria-disabled') === 'true';
+
+  it('moves a group up at once and saves both positions in turn', async () => {
+    await renderPage();
+    let finishFirst: () => void = () => undefined;
+    api.update.mockReturnValueOnce(
+      new Promise((resolve) => {
+        finishFirst = () => {
+          resolve(savedAs('g2', 'Home'));
+        };
+      })
+    );
+    api.update.mockResolvedValue(savedAs('g1', 'Groceries'));
+    api.list.mockResolvedValue(
+      listOf(group('g2', 'Home', 0), group('g1', 'Groceries', 1), PETS)
+    );
+
+    await openMenu('Home');
+    await userEvent.click(menuItem('Move up'));
+    const moved = ['Home', 'Groceries', 'Pets', 'No group'];
+    await waitFor(() => {
+      expect(cardNames()).toEqual(moved);
+    });
+    expect(api.update.mock.calls).toEqual([['hh-2', 'g2', { sort_order: 0 }]]);
+    await waitFor(() => {
+      expect(button('Actions for Home')).toHaveFocus();
+    });
+
+    finishFirst();
+    await waitFor(() => {
+      expect(api.update.mock.calls).toEqual([
+        ['hh-2', 'g2', { sort_order: 0 }],
+        ['hh-2', 'g1', { sort_order: 1 }],
+      ]);
+    });
+    await waitFor(() => {
+      expect(api.list).toHaveBeenCalledTimes(2);
+    });
+    expect(cardNames()).toEqual(moved);
+    expect(toast).not.toHaveBeenCalled();
+  });
+
+  it('the first group cannot go up, the last cannot go down', async () => {
+    await renderPage();
+    await openMenu('Groceries');
+    expect([disabled('Move up'), disabled('Move down')]).toEqual([true, false]);
+    await userEvent.keyboard('{Escape}');
+    await openMenu('Pets');
+    expect([disabled('Move up'), disabled('Move down')]).toEqual([false, true]);
+  });
+
+  it('cannot move anything while an order is being saved', async () => {
+    await renderPage();
+    api.update.mockReturnValue(new Promise(() => undefined));
+    await openMenu('Groceries');
+    await userEvent.click(menuItem('Move down'));
+    await waitFor(() => {
+      expect(cardNames()[0]).toBe('Home');
+    });
+    await openMenu('Groceries');
+    expect([disabled('Move up'), disabled('Move down')]).toEqual([true, true]);
+    expect(disabled('Rename')).toBe(false);
+  });
+
+  it('stops and returns to the order of the server when a save fails', async () => {
+    api.list.mockResolvedValue(
+      listOf(
+        group('g1', 'Groceries', 5),
+        group('g2', 'Home', 5),
+        group('g3', 'Pets', 5)
+      )
+    );
+    await renderPage();
+    api.update.mockResolvedValueOnce(savedAs('g2', 'Home'));
+    api.update.mockRejectedValue(failure(500));
+    // Saved halfway: the server's order is neither the old nor the new one.
+    api.list.mockResolvedValue(
+      listOf(
+        group('g2', 'Home', 0),
+        group('g3', 'Pets', 5),
+        group('g1', 'Groceries', 5)
+      )
+    );
+    await openMenu('Home');
+    await userEvent.click(menuItem('Move up'));
+    await waitFor(() => {
+      expect(cardNames()).toEqual(['Home', 'Pets', 'Groceries', 'No group']);
+    });
+    expect(api.update).toHaveBeenCalledTimes(2);
+    expect(toastTitles()).toEqual([
+      "Couldn't save the order. Please try again.",
+    ]);
+  });
+
+  it('drops an unsaved order when the refetch fails too', async () => {
+    await renderPage();
+    api.update.mockRejectedValue(failure(500));
+    api.list.mockRejectedValue(failure(500));
+    await openMenu('Home');
+    await userEvent.click(menuItem('Move up'));
+    await waitFor(() => {
+      expect(toast).toHaveBeenCalledTimes(1);
+      expect(api.list).toHaveBeenCalledTimes(2);
+    });
+    expect(cardNames()).toEqual(['Groceries', 'Home', 'Pets', 'No group']);
+  });
+});

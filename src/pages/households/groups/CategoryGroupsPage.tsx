@@ -2,8 +2,14 @@ import { useRef, useState, type ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Plus } from 'lucide-react';
 import { LoadingFallback } from '@/components/common/LoadingFallback';
+import { isHouseholdForbidden } from '@/auth/isHouseholdForbidden';
 import { Button } from '@/components/ui/button';
-import { useCategoryGroupsQuery } from '@/hooks/useCategoryGroups';
+import { toast } from '@/components/ui/use-toast';
+import {
+  useCategoryGroupsQuery,
+  useReorderCategoryGroups,
+} from '@/hooks/useCategoryGroups';
+import { moveGroup } from '@/lib/categoryGroupOrder';
 import type { CategoryGroupList } from '@/types/categoryGroups';
 import type { Household } from '@/types/households';
 import {
@@ -97,6 +103,20 @@ function GroupCards({
 }): ReactElement {
   const { t } = useTranslation('categoryGroups');
   const { groups, ungrouped } = list;
+  const reorder = useReorderCategoryGroups(hid);
+
+  /** Undefined past the ends of the list and while an order is being saved. */
+  const mover = (index: number, by: -1 | 1): (() => void) | undefined => {
+    if (reorder.isPending || groups[index + by] === undefined) return undefined;
+    return () => {
+      reorder.mutate(moveGroup(groups, index, by), {
+        onError: (error) => {
+          if (isHouseholdForbidden(error)) return;
+          toast({ variant: 'destructive', title: t('errors.orderFailed') });
+        },
+      });
+    };
+  };
 
   if (groups.length === 0 && ungrouped.length === 0) {
     return <p className="text-muted-foreground">{t('noCategories')}</p>;
@@ -106,12 +126,19 @@ function GroupCards({
       {groups.length === 0 && (
         <p className="text-muted-foreground">{t('noGroups')}</p>
       )}
-      {groups.map((group) => (
+      {groups.map((group, index) => (
         <CategoryGroupCard
           key={group.id}
           title={group.name}
           categories={group.categories}
-          actions={<GroupMenu hid={hid} group={group} />}
+          actions={
+            <GroupMenu
+              hid={hid}
+              group={group}
+              onMoveUp={mover(index, -1)}
+              onMoveDown={mover(index, 1)}
+            />
+          }
         />
       ))}
       {ungrouped.length > 0 && (

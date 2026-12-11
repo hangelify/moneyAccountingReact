@@ -14,10 +14,18 @@ import { GroupNameDialog } from './GroupNameDialog';
 interface GroupMenuProps {
   hid: string;
   group: CategoryGroup;
+  /** Undefined when the group can't go there (now). */
+  onMoveUp: (() => void) | undefined;
+  onMoveDown: (() => void) | undefined;
 }
 
 /** The actions on one group and the dialogs they open. */
-export function GroupMenu({ hid, group }: GroupMenuProps): ReactElement {
+export function GroupMenu({
+  hid,
+  group,
+  onMoveUp,
+  onMoveDown,
+}: GroupMenuProps): ReactElement {
   const { t } = useTranslation('categoryGroups');
   const [renaming, setRenaming] = useState(false);
   const menuButton = useRef<HTMLButtonElement>(null);
@@ -49,6 +57,18 @@ export function GroupMenu({ hid, group }: GroupMenuProps): ReactElement {
             }}
           >
             {t('menu.rename')}
+          </DropdownMenuItem>
+          <DropdownMenuItem
+            disabled={onMoveUp === undefined}
+            onSelect={() => onMoveUp?.()}
+          >
+            {t('menu.moveUp')}
+          </DropdownMenuItem>
+          <DropdownMenuItem
+            disabled={onMoveDown === undefined}
+            onSelect={() => onMoveDown?.()}
+          >
+            {t('menu.moveDown')}
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>

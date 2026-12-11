@@ -10,7 +10,9 @@
   "new": "New group",
   "menu": {
     "label": "Actions for {{name}}",
-    "rename": "Rename"
+    "rename": "Rename",
+    "moveUp": "Move up",
+    "moveDown": "Move down"
   },
   "form": {
     "createTitle": "New group",
@@ -24,6 +26,7 @@
   "errors": {
     "duplicate": "A group with this name already exists",
     "gone": "The group was already deleted — the list was refreshed",
-    "saveFailed": "Couldn't save the group. Please try again."
+    "saveFailed": "Couldn't save the group. Please try again.",
+    "orderFailed": "Couldn't save the order. Please try again."
   }
 }
