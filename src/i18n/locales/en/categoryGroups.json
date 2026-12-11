@@ -1,0 +1,10 @@
+{
+  "title": "{{name}} · Category groups",
+  "loadFailed": "Couldn't load category groups",
+  "noCategories": "This budget has no categories",
+  "noGroups": "No groups yet",
+  "ungrouped": "No group",
+  "emptyGroup": "No categories",
+  "count_one": "{{count}} category",
+  "count_other": "{{count}} categories"
+}

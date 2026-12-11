@@ -1,0 +1,44 @@
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import MockAdapter from 'axios-mock-adapter';
+import { apiClient } from '@/auth/apiClient';
+import { ApiError } from '@/auth/apiError';
+import { categoryGroupsApi } from './categoryGroups';
+
+describe('categoryGroupsApi.list', () => {
+  let mock: MockAdapter;
+
+  beforeEach(() => {
+    mock = new MockAdapter(apiClient);
+  });
+  afterEach(() => {
+    mock.restore();
+  });
+
+  it('GETs /households/hh-1/category-groups and returns groups and ungrouped', async () => {
+    const body = {
+      groups: [
+        {
+          id: 'g1',
+          name: 'Groceries',
+          sort_order: 0,
+          template_key: null,
+          created_at: '2026-12-10T00:00:00Z',
+          updated_at: '2026-12-10T00:00:00Z',
+          categories: [{ id: 'c1', name: 'Bread' }],
+        },
+      ],
+      ungrouped: [{ id: 'c2', name: 'Electronics' }],
+    };
+    mock.onGet('/households/hh-1/category-groups').reply(200, body);
+    expect(await categoryGroupsApi.list('hh-1')).toEqual(body);
+  });
+
+  it('maps 403 responses to ApiError', async () => {
+    mock
+      .onGet('/households/hh-1/category-groups')
+      .reply(403, { message: 'Forbidden' });
+    await expect(categoryGroupsApi.list('hh-1')).rejects.toBeInstanceOf(
+      ApiError
+    );
+  });
+});

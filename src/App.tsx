@@ -16,6 +16,11 @@ const CategoryLimitsPage = lazy(() =>
     default: m.CategoryLimitsPage,
   }))
 );
+const CategoryGroupsPage = lazy(() =>
+  import('@/pages/households/groups/CategoryGroupsPage').then((m) => ({
+    default: m.CategoryGroupsPage,
+  }))
+);
 const Home = lazy(() =>
   import('@/pages/home/Home').then((m) => ({ default: m.Home }))
 );
@@ -125,6 +130,10 @@ function App(): ReactElement {
             <Route
               path="/households/:id/limits"
               element={guard(<CategoryLimitsPage />)}
+            />
+            <Route
+              path="/households/:id/category-groups"
+              element={guard(<CategoryGroupsPage />)}
             />
             <Route
               path="/households/settings"
