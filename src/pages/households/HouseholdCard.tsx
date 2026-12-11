@@ -54,7 +54,7 @@ export function HouseholdCard({
         <span>{household.currency}</span>
         <span>{t('billCount', { count: household.bill_count })}</span>
       </p>
-      <div className="flex gap-2">
+      <div className="flex flex-wrap gap-2">
         {!active && (
           <Button
             type="button"
@@ -77,7 +77,7 @@ export function HouseholdCard({
         >
           {t('card.edit')}
         </Button>
-        <LimitsLink household={household} />
+        <PageLinks household={household} />
       </div>
       {editing && (
         <div id={editorId}>
@@ -88,16 +88,41 @@ export function HouseholdCard({
   );
 }
 
-/** Opens the budget's category limits page. */
-function LimitsLink({ household }: { household: Household }): ReactElement {
+/** Links to the budget's own pages. */
+function PageLinks({ household }: { household: Household }): ReactElement {
   const { t } = useTranslation('households');
+  const { id, name } = household;
   return (
-    <Button asChild variant="outline" size="sm">
-      <Link
-        to={`/households/${household.id}/limits`}
-        aria-label={t('card.limitsLabel', { name: household.name })}
+    <>
+      <PageLink
+        to={`/households/${id}/limits`}
+        label={t('card.limitsLabel', { name })}
       >
         {t('card.limits')}
+      </PageLink>
+      <PageLink
+        to={`/households/${id}/category-groups`}
+        label={t('card.groupsLabel', { name })}
+      >
+        {t('card.groups')}
+      </PageLink>
+    </>
+  );
+}
+
+function PageLink({
+  to,
+  label,
+  children,
+}: {
+  to: string;
+  label: string;
+  children: string;
+}): ReactElement {
+  return (
+    <Button asChild variant="outline" size="sm">
+      <Link to={to} aria-label={label}>
+        {children}
       </Link>
     </Button>
   );

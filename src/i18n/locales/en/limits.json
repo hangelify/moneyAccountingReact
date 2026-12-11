@@ -58,12 +58,8 @@
   },
   "page": {
     "title": "{{name}} · Limits",
-    "back": "Budgets",
     "currency": "Budget currency: {{currency}}",
-    "notFound": "Budget not found",
-    "backToList": "Back to budgets",
     "loadFailed": "Couldn't load limits",
-    "retry": "Retry",
     "empty": "This budget has no categories"
   },
   "report": {

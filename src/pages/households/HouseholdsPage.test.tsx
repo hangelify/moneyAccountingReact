@@ -38,6 +38,18 @@ describe('HouseholdsPage', () => {
     ).toHaveAttribute('href', '/households/hh-2/limits');
   });
 
+  it('links each budget to its category groups page', () => {
+    renderPage();
+    const family = screen.getByRole('article', { name: /Family Budget/ });
+    const link = within(family).getByRole('link', {
+      name: 'Category groups for Family Budget',
+    });
+    expect(link).toHaveTextContent('Groups');
+    expect(link).toHaveAttribute('href', '/households/hh-2/category-groups');
+    // Four buttons don't fit a phone in one row.
+    expect(link.parentElement).toHaveClass('flex-wrap');
+  });
+
   it('lists budgets with currency, role, bill count and active badge', () => {
     renderPage();
     const personal = screen.getByRole('article', { name: /Personal/ });

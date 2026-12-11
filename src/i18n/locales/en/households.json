@@ -22,6 +22,12 @@
     "manage": "Manage budgets"
   },
   "limitReached": "You can have up to 5 budgets",
+  "page": {
+    "back": "Budgets",
+    "notFound": "Budget not found",
+    "backToList": "Back to budgets",
+    "retry": "Retry"
+  },
   "list": {
     "title": "Budgets",
     "new": "New budget",
@@ -37,7 +43,9 @@
     "makeActiveLabel": "Make active: {{name}}",
     "editLabel": "Edit {{name}}",
     "limits": "Limits",
-    "limitsLabel": "Limits for {{name}}"
+    "limitsLabel": "Limits for {{name}}",
+    "groups": "Groups",
+    "groupsLabel": "Category groups for {{name}}"
   },
   "billCount_one": "{{count}} bill",
   "billCount_other": "{{count}} bills",
