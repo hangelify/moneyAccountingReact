@@ -339,9 +339,7 @@ describe('renaming a category group', () => {
   it('"No group" has no menu', async () => {
     await renderPage();
     expect(
-      within(screen.getByRole('region', { name: 'No group' })).queryByRole(
-        'button'
-      )
+      screen.queryByRole('button', { name: 'Actions for No group' })
     ).not.toBeInTheDocument();
   });
 });

@@ -9,6 +9,7 @@ import {
 import { categoryGroupsApi } from '@/api/categoryGroups';
 import { ApiError } from '@/auth/apiError';
 import {
+  withMovedCategory,
   withoutGroup,
   withPositions,
   withSavedGroup,
@@ -17,6 +18,7 @@ import { orderChanges } from '@/lib/categoryGroupOrder';
 import type {
   CategoryGroup,
   CategoryGroupList,
+  CategoryRef,
   SavedCategoryGroup,
 } from '@/types/categoryGroups';
 import { categoryLimitsKey } from './useCategoryLimits';
@@ -144,6 +146,39 @@ export function useRemoveCategoryGroup(
     onSuccess: (_answer, id) => dropGroup(client, hid, id),
     onError: async (error: unknown, id) => {
       if (hasStatus(error, 404)) await dropGroup(client, hid, id);
+    },
+  });
+}
+
+export interface MoveCategoryVars {
+  category: CategoryRef;
+  /** The group it leaves and the one it joins; null = in no group. */
+  from: string | null;
+  to: string | null;
+}
+
+/** Moves a category between groups. The list changes once the server has
+ *  agreed; the refetch goes on after that, so the next move needn't wait. */
+export function useMoveCategory(
+  hid: string
+): UseMutationResult<void, unknown, MoveCategoryVars> {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ category, from, to }: MoveCategoryVars) => {
+      if (to !== null) {
+        await categoryGroupsApi.assignCategories(hid, to, {
+          category_ids: [category.id],
+        });
+      } else if (from !== null) {
+        await categoryGroupsApi.removeCategory(hid, from, category.id);
+      }
+    },
+    onSuccess: (_answer, { category, to }) => {
+      patchGroups(client, hid, (list) => withMovedCategory(list, category, to));
+      void refreshGroups(client, hid);
+    },
+    onError: (error: unknown) => {
+      if (hasStatus(error, 404)) void refreshGroups(client, hid);
     },
   });
 }

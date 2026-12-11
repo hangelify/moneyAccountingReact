@@ -32,6 +32,14 @@
     "confirm": "Delete",
     "failed": "Couldn't delete the group. Please try again."
   },
+  "move": {
+    "label": "Move to",
+    "remove": "Remove from group",
+    "moved": "{{category}} moved to {{group}}",
+    "removed": "{{category}} is in no group now",
+    "gone": "The group or category was changed by someone else — the list was refreshed",
+    "failed": "Couldn't move the category. Please try again."
+  },
   "errors": {
     "duplicate": "A group with this name already exists",
     "gone": "The group was already deleted — the list was refreshed",

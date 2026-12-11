@@ -84,4 +84,31 @@ describe('categoryGroupsApi changes', () => {
     await categoryGroupsApi.remove('hh-1', 'g1');
     expect(mock.history.delete).toHaveLength(1);
   });
+
+  it('assignCategories PUTs the categories', async () => {
+    mock.onPut('/households/hh-1/category-groups/g1/categories').reply(200, {});
+    await categoryGroupsApi.assignCategories('hh-1', 'g1', {
+      category_ids: ['c1'],
+    });
+    expect(mock.history.put.map((r) => r.data as unknown)).toEqual([
+      JSON.stringify({ category_ids: ['c1'] }),
+    ]);
+  });
+
+  it('assignCategories PUTs the limits to replace', async () => {
+    mock.onPut('/households/hh-1/category-groups/g1/categories').reply(200, {});
+    const body = { category_ids: ['c1'], replace_limit_ids: ['l1', 'l2'] };
+    await categoryGroupsApi.assignCategories('hh-1', 'g1', body);
+    expect(mock.history.put.map((r) => r.data as unknown)).toEqual([
+      JSON.stringify(body),
+    ]);
+  });
+
+  it('removeCategory DELETEs the category from the group', async () => {
+    mock
+      .onDelete('/households/hh-1/category-groups/g1/categories/c1')
+      .reply(204);
+    await categoryGroupsApi.removeCategory('hh-1', 'g1', 'c1');
+    expect(mock.history.delete).toHaveLength(1);
+  });
 });

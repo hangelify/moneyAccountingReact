@@ -7,6 +7,8 @@ interface CategoryGroupCardProps {
   categories: CategoryRef[];
   /** Right of the count, e.g. the menu of the group. */
   actions?: ReactNode;
+  /** At the right end of a category's row, e.g. its menu. */
+  renderActions?: (category: CategoryRef) => ReactNode;
 }
 
 /** A group (or "No group") with the categories in it. */
@@ -14,6 +16,7 @@ export function CategoryGroupCard({
   title,
   categories,
   actions,
+  renderActions,
 }: CategoryGroupCardProps): ReactElement {
   const { t } = useTranslation('categoryGroups');
   const titleId = useId();
@@ -42,9 +45,10 @@ export function CategoryGroupCard({
           {categories.map((category) => (
             <li
               key={category.id}
-              className="break-words border-b py-2 text-sm last:border-b-0"
+              className="flex min-h-10 items-center justify-between gap-3 break-words border-b text-sm last:border-b-0"
             >
-              {category.name}
+              <span className="min-w-0 py-2">{category.name}</span>
+              {renderActions?.(category)}
             </li>
           ))}
         </ul>
