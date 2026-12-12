@@ -4,16 +4,14 @@ import { useTranslation } from 'react-i18next';
 import { DecimalInput } from '@/components/common/DecimalInput';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { CategoryPicker } from '@/components/categories/CategoryPicker';
 import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
 } from '@/components/ui/tooltip';
 import type { BillEditItem } from '@/types/bills';
-import { LineGroupChip } from '@/components/categories/LineGroupChip';
 import { UnitSelect } from './UnitSelect';
-import { useLineGroup } from './useLineGroup';
+import { LineCategoryField } from './LineCategoryField';
 
 interface BillItemCardProps {
   item: BillEditItem;
@@ -29,7 +27,6 @@ export function BillItemCard({
   onDelete,
 }: BillItemCardProps): ReactElement {
   const { t } = useTranslation('bills');
-  const lineGroup = useLineGroup(item, onChange);
   const cols = t('review.items.columns', { returnObjects: true }) as Record<
     string,
     string
@@ -115,21 +112,11 @@ export function BillItemCard({
           )}
         <div className="flex-1">
           <Label htmlFor={`item-${index}-cat`}>{cols.category}</Label>
-          <CategoryPicker
+          <LineCategoryField
             id={`item-${index}-cat`}
-            aria-label={cols.category}
-            value={{
-              category: item.category,
-              sub_category: item.sub_category,
-            }}
-            onChange={lineGroup.onCategory}
-          />
-          <LineGroupChip
-            group={item.group}
-            lineName={item.name}
-            groups={lineGroup.groups}
-            onMove={lineGroup.onMove}
-            onReset={lineGroup.onReset}
+            ariaLabel={cols.category}
+            item={item}
+            onChange={onChange}
           />
         </div>
         {item.category_reasoning && (

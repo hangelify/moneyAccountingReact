@@ -4,7 +4,6 @@ import { useTranslation } from 'react-i18next';
 import { DecimalInput } from '@/components/common/DecimalInput';
 import { Input } from '@/components/ui/input';
 import { TableCell, TableRow } from '@/components/ui/table';
-import { CategoryPicker } from '@/components/categories/CategoryPicker';
 import { OverflowTooltip } from '@/components/common/OverflowTooltip';
 import {
   Tooltip,
@@ -12,9 +11,8 @@ import {
   TooltipTrigger,
 } from '@/components/ui/tooltip';
 import type { BillEditItem } from '@/types/bills';
-import { LineGroupChip } from '@/components/categories/LineGroupChip';
 import { UnitSelect } from './UnitSelect';
-import { useLineGroup } from './useLineGroup';
+import { LineCategoryField } from './LineCategoryField';
 
 interface BillItemRowProps {
   item: BillEditItem;
@@ -30,7 +28,6 @@ export function BillItemRow({
   onDelete,
 }: BillItemRowProps): ReactElement {
   const { t } = useTranslation('bills');
-  const lineGroup = useLineGroup(item, onChange);
   const cols = t('review.items.columns', { returnObjects: true }) as Record<
     string,
     string
@@ -96,21 +93,11 @@ export function BillItemRow({
               />
             )}
           <div className="min-w-0 flex-1">
-            <CategoryPicker
+            <LineCategoryField
               overflowTooltip
-              aria-label={cols.category}
-              value={{
-                category: item.category,
-                sub_category: item.sub_category,
-              }}
-              onChange={lineGroup.onCategory}
-            />
-            <LineGroupChip
-              group={item.group}
-              lineName={item.name}
-              groups={lineGroup.groups}
-              onMove={lineGroup.onMove}
-              onReset={lineGroup.onReset}
+              ariaLabel={cols.category}
+              item={item}
+              onChange={onChange}
             />
           </div>
           {item.category_reasoning && (

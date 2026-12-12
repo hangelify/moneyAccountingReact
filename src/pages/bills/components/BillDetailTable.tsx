@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import type { BillDetailResponseDto } from '@/types/bills';
 import { HouseholdTotal } from './HouseholdTotal';
 import { formatLineCategory } from '@/lib/lineCategory';
+import { lineGroupText } from '@/components/categories/lineGroupText';
 import {
   Table,
   TableBody,
@@ -104,6 +105,11 @@ export function BillDetailTable({ bill }: BillDetailTableProps): ReactElement {
                   <TableCell>
                     {formatLineCategory(item) ??
                       t('confirmed.detail.uncategorized')}
+                    {item.group && (
+                      <span className="block text-xs text-muted-foreground">
+                        {lineGroupText(item.group, t)}
+                      </span>
+                    )}
                   </TableCell>
                   <TableCell>{item.product_count}</TableCell>
                   <TableCell>{item.product_weight ?? '—'}</TableCell>

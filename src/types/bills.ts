@@ -1,8 +1,6 @@
 import type { Currency } from '@/const/currency';
 import type { LineGroup } from './categoryGroups';
 
-export type { LineGroup };
-
 type BillUnit = 'kg' | 'g' | 'l' | 'ml' | 'piece';
 
 export interface SubCategoryRef {

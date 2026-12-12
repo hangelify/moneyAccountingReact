@@ -153,3 +153,42 @@ describe('BillDetailTable household currency', () => {
     expect(screen.getByText('Not converted yet.')).toBeInTheDocument();
   });
 });
+
+describe('BillDetailTable — group', () => {
+  const withGroups = (
+    groups: BillDetailResponseDto['items'][number]['group'][]
+  ): BillDetailResponseDto => ({
+    ...bill,
+    items: bill.items.map((item, i) => ({ ...item, group: groups[i] ?? null })),
+  });
+
+  const categoryCell = (row: number): HTMLElement | undefined =>
+    within(bodyRows()[row] ?? document.body).getAllByRole('cell')[2];
+
+  it('shows the group under the category', () => {
+    render(
+      wrap(
+        <BillDetailTable
+          bill={withGroups([{ id: 'g1', name: 'Food', manual: false }])}
+        />
+      )
+    );
+    expect(categoryCell(0)).toHaveTextContent('Dairy › milkFood');
+  });
+
+  it('marks a manual group', () => {
+    render(
+      wrap(
+        <BillDetailTable
+          bill={withGroups([{ id: 'g2', name: 'Pets', manual: true }])}
+        />
+      )
+    );
+    expect(categoryCell(0)).toHaveTextContent('Pets · manually');
+  });
+
+  it('shows nothing for a line without group', () => {
+    render(wrap(<BillDetailTable bill={withGroups([])} />));
+    expect(categoryCell(0)).toHaveTextContent(/^Dairy › milk$/);
+  });
+});
