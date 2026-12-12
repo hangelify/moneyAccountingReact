@@ -5,13 +5,14 @@ import type {
   CategoryLimit,
   CreateCategoryLimitRequest,
   GroupLimit,
+  LimitTarget,
   SpendingLimit,
   UpdateCategoryLimitRequest,
 } from '@/types/categoryLimits';
 import type {
   CarryOverRequest,
   LimitReport,
-  LimitReportCategory,
+  LimitReportLimit,
   LimitReportParams,
 } from '@/types/limitReport';
 
@@ -66,14 +67,18 @@ export const categoryLimitsApi = {
   },
 
   /** Marks a period "don't carry over" (or clears the mark); returns the
-   *  category for the next period. */
+   *  category's or group's row for the next period. */
   setCarryOver: async (
     hid: string,
-    categoryId: string,
+    target: Pick<LimitTarget, 'type' | 'id'>,
     body: CarryOverRequest
-  ): Promise<LimitReportCategory> => {
-    const { data } = await apiClient.put<LimitReportCategory>(
-      householdPath(hid, CATEGORY_LIMITS_ENDPOINTS.CARRY_OVER(categoryId)),
+  ): Promise<LimitReportLimit> => {
+    const path =
+      target.type === 'group'
+        ? CATEGORY_LIMITS_ENDPOINTS.GROUP_CARRY_OVER(target.id)
+        : CATEGORY_LIMITS_ENDPOINTS.CARRY_OVER(target.id);
+    const { data } = await apiClient.put<LimitReportLimit>(
+      householdPath(hid, path),
       body
     );
     return data;

@@ -20,10 +20,7 @@ import type {
   SpendingLimit,
   UpdateCategoryLimitRequest,
 } from '@/types/categoryLimits';
-import type {
-  CarryOverRequest,
-  LimitReportCategory,
-} from '@/types/limitReport';
+import type { CarryOverRequest, LimitReportLimit } from '@/types/limitReport';
 import { limitReportKey } from './useLimitReport';
 
 /** Cache key of a household's limits (the report has its own key). */
@@ -184,7 +181,7 @@ export function useRemoveLimit(
 }
 
 export interface SetCarryOverVars {
-  categoryId: string;
+  target: Pick<LimitTarget, 'type' | 'id'>;
   body: CarryOverRequest;
   /** formatPeriod(...) of the marked period's `carries_to`, for the toast. */
   nextLabel: string;
@@ -196,12 +193,12 @@ export interface SetCarryOverVars {
  *  recomputes the whole chain, so the report is always refetched. */
 export function useSetCarryOver(
   hid: string
-): UseMutationResult<LimitReportCategory, unknown, SetCarryOverVars> {
+): UseMutationResult<LimitReportLimit, unknown, SetCarryOverVars> {
   const { t, i18n } = useTranslation('limits');
   const client = useQueryClient();
-  return useMutation<LimitReportCategory, unknown, SetCarryOverVars>({
-    mutationFn: ({ categoryId, body }) =>
-      categoryLimitsApi.setCarryOver(hid, categoryId, body),
+  return useMutation<LimitReportLimit, unknown, SetCarryOverVars>({
+    mutationFn: ({ target, body }) =>
+      categoryLimitsApi.setCarryOver(hid, target, body),
     onSuccess: (next, { nextLabel, currency }) => {
       toast({
         title:

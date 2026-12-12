@@ -67,6 +67,7 @@ const cat = (
   unconverted_lines: 0,
   carries_to: null,
   carried_from: null,
+  target: { type: 'category', id, name: id },
   ...fig(over),
 });
 

@@ -37,13 +37,15 @@ export function useCarryOverLine(
         nextLabel={nextLabel}
         currency={report.currency}
         pending={
-          carry.isPending && carry.variables.categoryId === c.category_id
+          carry.isPending &&
+          carry.variables.target.type === c.target.type &&
+          carry.variables.target.id === c.target.id
         }
         onToggle={(carryOver) => {
           // CarryOverLine offers no toggle without a next period.
           if (nextLabel === null) return;
           carry.mutate({
-            categoryId: c.category_id,
+            target: c.target,
             body: {
               period_type: type,
               period_start: report.start,
