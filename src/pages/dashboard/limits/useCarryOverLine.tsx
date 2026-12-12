@@ -6,16 +6,17 @@ import {
   periodTiming,
   todayUtcIsoDate,
 } from '@/lib/limitPeriods';
-import type { LimitReport, LimitReportCategory } from '@/types/limitReport';
+import type { LimitReport } from '@/types/limitReport';
 import { CarryOverLine } from './CarryOverLine';
+import type { ReportLimitRow } from './reportRows';
 
-/** Builds the carry-over line (with its mutation) for a report's categories;
+/** Builds the carry-over line (with its mutation) for a report's rows;
  *  null in future periods, which the server refuses to mark. The next period
  *  comes from the server (`carries_to`) and may be of another type. */
 export function useCarryOverLine(
   report: LimitReport,
   hid: string
-): (c: LimitReportCategory) => ReactElement | null {
+): (c: ReportLimitRow) => ReactElement | null {
   const { i18n } = useTranslation('limits');
   const carry = useSetCarryOver(hid);
   const type = report.period_type;
@@ -30,7 +31,7 @@ export function useCarryOverLine(
         : formatPeriod(next.period_type, next.period_start, i18n.language);
     return (
       <CarryOverLine
-        categoryName={c.category_name}
+        categoryName={c.target.name}
         remaining={c.remaining}
         carryOver={c.carry_over}
         timing={timing}
@@ -45,7 +46,7 @@ export function useCarryOverLine(
           // CarryOverLine offers no toggle without a next period.
           if (nextLabel === null) return;
           carry.mutate({
-            target: c.target,
+            target: { type: c.target.type, id: c.target.id },
             body: {
               period_type: type,
               period_start: report.start,

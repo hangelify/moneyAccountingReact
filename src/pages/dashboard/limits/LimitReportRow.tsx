@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom';
 import { formatAmount, formatSignedAmount } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import type { LimitReportFigures } from '@/types/limitReport';
+import { LimitBar } from './LimitBar';
 import { barPercent, limitLevel } from './limitLevel';
 
 interface LimitReportRowProps {
@@ -19,6 +20,10 @@ interface LimitReportRowProps {
   carryIncomplete?: boolean;
   /** The period the carry-over came from, when it is of another type. */
   carriedFromLabel?: string | undefined;
+  /** Next to the name, e.g. a group's expand button. */
+  nameAddon?: ReactNode;
+  /** After the notes, before the footer, e.g. a group's breakdown. */
+  details?: ReactNode;
   /** Rendered last, e.g. the carry-over line. */
   footer?: ReactNode;
   /** The summary row: bold name, top border. */
@@ -27,51 +32,13 @@ interface LimitReportRowProps {
   href?: string | undefined;
 }
 
-const FILL = {
-  ok: 'bg-success',
-  warning: 'bg-warning',
-  over: 'bg-destructive',
-} as const;
-
-interface LimitBarProps {
-  name: string;
-  level: keyof typeof FILL;
-  fill: number;
-  now: number | undefined;
-  valueText: string;
-}
-
-function LimitBar({
-  name,
-  level,
-  fill,
-  now,
-  valueText,
-}: LimitBarProps): ReactElement {
-  return (
-    <div
-      role="progressbar"
-      aria-label={name}
-      aria-valuemin={0}
-      aria-valuemax={100}
-      aria-valuenow={now}
-      aria-valuetext={valueText}
-      className="h-2 w-full overflow-hidden rounded-full bg-muted"
-    >
-      <div
-        className={cn('h-full rounded-full', FILL[level])}
-        style={{ width: `${String(fill)}%` }}
-      />
-    </div>
-  );
-}
-
 interface RowHeaderProps {
   name: string;
   archived: boolean;
   total: boolean;
   percentText: string | null;
   href: string | undefined;
+  addon: ReactNode;
 }
 
 function RowHeader({
@@ -80,6 +47,7 @@ function RowHeader({
   total,
   percentText,
   href,
+  addon,
 }: RowHeaderProps): ReactElement {
   const { t } = useTranslation('limits');
   const nameClass = cn('truncate', total && 'font-bold');
@@ -99,6 +67,7 @@ function RowHeader({
         ) : (
           <span className={nameClass}>{name}</span>
         )}
+        {addon}
         {archived && (
           <span className="shrink-0 rounded bg-muted px-1.5 py-0.5 text-xs text-muted-foreground">
             {t('row.archived')}
@@ -174,7 +143,30 @@ function RowNotes({
   );
 }
 
-/** One category (or the total): spent against the limit, with a progress bar. */
+/** "Spent X of Y" (or "Spent X") and how much is left or over. */
+function SpentLine({
+  spent,
+  limit,
+  state,
+}: {
+  spent: string;
+  limit: string | null;
+  state: string | null;
+}): ReactElement {
+  const { t } = useTranslation('limits');
+  return (
+    <div className="flex justify-between gap-3 text-sm text-muted-foreground">
+      <span>
+        {limit === null
+          ? t('report.spent', { amount: spent })
+          : t('report.spentOf', { spent, limit })}
+      </span>
+      {state && <span>{state}</span>}
+    </div>
+  );
+}
+
+/** One limit (or the total): spent against the limit, with a progress bar. */
 export function LimitReportRow({
   name,
   figures,
@@ -184,6 +176,8 @@ export function LimitReportRow({
   unconvertedLines = 0,
   carryIncomplete = false,
   carriedFromLabel,
+  nameAddon,
+  details,
   footer,
   total = false,
   href,
@@ -224,6 +218,7 @@ export function LimitReportRow({
         total={total}
         percentText={percentText}
         href={href}
+        addon={nameAddon}
       />
 
       {showBar && (
@@ -236,17 +231,11 @@ export function LimitReportRow({
         />
       )}
 
-      <div className="flex justify-between gap-3 text-sm text-muted-foreground">
-        <span>
-          {showBar && figures.limit !== null
-            ? t('report.spentOf', {
-                spent: money(figures.spent),
-                limit: money(figures.limit),
-              })
-            : t('report.spent', { amount: money(figures.spent) })}
-        </span>
-        {state && <span>{state}</span>}
-      </div>
+      <SpentLine
+        spent={money(figures.spent)}
+        limit={showBar && figures.limit !== null ? money(figures.limit) : null}
+        state={state}
+      />
 
       <RowNotes
         noRate={noRate}
@@ -257,6 +246,7 @@ export function LimitReportRow({
         currency={currency}
         money={money}
       />
+      {details}
       {footer}
     </div>
   );

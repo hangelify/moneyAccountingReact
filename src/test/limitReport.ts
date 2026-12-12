@@ -24,7 +24,11 @@ export const makeReportCategory = (
   carried_in: 0,
   carries_to: { period_type: 'MONTHLY', period_start: '2026-12-01' },
   carried_from: null,
-  target: { type: 'category', id: 'c-food', name: 'Food' },
+  target: {
+    type: 'category',
+    id: o.category_id ?? 'c-food',
+    name: o.category_name ?? 'Food',
+  },
   ...o,
 });
 

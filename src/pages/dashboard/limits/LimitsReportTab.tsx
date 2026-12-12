@@ -6,27 +6,27 @@ import { ApiError } from '@/auth/apiError';
 import { isHouseholdForbidden } from '@/auth/isHouseholdForbidden';
 import { Button } from '@/components/ui/button';
 import { useActiveHouseholdId } from '@/contexts/HouseholdContext';
+import { useCategoryGroupsQuery } from '@/hooks/useCategoryGroups';
 import { useCategoryLimitsQuery } from '@/hooks/useCategoryLimits';
 import { useLimitReport } from '@/hooks/useLimitReport';
 import {
   clampLimitPeriodStart,
   formatPeriod,
   limitPeriodStart,
+  periodTiming,
   todayUtcIsoDate,
   type LimitPeriodType,
 } from '@/lib/limitPeriods';
 import { cn } from '@/lib/utils';
-import type { LimitReport, LimitReportCategory } from '@/types/limitReport';
+import type { LimitReport } from '@/types/limitReport';
 import { UnconvertedNote } from '../components/UnconvertedNote';
-import { billsLinkForCategory } from './billsLink';
 import { useCarryOverLine } from './useCarryOverLine';
 import { LimitPeriodControls } from './LimitPeriodControls';
-import { LimitReportRow } from './LimitReportRow';
+import { ReportLimitItem } from './ReportLimitItem';
 import { ReportSkeleton } from './ReportSkeleton';
 import { OtherSpending } from './OtherSpending';
 import { ReportTotal } from './ReportTotal';
-import { sortReportRows } from './limitLevel';
-import { toReportRows } from './reportRows';
+import { toReportRows, type ReportLimitRow } from './reportRows';
 import {
   defaultLimitType,
   parseLimitReportSearchParams,
@@ -153,9 +153,20 @@ function ReportBody({
 }: ReportBodyProps): ReactElement {
   const carryLine = useCarryOverLine(report, hid);
   const { i18n } = useTranslation('limits');
+  const rows = toReportRows(report);
+  const hasGroups = rows.some((r) => r.target.type === 'group');
+  // Only to mark lines moved to a group by hand; the report does not wait.
+  const groupList = useCategoryGroupsQuery(hid, hasGroups).data;
+  const membersOf = (groupId: string): ReadonlySet<string> | null => {
+    const group = groupList?.groups.find((g) => g.id === groupId);
+    return group ? new Set(group.categories.map((c) => c.id)) : null;
+  };
+  const past =
+    periodTiming(report.period_type, report.start, todayUtcIsoDate()).kind ===
+    'past';
   // Same-type carry-over keeps the plain breakdown (HAN-148).
-  const carriedFromLabel = (c: LimitReportCategory): string | undefined => {
-    const from = c.carried_from;
+  const carriedFromLabel = (r: ReportLimitRow): string | undefined => {
+    const from = r.carried_from;
     if (from === null || from.period_type === report.period_type) {
       return undefined;
     }
@@ -170,32 +181,24 @@ function ReportBody({
       )}
     >
       {failed && <ErrorBox onRetry={onRetry} banner />}
-      {report.categories.length === 0 ? (
+      {rows.length === 0 ? (
         <Empty hid={hid} text={emptyText} />
       ) : (
         <>
-          {sortReportRows(report.categories).map((c) => (
-            <LimitReportRow
-              key={c.limit_id}
-              name={c.category_name}
-              figures={c}
-              currency={report.currency}
-              archived={c.category_archived}
-              {...(c.limit === null && {
-                noRate: { amount: c.limit_amount, currency: c.limit_currency },
-              })}
-              unconvertedLines={c.unconverted_lines}
-              carryIncomplete={c.carry_incomplete}
-              carriedFromLabel={carriedFromLabel(c)}
-              footer={carryLine(c)}
-              href={billsLinkForCategory(
-                c.category_id,
-                report.start,
-                report.end
-              )}
+          {rows.map((r) => (
+            <ReportLimitItem
+              key={r.limit_id}
+              row={r}
+              report={report}
+              members={
+                r.target.type === 'group' ? membersOf(r.target.id) : null
+              }
+              past={past}
+              carryLine={carryLine}
+              carriedFromLabel={carriedFromLabel(r)}
             />
           ))}
-          <ReportTotal report={report} rows={toReportRows(report)} />
+          <ReportTotal report={report} rows={rows} />
         </>
       )}
       {report.other_spent > 0 && <OtherSpending report={report} />}

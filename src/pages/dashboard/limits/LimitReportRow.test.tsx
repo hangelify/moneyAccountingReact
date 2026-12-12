@@ -16,6 +16,31 @@ const figures = (o: Partial<LimitReportFigures>): LimitReportFigures => ({
 });
 
 describe('LimitReportRow', () => {
+  it('renders nameAddon next to the name and details before the footer', () => {
+    render(
+      <LimitReportRow
+        name="Groceries"
+        currency="EUR"
+        figures={figures({})}
+        nameAddon={<button type="button">addon</button>}
+        details={<p>details</p>}
+        footer={<p>footer</p>}
+      />
+    );
+    const name = screen.getByText('Groceries');
+    expect(name.parentElement).toContainElement(screen.getByText('addon'));
+    const details = screen.getByText('details');
+    expect(
+      details.compareDocumentPosition(screen.getByText('footer')) &
+        Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
+    expect(
+      screen
+        .getByText('Spent €40.00 of €100.00')
+        .compareDocumentPosition(details) & Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
+  });
+
   it('names the source of a carry-over', () => {
     render(
       <LimitReportRow
