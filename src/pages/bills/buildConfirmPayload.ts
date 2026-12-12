@@ -79,7 +79,10 @@ export function toConfirmItem(item: BillEditItem): ConfirmBillItem {
 }
 
 function toCreateItem(item: BillEditItem): CreateBillItem {
-  if (!item.sub_category && !item.category) throw new Error('uncategorised');
+  // Only a manual group reaches the server (see groupField).
+  if (!item.sub_category && !item.category && !item.group?.manual) {
+    throw new Error('uncategorised');
+  }
   return {
     ...categoryFields(item),
     ...groupField(item),

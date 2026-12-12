@@ -14,7 +14,8 @@ export function groupOfCategory(
 
 /**
  * The patch for a newly picked category: a non-manual group follows it, a
- * manual one stays. Groups not loaded yet (`list` undefined) leave the group.
+ * manual one stays. Groups not loaded yet (`list` undefined) leave the group,
+ * unless the category is cleared: a non-manual group needs a category.
  */
 export function categoryPatch(
   item: Pick<BillEditItem, 'group'>,
@@ -26,7 +27,9 @@ export function categoryPatch(
     category_confidence: 1,
     category_reasoning: undefined,
   };
-  if (!list || item.group?.manual) return patch;
+  if (item.group?.manual) return patch;
+  if (!list)
+    return next.category || !item.group ? patch : { ...patch, group: null };
   const group = next.category ? groupOfCategory(list, next.category.id) : null;
   return group?.id === item.group?.id ? patch : { ...patch, group };
 }

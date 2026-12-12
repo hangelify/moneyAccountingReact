@@ -188,6 +188,41 @@ describe('isEditsValid', () => {
     expect(isEditsValid(edits)).toBe(true);
   });
 
+  it('accepts a new line with only a group', () => {
+    const edits = billToEdits(makeBill());
+    const line = {
+      name: '',
+      quantity: 1,
+      unit: 'piece' as const,
+      weight_kg: null,
+      price_per_kg: null,
+      final_price: 1.5,
+      sub_category: null,
+      category: null,
+      group: { id: 'g2', name: 'Pets', manual: true },
+      category_confidence: 1,
+    };
+    expect(isEditsValid({ ...edits, items: [...edits.items, line] })).toBe(
+      true
+    );
+    expect(
+      isEditsValid({
+        ...edits,
+        items: [...edits.items, { ...line, group: null }],
+      })
+    ).toBe(false);
+    // Only a manual group reaches the server, so a non-manual one is no help.
+    expect(
+      isEditsValid({
+        ...edits,
+        items: [
+          ...edits.items,
+          { ...line, group: { id: 'g1', name: 'Food', manual: false } },
+        ],
+      })
+    ).toBe(false);
+  });
+
   it('accepts a new line with only a category', () => {
     const edits = billToEdits(makeBill());
     edits.items = [

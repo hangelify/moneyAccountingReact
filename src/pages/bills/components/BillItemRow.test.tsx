@@ -261,6 +261,27 @@ describe('BillItemRow — group', () => {
     mock.restore();
   });
 
+  const categoryBox = async (): Promise<HTMLElement> => {
+    const box = screen.getByRole('combobox', { name: /category/i });
+    await waitFor(() => expect(box).toBeEnabled());
+    return box;
+  };
+
+  it('says No category for a group-only line', async () => {
+    renderRow(makeItem({ group: { id: 'g2', name: 'Pets', manual: true } }));
+    expect(await categoryBox()).toHaveTextContent('No category');
+  });
+
+  it('keeps the placeholder for a non-manual group without a category', async () => {
+    renderRow(makeItem({ group: { id: 'g1', name: 'Food', manual: false } }));
+    expect(await categoryBox()).toHaveTextContent(/^—$/);
+  });
+
+  it('keeps the placeholder for an empty line', async () => {
+    renderRow(makeItem());
+    expect(await categoryBox()).toHaveTextContent(/^—$/);
+  });
+
   it('moves the line to a group', async () => {
     const onChange = vi.fn();
     renderRow(makeItem(), onChange);

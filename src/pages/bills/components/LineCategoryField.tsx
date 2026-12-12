@@ -1,4 +1,5 @@
 import type { ReactElement } from 'react';
+import { useTranslation } from 'react-i18next';
 import { CategoryPicker } from '@/components/categories/CategoryPicker';
 import { LineGroupChip } from '@/components/categories/LineGroupChip';
 import type { BillEditItem } from '@/types/bills';
@@ -20,12 +21,16 @@ export function LineCategoryField({
   id,
   overflowTooltip = false,
 }: LineCategoryFieldProps): ReactElement {
+  const { t } = useTranslation('bills');
   const lineGroup = useLineGroup(item, onChange);
   return (
     <>
       <CategoryPicker
         {...(id ? { id } : {})}
         overflowTooltip={overflowTooltip}
+        {...(item.group?.manual
+          ? { emptyLabel: t('review.items.categoryNone') }
+          : {})}
         {...(ariaLabel ? { 'aria-label': ariaLabel } : {})}
         value={{ category: item.category, sub_category: item.sub_category }}
         onChange={lineGroup.onCategory}
@@ -34,6 +39,7 @@ export function LineCategoryField({
         group={item.group}
         lineName={item.name}
         groups={lineGroup.groups}
+        hasCategory={Boolean(item.category ?? item.sub_category)}
         onMove={lineGroup.onMove}
         onReset={lineGroup.onReset}
       />

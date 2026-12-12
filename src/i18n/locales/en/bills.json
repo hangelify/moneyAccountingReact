@@ -31,7 +31,7 @@
     "otherHousehold": "This draft belongs to {{name}}. Switch to that budget to save it.",
     "otherHouseholdUnknown": "This draft belongs to a budget you can no longer access.",
     "saved": "Bill saved",
-    "categoriseAll": "Pick a category for every line before saving.",
+    "categoriseAll": "Pick a category or a group for every line before saving.",
     "marketNotSaved": "The shop name can't be saved for this bill.",
     "draftGone": "This draft no longer exists.",
     "alreadyConfirmed": "This bill was already confirmed.",
@@ -81,7 +81,9 @@
         "manual": "{{name}} · manually",
         "label": "Group of {{name}}",
         "moveTo": "Move to group",
-        "reset": "Use the category's group"
+        "reset": "Use the category's group",
+        "limitHint": "Counts toward the {{name}} limit, not the category's.",
+        "limitHintNoCategory": "Counts toward the {{name}} limit."
       }
     },
     "discardTitle": "Discard this bill?",

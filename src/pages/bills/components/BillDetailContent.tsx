@@ -10,6 +10,10 @@ import { BillDescription } from './BillDescription';
 import { SavedBillTotalsBanner } from './BillTotalsBanner';
 import { HouseholdTotal } from './HouseholdTotal';
 import { formatLineCategory } from '@/lib/lineCategory';
+import {
+  formatLineLabel,
+  lineGroupText,
+} from '@/components/categories/lineGroupText';
 
 export interface BillDetailContentProps {
   id: string;
@@ -136,9 +140,14 @@ function BillDetailSummary({
               >
                 <div className="flex flex-col">
                   <span>
-                    {formatLineCategory(item) ??
+                    {formatLineLabel(item, t) ??
                       t('confirmed.detail.uncategorized')}
                   </span>
+                  {formatLineCategory(item) && item.group && (
+                    <span className="text-xs text-muted-foreground">
+                      {lineGroupText(item.group, t)}
+                    </span>
+                  )}
                   {item.product_weight != null && (
                     <span className="text-xs text-muted-foreground">
                       {t('confirmed.detail.weight', {
