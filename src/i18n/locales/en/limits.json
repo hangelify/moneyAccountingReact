@@ -23,8 +23,8 @@
     "carryBreaks": "The balance won't carry over: the periods overlap."
   },
   "errors": {
-    "exists": "This category already has a limit — the list was refreshed.",
-    "gone": "The category was deleted or the limit no longer exists — the list was refreshed.",
+    "exists": "This category or group already has a limit — the list was refreshed.",
+    "gone": "The category or group was deleted or the limit no longer exists — the list was refreshed.",
     "saveFailed": "Could not save the limit. Please try again."
   },
   "per": {
@@ -61,6 +61,10 @@
     "currency": "Budget currency: {{currency}}",
     "loadFailed": "Couldn't load limits",
     "empty": "This budget has no categories"
+  },
+  "section": {
+    "ungrouped": "No group",
+    "deleted": "Deleted categories"
   },
   "report": {
     "spentOf": "Spent {{spent}} of {{limit}}",

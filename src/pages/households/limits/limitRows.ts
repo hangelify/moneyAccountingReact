@@ -1,13 +1,18 @@
-import type { CategoryLimit } from '@/types/categoryLimits';
-import type { CategoryResponse } from '@/types/categories';
+import { targetKey, targetOf } from '@/lib/limitTarget';
+import type { CategoryGroupList } from '@/types/categoryGroups';
+import type {
+  CategoryLimit,
+  GroupLimit,
+  LimitTarget,
+  SpendingLimit,
+} from '@/types/categoryLimits';
 import { buildLimitHistory, type HistoryEntry } from './limitHistory';
 
 type LimitRowState = 'none' | 'active' | 'ending' | 'archived';
 
 export interface LimitRowModel {
-  categoryId: string;
-  name: string;
-  limit: CategoryLimit | null;
+  target: LimitTarget;
+  limit: SpendingLimit | null;
   state: LimitRowState;
   /** The limit is kept in another currency than the budget's. */
   otherCurrency: boolean;
@@ -15,73 +20,157 @@ export interface LimitRowModel {
   history: HistoryEntry[];
 }
 
-const GROUP: Record<LimitRowState, number> = {
+export type LimitSection =
+  | { kind: 'group'; group: LimitRowModel; rows: LimitRowModel[] }
+  | { kind: 'ungrouped'; rows: LimitRowModel[] }
+  | { kind: 'deleted'; rows: LimitRowModel[] };
+
+const ORDER: Record<LimitRowState, number> = {
   active: 0,
   ending: 0,
   none: 1,
   archived: 2,
 };
 
-function stateOf(limit: CategoryLimit | null): LimitRowState {
+function stateOf(limit: SpendingLimit | null): LimitRowState {
   if (limit === null) return 'none';
   if (limit.category_archived) return 'archived';
   return limit.effective_to === null ? 'active' : 'ending';
 }
 
-/**
- * One row per category of the budget, plus rows for limits of deleted
- * categories that are still in force, plus (when `history` is given) rows for
- * deleted categories known only from their past limits. Limited first, then
- * unlimited, then archived; by name inside each group.
- */
-export function buildLimitRows(
-  categories: CategoryResponse[],
-  limits: CategoryLimit[],
-  householdCurrency: string,
-  history: CategoryLimit[] = []
-): LimitRowModel[] {
-  const byCategory = new Map(limits.map((l) => [l.category_id, l]));
-  const historyByCategory = buildLimitHistory(history);
-  const row = (
-    categoryId: string,
-    name: string,
-    limit: CategoryLimit | null,
-    state: LimitRowState = stateOf(limit)
-  ): LimitRowModel => ({
-    categoryId,
-    name,
-    limit,
-    state,
-    otherCurrency: limit !== null && limit.currency !== householdCurrency,
-    history: historyByCategory.get(categoryId) ?? [],
-  });
-  const known = new Set(categories.map((c) => c.id));
+const byName = (a: string, b: string): number =>
+  a.localeCompare(b, undefined, { sensitivity: 'base' });
 
-  const latestName = new Map<string, { from: string; name: string }>();
+const byStateAndName = (a: LimitRowModel, b: LimitRowModel): number =>
+  ORDER[a.state] - ORDER[b.state] || byName(a.target.name, b.target.name);
+
+/** The name of each category known only from past limits: its latest one. */
+function latestNames(history: SpendingLimit[]): Map<string, string> {
+  const latest = new Map<string, { from: string; name: string }>();
   for (const v of history) {
-    const seen = latestName.get(v.category_id);
+    if (v.category_id === null) continue;
+    const seen = latest.get(v.category_id);
     if (!seen || v.effective_from > seen.from) {
-      latestName.set(v.category_id, {
+      latest.set(v.category_id, {
         from: v.effective_from,
         name: v.category_name,
       });
     }
   }
+  return new Map([...latest].map(([id, { name }]) => [id, name]));
+}
 
-  const rows = [
-    ...categories.map((c) => row(c.id, c.name, byCategory.get(c.id) ?? null)),
-    ...limits
+type RowBuilder = (
+  target: LimitTarget,
+  limit: SpendingLimit | null,
+  state?: LimitRowState
+) => LimitRowModel;
+
+/** Rows of the categories that are in no group and not ungrouped: deleted
+ *  ones with a limit in force, or known only from past limits. */
+function deletedRows(
+  groups: CategoryGroupList,
+  limits: SpendingLimit[],
+  history: SpendingLimit[],
+  row: RowBuilder
+): LimitRowModel[] {
+  const known = new Set([
+    ...groups.groups.flatMap((g) => g.categories.map((c) => c.id)),
+    ...groups.ungrouped.map((c) => c.id),
+  ]);
+  const current = limits.filter(
+    (l): l is CategoryLimit => l.category_id !== null
+  );
+  const withLimit = new Set(current.map((l) => l.category_id));
+  return [
+    ...current
       .filter((l) => !known.has(l.category_id))
       .map((l) =>
-        row(l.category_id, l.category_name, { ...l, category_archived: true })
+        row(targetOf(l), { ...l, category_archived: true }, 'archived')
       ),
-    ...[...latestName]
-      .filter(([id]) => !known.has(id) && !byCategory.has(id))
-      .map(([id, { name }]) => row(id, name, null, 'archived')),
-  ];
-  return rows.sort(
-    (a, b) =>
-      GROUP[a.state] - GROUP[b.state] ||
-      a.name.localeCompare(b.name, undefined, { sensitivity: 'base' })
+    ...[...latestNames(history)]
+      .filter(([id]) => !known.has(id) && !withLimit.has(id))
+      .map(([id, name]) =>
+        row({ type: 'category', id, name }, null, 'archived')
+      ),
+  ].sort(byStateAndName);
+}
+
+/**
+ * The page's list: each group (its row, then its categories), the categories
+ * in no group, and the deleted categories that still have a limit, current
+ * or past. Limited first, then unlimited; by name inside each.
+ */
+export function buildLimitSections(
+  groups: CategoryGroupList,
+  limits: SpendingLimit[],
+  householdCurrency: string,
+  history: SpendingLimit[] = []
+): LimitSection[] {
+  const byTarget = new Map(limits.map((l) => [targetKey(targetOf(l)), l]));
+  const historyByTarget = buildLimitHistory(history);
+  const row = (
+    target: LimitTarget,
+    limit: SpendingLimit | null,
+    state: LimitRowState = stateOf(limit)
+  ): LimitRowModel => ({
+    target,
+    limit,
+    state,
+    otherCurrency: limit !== null && limit.currency !== householdCurrency,
+    history: historyByTarget.get(targetKey(target)) ?? [],
+  });
+  const categoryRow = ({
+    id,
+    name,
+  }: {
+    id: string;
+    name: string;
+  }): LimitRowModel => {
+    const target: LimitTarget = { type: 'category', id, name };
+    return row(target, byTarget.get(targetKey(target)) ?? null);
+  };
+  const groupRow = (id: string, name: string): LimitRowModel => {
+    const target: LimitTarget = { type: 'group', id, name };
+    return row(target, byTarget.get(targetKey(target)) ?? null);
+  };
+
+  const sections: LimitSection[] = groups.groups.map((g) => ({
+    kind: 'group',
+    group: groupRow(g.id, g.name),
+    rows: g.categories.map(categoryRow).sort(byStateAndName),
+  }));
+
+  const knownGroups = new Set(groups.groups.map((g) => g.id));
+  const strangers = limits.filter(
+    (l): l is GroupLimit =>
+      l.category_id === null && !knownGroups.has(l.target.id)
   );
+  sections.push(
+    ...strangers
+      .map(
+        (l): LimitSection => ({
+          kind: 'group',
+          group: groupRow(l.target.id, l.target.name),
+          rows: [],
+        })
+      )
+      .sort((a, b) =>
+        byName(
+          a.kind === 'group' ? a.group.target.name : '',
+          b.kind === 'group' ? b.group.target.name : ''
+        )
+      )
+  );
+
+  if (groups.ungrouped.length > 0) {
+    sections.push({
+      kind: 'ungrouped',
+      rows: groups.ungrouped.map(categoryRow).sort(byStateAndName),
+    });
+  }
+
+  const deleted = deletedRows(groups, limits, history, row);
+  if (deleted.length > 0) sections.push({ kind: 'deleted', rows: deleted });
+  return sections;
 }

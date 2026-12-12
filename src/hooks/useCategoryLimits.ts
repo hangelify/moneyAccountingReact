@@ -35,13 +35,6 @@ export const categoryLimitsKey = (hid: string) =>
 export const categoryLimitHistoryKey = (hid: string) =>
   [...categoryLimitsKey(hid), 'history'] as const;
 
-export interface SaveCategoryLimitVars {
-  categoryId: string;
-  /** The category has an open limit (`effective_to === null`): PUT, else POST. */
-  hasOpenLimit: boolean;
-  body: UpdateCategoryLimitRequest;
-}
-
 export interface SaveLimitVars {
   target: LimitTarget;
   /** The target has an open limit (`effective_to === null`): PUT, else POST. */
@@ -101,16 +94,6 @@ export function useLimitHistoryQuery(
   });
 }
 
-export function useCategoryLimitHistoryQuery(
-  hid: string
-): UseQueryResult<CategoryLimit[]> {
-  return useQuery({
-    queryKey: categoryLimitHistoryKey(hid),
-    queryFn: () => categoryLimitsApi.history(hid),
-    select: onlyCategories,
-  });
-}
-
 /** Puts the server's answer in place of the target's limit in the list. */
 function storeLimit(
   client: QueryClient,
@@ -150,33 +133,6 @@ export function useRefreshCategoryLimits(
       });
     }
   };
-}
-
-export function useSaveCategoryLimit(
-  hid: string
-): UseMutationResult<CategoryLimit, unknown, SaveCategoryLimitVars> {
-  const client = useQueryClient();
-  return useMutation<CategoryLimit, unknown, SaveCategoryLimitVars>({
-    mutationFn: ({ categoryId, hasOpenLimit, body }) =>
-      hasOpenLimit
-        ? categoryLimitsApi.update(hid, categoryId, body)
-        : categoryLimitsApi.create(hid, { category_id: categoryId, ...body }),
-    onSuccess: (saved) => {
-      storeLimit(client, hid, saved);
-    },
-  });
-}
-
-export function useRemoveCategoryLimit(
-  hid: string
-): UseMutationResult<CategoryLimit, unknown, string> {
-  const client = useQueryClient();
-  return useMutation<CategoryLimit, unknown, string>({
-    mutationFn: (categoryId) => categoryLimitsApi.remove(hid, categoryId),
-    onSuccess: (saved) => {
-      storeLimit(client, hid, saved);
-    },
-  });
 }
 
 /** Sets or changes the limit of a category or of a group. */

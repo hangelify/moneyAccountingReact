@@ -1,11 +1,12 @@
 import { useState, type ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
 import { LoadingFallback } from '@/components/common/LoadingFallback';
+import { useCategoryGroupsQuery } from '@/hooks/useCategoryGroups';
 import {
-  useCategoryLimitHistoryQuery,
-  useCategoryLimitsQuery,
+  useLimitHistoryQuery,
+  useLimitsQuery,
 } from '@/hooks/useCategoryLimits';
-import { useHouseholdCategories } from '@/hooks/useCategoryTree';
+import { targetKey } from '@/lib/limitTarget';
 import type { Household } from '@/types/households';
 import {
   HouseholdPage,
@@ -14,7 +15,11 @@ import {
   LoadFailed,
 } from '../HouseholdPage';
 import { LimitRow } from './LimitRow';
-import { buildLimitRows } from './limitRows';
+import {
+  buildLimitSections,
+  type LimitRowModel,
+  type LimitSection,
+} from './limitRows';
 
 /** `/households/:id/limits`: the spending limits of one budget. */
 export function CategoryLimitsPage(): ReactElement {
@@ -28,10 +33,9 @@ export function CategoryLimitsPage(): ReactElement {
 
 function LimitsOf({ household }: { household: Household }): ReactElement {
   const { t } = useTranslation('limits');
-  const categories = useHouseholdCategories(household.id);
-  const limits = useCategoryLimitsQuery(household.id);
-  const history = useCategoryLimitHistoryQuery(household.id);
-  const [editingId, setEditingId] = useState<string | null>(null);
+  const groups = useCategoryGroupsQuery(household.id);
+  const limits = useLimitsQuery(household.id);
+  const history = useLimitHistoryQuery(household.id);
 
   const header = (
     <HouseholdPageHeader title={t('page.title', { name: household.name })}>
@@ -41,24 +45,24 @@ function LimitsOf({ household }: { household: Household }): ReactElement {
     </HouseholdPageHeader>
   );
 
-  if (categories.isError || limits.isError) {
+  if (groups.isError || limits.isError) {
     return (
       <HouseholdPageShell>
         {header}
         <LoadFailed
           message={t('page.loadFailed')}
           onRetry={() => {
-            void categories.refetch();
+            void groups.refetch();
             void limits.refetch();
           }}
         />
       </HouseholdPageShell>
     );
   }
-  if (categories.isPending || limits.isPending) return <LoadingFallback />;
+  if (groups.isPending || limits.isPending) return <LoadingFallback />;
 
-  const rows = buildLimitRows(
-    categories.data,
+  const sections = buildLimitSections(
+    groups.data,
     limits.data,
     household.currency,
     history.data
@@ -66,28 +70,76 @@ function LimitsOf({ household }: { household: Household }): ReactElement {
   return (
     <HouseholdPageShell>
       {header}
-      {rows.length === 0 ? (
+      {sections.length === 0 ? (
         <p className="text-muted-foreground">{t('page.empty')}</p>
       ) : (
-        <ul className="rounded-lg border bg-card px-4">
-          {rows.map((row) => (
-            <LimitRow
-              key={row.categoryId}
-              hid={household.id}
-              row={row}
-              currency={household.currency}
-              editing={editingId === row.categoryId}
-              onEdit={() => {
-                setEditingId(row.categoryId);
-              }}
-              onDone={() => {
-                // A late save of this row must not close another one.
-                setEditingId((cur) => (cur === row.categoryId ? null : cur));
-              }}
-            />
-          ))}
-        </ul>
+        <Sections
+          hid={household.id}
+          currency={household.currency}
+          sections={sections}
+        />
       )}
     </HouseholdPageShell>
+  );
+}
+
+function Sections({
+  hid,
+  currency,
+  sections,
+}: {
+  hid: string;
+  currency: string;
+  sections: LimitSection[];
+}): ReactElement {
+  const { t } = useTranslation('limits');
+  // One form open on the whole page: a `targetKey`.
+  const [editingId, setEditingId] = useState<string | null>(null);
+
+  const renderRow = (row: LimitRowModel, indent = false): ReactElement => {
+    const key = targetKey(row.target);
+    return (
+      <LimitRow
+        key={key}
+        hid={hid}
+        row={row}
+        currency={currency}
+        editing={editingId === key}
+        indent={indent}
+        onEdit={() => {
+          setEditingId(key);
+        }}
+        onDone={() => {
+          // A late save of this row must not close another one.
+          setEditingId((cur) => (cur === key ? null : cur));
+        }}
+      />
+    );
+  };
+
+  return (
+    <div className="space-y-4">
+      {sections.map((section) => (
+        <section
+          key={
+            section.kind === 'group'
+              ? targetKey(section.group.target)
+              : section.kind
+          }
+        >
+          {section.kind !== 'group' && (
+            <h2 className="mb-2 text-sm font-medium text-muted-foreground">
+              {t(`section.${section.kind}`)}
+            </h2>
+          )}
+          <ul className="rounded-lg border bg-card px-4">
+            {section.kind === 'group' && renderRow(section.group)}
+            {section.rows.map((row) =>
+              renderRow(row, section.kind === 'group')
+            )}
+          </ul>
+        </section>
+      ))}
+    </div>
   );
 }

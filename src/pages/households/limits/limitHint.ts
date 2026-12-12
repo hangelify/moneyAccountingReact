@@ -5,7 +5,7 @@ import {
   periodStartsBetween,
   type LimitPeriodType,
 } from '@/lib/limitPeriods';
-import type { CategoryLimit } from '@/types/categoryLimits';
+import type { SpendingLimit } from '@/types/categoryLimits';
 
 export interface LimitHint {
   /** First day the new limit applies (the server writes the same). */
@@ -29,7 +29,7 @@ export interface LimitHint {
  */
 export function limitHint(
   newType: LimitPeriodType,
-  current: CategoryLimit | null,
+  current: SpendingLimit | null,
   today: string
 ): LimitHint {
   const start = limitPeriodStart(newType, today);

@@ -13,12 +13,11 @@ import type { CategoryLimit, LimitTarget } from '@/types/categoryLimits';
 import {
   categoryLimitHistoryKey,
   categoryLimitsKey,
-  useCategoryLimitHistoryQuery,
   useCategoryLimitsQuery,
+  useLimitHistoryQuery,
+  useRefreshCategoryLimits,
   useLimitsQuery,
-  useRemoveCategoryLimit,
   useRemoveLimit,
-  useSaveCategoryLimit,
   useSaveLimit,
   useSetCarryOver,
   type SetCarryOverVars,
@@ -79,21 +78,15 @@ function setup(): {
 }
 
 describe('limits of groups', () => {
-  it('leaves limits of groups out of the limits and the history', async () => {
+  it('leaves limits of groups out of the limits', async () => {
     const { wrapper } = setup();
     const answer = [makeGroupLimit(), limit()];
     vi.mocked(categoryLimitsApi.list).mockResolvedValue(answer);
-    vi.mocked(categoryLimitsApi.history).mockResolvedValue(answer);
-    const { result } = renderHook(
-      () => ({
-        limits: useCategoryLimitsQuery('hh-9'),
-        history: useCategoryLimitHistoryQuery('hh-9'),
-      }),
-      { wrapper }
-    );
+    const { result } = renderHook(() => useCategoryLimitsQuery('hh-9'), {
+      wrapper,
+    });
     await waitFor(() => {
-      expect(result.current.limits.data).toEqual([limit()]);
-      expect(result.current.history.data).toEqual([limit()]);
+      expect(result.current.data).toEqual([limit()]);
     });
   });
 
@@ -102,11 +95,11 @@ describe('limits of groups', () => {
     client.setQueryData(categoryLimitsKey('hh-1'), [makeGroupLimit(), limit()]);
     const updated = limit({ id: 'l9', amount: 450 });
     vi.mocked(categoryLimitsApi.update).mockResolvedValue(updated);
-    const { result } = renderHook(() => useSaveCategoryLimit('hh-1'), {
+    const { result } = renderHook(() => useSaveLimit('hh-1'), {
       wrapper,
     });
     await result.current.mutateAsync({
-      categoryId: 'c1',
+      target: { type: 'category', id: 'c1', name: 'X' },
       hasOpenLimit: true,
       body: { period_type: 'MONTHLY', amount: 450 },
     });
@@ -117,7 +110,7 @@ describe('limits of groups', () => {
   });
 });
 
-describe('useSaveCategoryLimit', () => {
+describe('useSaveLimit (categories)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
   });
@@ -126,12 +119,12 @@ describe('useSaveCategoryLimit', () => {
     const { client, wrapper } = setup();
     const created = limit({ id: 'l3', category_id: 'c3', amount: 400 });
     vi.mocked(categoryLimitsApi.create).mockResolvedValue(created);
-    const { result } = renderHook(() => useSaveCategoryLimit('hh-1'), {
+    const { result } = renderHook(() => useSaveLimit('hh-1'), {
       wrapper,
     });
 
     await result.current.mutateAsync({
-      categoryId: 'c3',
+      target: { type: 'category', id: 'c3', name: 'X' },
       hasOpenLimit: false,
       body: { period_type: 'MONTHLY', amount: 400 },
     });
@@ -161,8 +154,8 @@ describe('useSaveCategoryLimit', () => {
     );
     const { result } = renderHook(
       () => ({
-        history: useCategoryLimitHistoryQuery('hh-1'),
-        save: useSaveCategoryLimit('hh-1'),
+        history: useLimitHistoryQuery('hh-1'),
+        save: useSaveLimit('hh-1'),
       }),
       { wrapper }
     );
@@ -171,7 +164,7 @@ describe('useSaveCategoryLimit', () => {
     });
 
     await result.current.save.mutateAsync({
-      categoryId: 'c3',
+      target: { type: 'category', id: 'c3', name: 'X' },
       hasOpenLimit: false,
       body: { period_type: 'MONTHLY', amount: 400 },
     });
@@ -191,12 +184,12 @@ describe('useSaveCategoryLimit', () => {
     vi.mocked(categoryLimitsApi.create).mockResolvedValue(
       limit({ id: 'l3', category_id: 'c3' })
     );
-    const { result } = renderHook(() => useSaveCategoryLimit('hh-1'), {
+    const { result } = renderHook(() => useSaveLimit('hh-1'), {
       wrapper,
     });
 
     await result.current.mutateAsync({
-      categoryId: 'c3',
+      target: { type: 'category', id: 'c3', name: 'X' },
       hasOpenLimit: false,
       body: { period_type: 'MONTHLY', amount: 400 },
     });
@@ -208,12 +201,12 @@ describe('useSaveCategoryLimit', () => {
     const { client, wrapper } = setup();
     const updated = limit({ id: 'l9', amount: 450 });
     vi.mocked(categoryLimitsApi.update).mockResolvedValue(updated);
-    const { result } = renderHook(() => useSaveCategoryLimit('hh-1'), {
+    const { result } = renderHook(() => useSaveLimit('hh-1'), {
       wrapper,
     });
 
     await result.current.mutateAsync({
-      categoryId: 'c1',
+      target: { type: 'category', id: 'c1', name: 'X' },
       hasOpenLimit: true,
       body: { period_type: 'MONTHLY', amount: 450 },
     });
@@ -230,7 +223,7 @@ describe('useSaveCategoryLimit', () => {
   });
 });
 
-describe('useRemoveCategoryLimit', () => {
+describe('useRemoveLimit (categories)', () => {
   it('refetches the history after a removal', async () => {
     const { client, wrapper } = setup();
     client.setQueryData(categoryLimitHistoryKey('hh-1'), []);
@@ -242,8 +235,8 @@ describe('useRemoveCategoryLimit', () => {
     );
     const { result } = renderHook(
       () => ({
-        history: useCategoryLimitHistoryQuery('hh-1'),
-        remove: useRemoveCategoryLimit('hh-1'),
+        history: useLimitHistoryQuery('hh-1'),
+        remove: useRemoveLimit('hh-1'),
       }),
       { wrapper }
     );
@@ -251,7 +244,11 @@ describe('useRemoveCategoryLimit', () => {
       expect(categoryLimitsApi.history).toHaveBeenCalledTimes(1);
     });
 
-    await result.current.remove.mutateAsync('c1');
+    await result.current.remove.mutateAsync({
+      type: 'category',
+      id: 'c1',
+      name: 'Food',
+    });
 
     await waitFor(() => {
       expect(result.current.history.data).toEqual([
@@ -264,11 +261,15 @@ describe('useRemoveCategoryLimit', () => {
     const { client, wrapper } = setup();
     const ending = limit({ effective_to: '2026-12-01' });
     vi.mocked(categoryLimitsApi.remove).mockResolvedValue(ending);
-    const { result } = renderHook(() => useRemoveCategoryLimit('hh-1'), {
+    const { result } = renderHook(() => useRemoveLimit('hh-1'), {
       wrapper,
     });
 
-    await result.current.mutateAsync('c1');
+    await result.current.mutateAsync({
+      type: 'category',
+      id: 'c1',
+      name: 'Food',
+    });
 
     expect(categoryLimitsApi.remove).toHaveBeenCalledWith('hh-1', 'c1');
     expect(client.getQueryData(categoryLimitsKey('hh-1'))).toEqual([
@@ -487,6 +488,63 @@ describe('useRemoveLimit', () => {
     expect(client.getQueryData(categoryLimitsKey('hh-1'))).toEqual([
       ending,
       limit(),
+    ]);
+  });
+});
+
+describe('useLimitHistoryQuery', () => {
+  it('keeps versions of groups', async () => {
+    const { wrapper } = setup();
+    const answer = [makeGroupLimit(), limit()];
+    vi.mocked(categoryLimitsApi.history).mockResolvedValue(answer);
+    const { result } = renderHook(() => useLimitHistoryQuery('hh-9'), {
+      wrapper,
+    });
+    await waitFor(() => {
+      expect(result.current.data).toEqual(answer);
+    });
+  });
+});
+
+describe('useRefreshCategoryLimits', () => {
+  const groupsKey = ['households', 'hh-1', 'category-groups'];
+
+  it('refreshes the groups with the categories, not without', () => {
+    const { client, wrapper } = setup();
+    client.setQueryData(groupsKey, { groups: [], ungrouped: [] });
+    const { result } = renderHook(() => useRefreshCategoryLimits('hh-1'), {
+      wrapper,
+    });
+
+    result.current(false);
+    expect(client.getQueryState(groupsKey)?.isInvalidated).toBe(false);
+
+    result.current(true);
+    expect(client.getQueryState(groupsKey)?.isInvalidated).toBe(true);
+  });
+});
+
+describe('useSaveLimit with a category and a group of one id', () => {
+  it('replaces only the group entry', async () => {
+    const { client, wrapper } = setup();
+    const clash = limit({ id: 'l7', category_id: 'g1', category_name: 'Same' });
+    client.setQueryData(categoryLimitsKey('hh-1'), [
+      clash,
+      makeGroupLimit('g1'),
+    ]);
+    const updated = { ...makeGroupLimit('g1'), amount: 450 };
+    vi.mocked(categoryLimitsApi.updateGroup).mockResolvedValue(updated);
+    const { result } = renderHook(() => useSaveLimit('hh-1'), { wrapper });
+
+    await result.current.mutateAsync({
+      target: GROUP,
+      hasOpenLimit: true,
+      body: { period_type: 'MONTHLY', amount: 450 },
+    });
+
+    expect(client.getQueryData(categoryLimitsKey('hh-1'))).toEqual([
+      clash,
+      updated,
     ]);
   });
 });

@@ -3,8 +3,8 @@ import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ApiError } from '@/auth/apiError';
-import { useSaveCategoryLimit } from '@/hooks/useCategoryLimits';
-import type { CategoryLimit } from '@/types/categoryLimits';
+import { useSaveLimit } from '@/hooks/useCategoryLimits';
+import type { LimitTarget, SpendingLimit } from '@/types/categoryLimits';
 import { LimitForm } from './LimitForm';
 import { makeLimit } from './testLimits';
 
@@ -13,19 +13,23 @@ const refresh = vi.fn();
 let isPending = false;
 
 vi.mock('@/hooks/useCategoryLimits', () => ({
-  useSaveCategoryLimit: vi.fn(() => ({ mutateAsync, isPending })),
+  useSaveLimit: vi.fn(() => ({ mutateAsync, isPending })),
   useRefreshCategoryLimits: () => refresh,
 }));
 
-function renderForm(current: CategoryLimit | null = null): {
+const FOOD: LimitTarget = { type: 'category', id: 'c1', name: 'Food' };
+
+function renderForm(
+  current: SpendingLimit | null = null,
+  target: LimitTarget = FOOD
+): {
   onDone: ReturnType<typeof vi.fn>;
 } {
   const onDone = vi.fn();
   render(
     <LimitForm
       hid="hh-1"
-      categoryId="c1"
-      categoryName="Food"
+      target={target}
       current={current}
       currency="EUR"
       onDone={onDone}
@@ -47,7 +51,7 @@ describe('LimitForm', () => {
     mutateAsync.mockReset().mockResolvedValue(makeLimit());
     refresh.mockReset();
     isPending = false;
-    vi.mocked(useSaveCategoryLimit).mockClear();
+    vi.mocked(useSaveLimit).mockClear();
   });
   afterEach(() => {
     vi.useRealTimers();
@@ -95,11 +99,23 @@ describe('LimitForm', () => {
     await userEvent.type(amount(), '400');
     await userEvent.click(save());
     expect(mutateAsync).toHaveBeenCalledWith({
-      categoryId: 'c1',
+      target: FOOD,
       hasOpenLimit: false,
       body: { period_type: 'MONTHLY', amount: 400 },
     });
     expect(onDone).toHaveBeenCalledWith(true);
+  });
+
+  it('POSTs a new limit of a group', async () => {
+    const target: LimitTarget = { type: 'group', id: 'g1', name: 'Groceries' };
+    renderForm(null, target);
+    await userEvent.type(amount(), '400');
+    await userEvent.click(save());
+    expect(mutateAsync).toHaveBeenCalledWith({
+      target,
+      hasOpenLimit: false,
+      body: { period_type: 'MONTHLY', amount: 400 },
+    });
   });
 
   it('POSTs over an ending limit and PUTs over an open one', async () => {
@@ -116,7 +132,7 @@ describe('LimitForm', () => {
     await userEvent.type(amount(), '12,5');
     await userEvent.click(save());
     expect(mutateAsync).toHaveBeenCalledWith({
-      categoryId: 'c1',
+      target: FOOD,
       hasOpenLimit: true,
       body: { period_type: 'MONTHLY', amount: 12.5 },
     });

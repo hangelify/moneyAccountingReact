@@ -15,7 +15,7 @@ export interface UseCategoryTreeResult {
 const STALE_TIME = 5 * 60 * 1000;
 
 /** Top-level categories of household `hid` (not deleted). */
-export function useHouseholdCategories(
+function useHouseholdCategories(
   hid: string | null
 ): UseQueryResult<CategoryResponse[]> {
   return useQuery({

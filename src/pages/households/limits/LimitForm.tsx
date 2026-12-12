@@ -18,33 +18,31 @@ import {
   todayUtcIsoDate,
   type LimitPeriodType,
 } from '@/lib/limitPeriods';
-import type { CategoryLimit } from '@/types/categoryLimits';
+import type { LimitTarget, SpendingLimit } from '@/types/categoryLimits';
 import { SaveButton } from '../SaveButton';
 import { limitHint, type LimitHint } from './limitHint';
 import { useLimitForm, type LimitFormApi } from './useLimitForm';
 
 interface LimitFormProps {
   hid: string;
-  categoryId: string;
-  categoryName: string;
-  current: CategoryLimit | null;
+  target: LimitTarget;
+  current: SpendingLimit | null;
   currency: string;
   /** `true` after a save, `false` on cancel or when the limit is gone. */
   onDone: (saved: boolean) => void;
 }
 
-/** Inline form of one category's limit, with what saving would change. */
+/** Inline form of one limit, of a category or of a group, with what saving would change. */
 export function LimitForm({
   hid,
-  categoryId,
-  categoryName,
+  target,
   current,
   currency,
   onDone,
 }: LimitFormProps): ReactElement {
   const { t, i18n } = useTranslation('limits');
   const { form, submit, periodType, pending, unchanged, conflict } =
-    useLimitForm(hid, categoryId, current, onDone);
+    useLimitForm(hid, target, current, onDone);
   const hint = limitHint(periodType, current, todayUtcIsoDate());
 
   const onKeyDown = (e: KeyboardEvent): void => {
@@ -59,7 +57,7 @@ export function LimitForm({
             <AmountField
               form={form}
               currency={currency}
-              categoryName={categoryName}
+              targetName={target.name}
               disabled={pending}
             />
             <PeriodField form={form} disabled={pending} />
@@ -95,12 +93,12 @@ export function LimitForm({
 function AmountField({
   form,
   currency,
-  categoryName,
+  targetName,
   disabled,
 }: {
   form: LimitFormApi;
   currency: string;
-  categoryName: string;
+  targetName: string;
   disabled: boolean;
 }): ReactElement {
   const { t } = useTranslation('limits');
@@ -117,7 +115,7 @@ function AmountField({
                 inputMode="decimal"
                 autoComplete="off"
                 autoFocus
-                aria-description={categoryName}
+                aria-description={targetName}
                 disabled={disabled}
                 {...field}
               />

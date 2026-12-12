@@ -6,7 +6,7 @@ import { ApiError } from '@/auth/apiError';
 import { toast } from '@/components/ui/use-toast';
 import {
   useRefreshCategoryLimits,
-  useSaveCategoryLimit,
+  useSaveLimit,
 } from '@/hooks/useCategoryLimits';
 import type { LimitPeriodType } from '@/lib/limitPeriods';
 import {
@@ -14,7 +14,7 @@ import {
   type CategoryLimitFormData,
   type CategoryLimitFormInput,
 } from '@/lib/validation-schemas';
-import type { CategoryLimit } from '@/types/categoryLimits';
+import type { LimitTarget, SpendingLimit } from '@/types/categoryLimits';
 
 export type LimitFormApi = UseFormReturn<
   CategoryLimitFormInput,
@@ -33,15 +33,15 @@ interface UseLimitFormResult {
   conflict: boolean;
 }
 
-/** State and saving of one category's inline limit form. */
+/** State and saving of one target's inline limit form. */
 export function useLimitForm(
   hid: string,
-  categoryId: string,
-  current: CategoryLimit | null,
+  target: LimitTarget,
+  current: SpendingLimit | null,
   onDone: (saved: boolean) => void
 ): UseLimitFormResult {
   const { t } = useTranslation('limits');
-  const mutation = useSaveCategoryLimit(hid);
+  const mutation = useSaveLimit(hid);
   const refresh = useRefreshCategoryLimits(hid);
   const [conflict, setConflict] = useState(false);
   // isPending re-renders a tick late: a fast double click would POST twice.
@@ -80,7 +80,7 @@ export function useLimitForm(
     inFlight.current = true;
     setConflict(false);
     try {
-      await mutation.mutateAsync({ categoryId, hasOpenLimit, body: values });
+      await mutation.mutateAsync({ target, hasOpenLimit, body: values });
       onDone(true);
     } catch (error) {
       onError(error);
