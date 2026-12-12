@@ -35,7 +35,12 @@ export function RemoveLimitDialog({
       await mutation.mutateAsync(target);
     } catch (error) {
       if (error instanceof ApiError && error.status === 404) {
-        toast({ variant: 'destructive', title: t('errors.gone') });
+        toast({
+          variant: 'destructive',
+          title: t(
+            target.type === 'group' ? 'errors.gone_group' : 'errors.gone'
+          ),
+        });
         refresh(true);
       } else {
         toast({ variant: 'destructive', title: t('remove.failed') });

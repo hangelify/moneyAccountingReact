@@ -12,6 +12,7 @@ import {
 } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
+import type { LimitSaveConflict } from '@/api/limitConflicts';
 import {
   LIMIT_PERIOD_TYPES,
   formatPeriod,
@@ -80,9 +81,9 @@ export function LimitForm({
         <p aria-live="polite" className="text-xs text-muted-foreground">
           {hintText(hint, periodType, t, i18n.language)}
         </p>
-        {conflict && (
+        {conflict !== null && (
           <p role="alert" className="text-sm font-medium text-destructive">
-            {t('errors.exists')}
+            {conflictText(conflict, target.type, t)}
           </p>
         )}
       </Form>
@@ -166,6 +167,17 @@ function joinPeriods(labels: string[], t: TFunction<'limits'>): string {
   if (labels.length <= 1) return first;
   if (labels.length === 2) return t('hint.two', { first, second: last });
   return t('hint.range', { first, last });
+}
+
+function conflictText(
+  conflict: LimitSaveConflict,
+  type: LimitTarget['type'],
+  t: TFunction<'limits'>
+): string {
+  if (conflict === 'exists') {
+    return t(type === 'group' ? 'errors.exists_group' : 'errors.exists');
+  }
+  return t(`errors.${conflict}`);
 }
 
 /** "Applies from Q4 2026. …", the periods left without a limit and what

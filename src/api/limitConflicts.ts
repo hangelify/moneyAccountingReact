@@ -36,3 +36,22 @@ export function readLimitConflicts(err: unknown): LimitConflict[] | null {
     .filter((c): c is LimitConflict => c !== null);
   return limits.length === conflicts.length ? limits : null;
 }
+
+export type LimitSaveConflict =
+  | 'exists'
+  | 'group_has_category_limits'
+  | 'category_in_limited_group';
+
+/** Why saving a limit was refused with 409; null for any other error. A 409
+ *  without a known reason means the target already has a limit. */
+export function readSaveConflict(err: unknown): LimitSaveConflict | null {
+  if (!(err instanceof ApiError) || err.status !== 409) return null;
+  const reason =
+    typeof err.body === 'object' && err.body !== null
+      ? (err.body as Record<string, unknown>).reason
+      : undefined;
+  return reason === 'group_has_category_limits' ||
+    reason === 'category_in_limited_group'
+    ? reason
+    : 'exists';
+}

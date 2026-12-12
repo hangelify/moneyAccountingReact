@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ApiError } from '@/auth/apiError';
-import { readLimitConflicts } from './limitConflicts';
+import { readLimitConflicts, readSaveConflict } from './limitConflicts';
 
 const LIMIT = {
   id: 'l1',
@@ -42,5 +42,22 @@ describe('readLimitConflicts', () => {
 
   it('answers null for another error', () => {
     expect(readLimitConflicts(new Error('offline'))).toBeNull();
+  });
+});
+
+describe('readSaveConflict', () => {
+  it('reads the reason of a save conflict', () => {
+    expect(
+      readSaveConflict(
+        new ApiError(409, { reason: 'group_has_category_limits' })
+      )
+    ).toBe('group_has_category_limits');
+    expect(
+      readSaveConflict(
+        new ApiError(409, { reason: 'category_in_limited_group' })
+      )
+    ).toBe('category_in_limited_group');
+    expect(readSaveConflict(new ApiError(409, {}))).toBe('exists');
+    expect(readSaveConflict(new ApiError(404, {}))).toBeNull();
   });
 });
