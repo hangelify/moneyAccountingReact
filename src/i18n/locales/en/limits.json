@@ -120,6 +120,14 @@
     "error": "Couldn't load limits for this period",
     "retry": "Retry"
   },
+  "breakdown": {
+    "show": "Show categories of {{name}}",
+    "hide": "Hide categories of {{name}}",
+    "none": "No category",
+    "manual": "{{name}} · manually",
+    "manualNote": "Lines marked \"manually\" were moved to this group by hand.",
+    "pastNote": "Groups as they are today; past periods are counted by them."
+  },
   "carry": {
     "next": "Balance {{amount}} carries over to {{period}}",
     "nextSoFar": "Balance so far {{amount}} carries over to {{period}}",
