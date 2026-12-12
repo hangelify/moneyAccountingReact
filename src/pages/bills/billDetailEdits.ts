@@ -42,6 +42,8 @@ export function billToEdits(bill: BillDetailResponseDto): BillEdits {
         final_price: item.amount,
         sub_category: item.sub_category,
         category: item.category ?? null,
+        group: item.group ?? null,
+        saved_manual_group_id: item.group?.manual ? item.group.id : null,
         category_confidence: 1,
       };
     }),

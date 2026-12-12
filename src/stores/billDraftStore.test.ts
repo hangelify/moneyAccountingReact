@@ -161,7 +161,24 @@ describe('billDraftStore', () => {
       sub_category: null,
       category: null,
       category_confidence: 1,
+      group: null,
     });
+    expect(items[i]).not.toHaveProperty('saved_manual_group_id');
+  });
+
+  it('setDraft keeps the group of a parsed line', () => {
+    const food = { id: 'g1', name: 'Food', manual: false };
+    useBillDraftStore.getState().setDraft({
+      file: makeFile(),
+      parsed: makeParsed({
+        items: makeParsed().items.map((i) => ({ ...i, id: 'l1', group: food })),
+      }),
+      hid: 'h1',
+      mode: 'confirm',
+    });
+    const [item] = useBillDraftStore.getState().edits.items;
+    expect(item?.group).toEqual(food);
+    expect(item?.saved_manual_group_id).toBeNull();
   });
 
   it('removeItem splices the item at index', () => {

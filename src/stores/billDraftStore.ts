@@ -57,6 +57,9 @@ function toEditItem(item: ParsedBillItem): BillEditItem {
     final_price: item.final_price,
     sub_category: item.sub_category,
     category: item.category ?? null,
+    group: item.group ?? null,
+    // A draft stores no manual group; a line without an id is new.
+    ...(item.id !== undefined ? { saved_manual_group_id: null } : {}),
     category_confidence: item.category_confidence,
     ...(item.category_reasoning !== undefined
       ? { category_reasoning: item.category_reasoning }
@@ -142,6 +145,7 @@ export const useBillDraftStore = create<BillDraftState>((set, get) => ({
       final_price: 0,
       sub_category: null,
       category: null,
+      group: null,
       category_confidence: 1,
     };
     const newIndex = get().edits.items.length;

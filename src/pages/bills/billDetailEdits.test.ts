@@ -68,8 +68,35 @@ describe('billToEdits', () => {
       final_price: 4.71,
       sub_category: null,
       category: null,
+      group: null,
+      saved_manual_group_id: null,
       category_confidence: 1,
     });
+  });
+
+  it('reads the group and its stored manual id', () => {
+    const bill = makeBill();
+    const groups = [
+      { id: 'g2', name: 'Pets', manual: true },
+      { id: 'g1', name: 'Food', manual: false },
+    ];
+    const items = billToEdits({
+      ...bill,
+      items: bill.items.map((item, i) => ({
+        ...item,
+        group: groups[i] ?? null,
+      })),
+    }).items;
+    expect(items.map((i) => [i.group?.name, i.saved_manual_group_id])).toEqual([
+      ['Pets', 'g2'],
+      ['Food', null],
+    ]);
+  });
+
+  it('reads a line without group as no group', () => {
+    const item = billToEdits(makeBill()).items[0];
+    expect(item?.group).toBeNull();
+    expect(item?.saved_manual_group_id).toBeNull();
   });
 
   it('keeps the line category the server sent', () => {
@@ -152,6 +179,7 @@ describe('isEditsValid', () => {
         final_price: 1.5,
         sub_category: null,
         category: null,
+        group: null,
         category_confidence: 1,
       },
     ];
@@ -173,6 +201,7 @@ describe('isEditsValid', () => {
         final_price: 1.5,
         sub_category: null,
         category: { id: 'c1', name: 'Dairy' },
+        group: null,
         category_confidence: 1,
       },
     ];
@@ -236,6 +265,35 @@ describe('buildDetailConfirmPayload', () => {
 });
 
 describe('buildDetailUpdatePayload', () => {
+  const withGroups = (): ReturnType<typeof makeBill> => {
+    const bill = makeBill();
+    return {
+      ...bill,
+      items: bill.items.map((i) => ({
+        ...i,
+        group: { id: 'g2', name: 'Pets', manual: true },
+      })),
+    };
+  };
+
+  it('sends no items when only loaded manual groups are present', () => {
+    expect(
+      buildDetailUpdatePayload(withGroups(), billToEdits(withGroups()))
+    ).toEqual({});
+  });
+
+  it('sends items with group_id when a line moved to another group', () => {
+    const edits = billToEdits(withGroups());
+    edits.items = edits.items.map((item, i) =>
+      i === 0
+        ? { ...item, group: { id: 'g3', name: 'Home', manual: true } }
+        : item
+    );
+    const body = buildDetailUpdatePayload(withGroups(), edits);
+    expect(body.items?.[0]).toMatchObject({ id: 'l1', group_id: 'g3' });
+    expect(body.items?.[1]).not.toHaveProperty('group_id');
+  });
+
   it('sends nothing when nothing changed', () => {
     expect(
       buildDetailUpdatePayload(makeBill(), billToEdits(makeBill()))
@@ -312,6 +370,7 @@ describe('buildDetailUpdatePayload', () => {
         final_price: 1.5,
         sub_category: null,
         category: null,
+        group: null,
         category_confidence: 1,
       },
     ];

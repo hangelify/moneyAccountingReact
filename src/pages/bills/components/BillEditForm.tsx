@@ -14,6 +14,7 @@ const NEW_ITEM: BillEditItem = {
   final_price: null,
   sub_category: null,
   category: null,
+  group: null,
   category_confidence: 1,
 };
 

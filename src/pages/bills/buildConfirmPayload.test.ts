@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import type { BillEditItem, BillEdits } from '@/types/bills';
+import type { BillEditItem, BillEdits, ConfirmBillItem } from '@/types/bills';
 import {
   buildConfirmPayload,
   buildCreatePayload,
@@ -21,6 +21,7 @@ function makeItem(overrides: Partial<BillEditItem> = {}): BillEditItem {
     sub_category: { id: 's1', name: 'Bakery', category_name: 'Food' },
     category: null,
     category_confidence: 0.9,
+    group: null,
     ...overrides,
   };
 }
@@ -278,5 +279,54 @@ describe('receiptFieldErrors', () => {
     expect(receiptFieldErrors({ ...empty, purchase_time: '9:05' })).toEqual([
       'purchase_time',
     ]);
+  });
+});
+
+describe('group_id', () => {
+  const PETS = { id: 'g2', name: 'Pets', manual: true };
+  const FOOD = { id: 'g1', name: 'Food', manual: false };
+  const itemOf = (
+    overrides: Partial<BillEditItem>
+  ): ConfirmBillItem | undefined =>
+    buildConfirmPayload(makeEdits({ items: [makeItem(overrides)] }), TODAY)
+      .items[0];
+
+  it('sends the manual group of a new line', () => {
+    expect(itemOf({ group: PETS })).toMatchObject({
+      group_id: 'g2',
+    });
+  });
+
+  it('sends no group_id for a non-manual group', () => {
+    expect(itemOf({ group: FOOD })).not.toHaveProperty('group_id');
+    expect(
+      itemOf({ group: FOOD, saved_manual_group_id: null })
+    ).not.toHaveProperty('group_id');
+  });
+
+  it('sends a new manual group of a saved line', () => {
+    expect(itemOf({ group: PETS, saved_manual_group_id: null })).toMatchObject({
+      group_id: 'g2',
+    });
+  });
+
+  it('resets a stored manual group with null', () => {
+    expect(itemOf({ group: FOOD, saved_manual_group_id: 'g2' })).toMatchObject({
+      group_id: null,
+    });
+  });
+
+  it('sends no group_id when the manual group is back to the stored one', () => {
+    expect(
+      itemOf({ group: PETS, saved_manual_group_id: 'g2' })
+    ).not.toHaveProperty('group_id');
+  });
+
+  it('buildCreatePayload sends the manual group', () => {
+    const { items } = buildCreatePayload(
+      makeEdits({ items: [makeItem({ group: PETS })] }),
+      TODAY
+    );
+    expect(items[0]).toMatchObject({ group_id: 'g2' });
   });
 });

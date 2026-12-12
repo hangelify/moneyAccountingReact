@@ -21,6 +21,7 @@ function makeItem(overrides: Partial<BillEditItem> = {}): BillEditItem {
     final_price: 1.2,
     sub_category: null,
     category: null,
+    group: null,
     category_confidence: 0.9,
     ...overrides,
   };

@@ -22,3 +22,10 @@ export interface CategoryGroupList {
   groups: CategoryGroup[];
   ungrouped: CategoryRef[];
 }
+
+/** A bill line's group as the server answers it. `manual`: set on the line. */
+export interface LineGroup {
+  id: string;
+  name: string;
+  manual: boolean;
+}
