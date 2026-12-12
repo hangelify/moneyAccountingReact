@@ -19,7 +19,8 @@ export function toReportRows(report: LimitReport): ReportLimitRow[] {
   const categories = report.categories.map(
     (c): ReportLimitRow => ({
       ...limitOf(c),
-      target: c.target,
+      // Built here: servers older than HAN-197 send no target.
+      target: { type: 'category', id: c.category_id, name: c.category_name },
       archived: c.category_archived,
       breakdown: null,
     })

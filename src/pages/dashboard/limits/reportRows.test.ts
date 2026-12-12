@@ -4,6 +4,7 @@ import {
   makeReportCategory,
   makeReportGroup,
 } from '@/test/limitReport';
+import type { LimitReport } from '@/types/limitReport';
 import { toReportRows } from './reportRows';
 
 describe('toReportRows', () => {
@@ -26,8 +27,15 @@ describe('toReportRows', () => {
     expect(c?.archived).toBe(true);
   });
 
-  it('reads a report without groups', () => {
-    const { groups: _groups, ...report } = makeReport();
-    expect(toReportRows(report).map((r) => r.target.id)).toEqual(['c-food']);
+  it('reads a report of a server older than groups', () => {
+    // Before HAN-197: no groups, and categories have no target.
+    const { groups: _groups, categories, ...rest } = makeReport();
+    const old = {
+      ...rest,
+      categories: categories.map(({ target: _target, ...c }) => c),
+    } as unknown as LimitReport;
+    expect(toReportRows(old).map((r) => r.target)).toEqual([
+      { type: 'category', id: 'c-food', name: 'Food' },
+    ]);
   });
 });
