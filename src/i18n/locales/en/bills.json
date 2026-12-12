@@ -75,6 +75,13 @@
         "itemsSum": "Items sum: {{value}} {{currency}}",
         "headerTotal": "Header total: {{value}} {{currency}}",
         "difference": "Difference: {{value}} {{currency}}"
+      },
+      "group": {
+        "none": "No group",
+        "manual": "{{name}} · manually",
+        "label": "Group of {{name}}",
+        "moveTo": "Move to group",
+        "reset": "Use the category's group"
       }
     },
     "discardTitle": "Discard this bill?",

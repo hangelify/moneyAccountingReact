@@ -229,3 +229,66 @@ describe('BillItemRow — sub-category', () => {
     expect(onDelete).toHaveBeenCalled();
   });
 });
+
+describe('BillItemRow — group', () => {
+  let mock: MockAdapter;
+  beforeEach(() => {
+    mock = new MockAdapter(apiClient);
+    mock
+      .onGet('/households/hh-1/categories')
+      .reply(200, [
+        { id: 'c1', name: 'Dairy', created_at: '', updated_at: '' },
+      ]);
+    mock.onGet('/households/hh-1/sub-categories').reply(200, []);
+    const group = (id: string, name: string, categories: object[]): object => ({
+      id,
+      name,
+      sort_order: 0,
+      template_key: null,
+      created_at: '',
+      updated_at: '',
+      categories,
+    });
+    mock.onGet('/households/hh-1/category-groups').reply(200, {
+      groups: [
+        group('g1', 'Food', [{ id: 'c1', name: 'Dairy' }]),
+        group('g2', 'Pets', []),
+      ],
+      ungrouped: [],
+    });
+  });
+  afterEach(() => {
+    mock.restore();
+  });
+
+  it('moves the line to a group', async () => {
+    const onChange = vi.fn();
+    renderRow(makeItem(), onChange);
+    const chip = screen.getByRole('button', { name: /group of bread/i });
+    await waitFor(() => expect(chip).toBeEnabled());
+    await userEvent.click(chip);
+    await userEvent.click(screen.getByRole('menuitemradio', { name: 'Pets' }));
+    expect(onChange).toHaveBeenLastCalledWith({
+      group: { id: 'g2', name: 'Pets', manual: true },
+    });
+  });
+
+  it('moves a non-manual group with a new category', async () => {
+    const onChange = vi.fn();
+    renderRow(makeItem(), onChange);
+    await waitFor(() =>
+      expect(
+        screen.getByRole('button', { name: /group of bread/i })
+      ).toBeEnabled()
+    );
+    const combobox = screen.getByRole('combobox', { name: /category/i });
+    await waitFor(() => expect(combobox).toBeEnabled());
+    await userEvent.click(combobox);
+    await userEvent.click(await screen.findByRole('option', { name: 'Dairy' }));
+    expect(onChange).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        group: { id: 'g1', name: 'Food', manual: false },
+      })
+    );
+  });
+});

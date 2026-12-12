@@ -12,7 +12,9 @@ import {
   TooltipTrigger,
 } from '@/components/ui/tooltip';
 import type { BillEditItem } from '@/types/bills';
+import { LineGroupChip } from '@/components/categories/LineGroupChip';
 import { UnitSelect } from './UnitSelect';
+import { useLineGroup } from './useLineGroup';
 
 interface BillItemRowProps {
   item: BillEditItem;
@@ -28,6 +30,7 @@ export function BillItemRow({
   onDelete,
 }: BillItemRowProps): ReactElement {
   const { t } = useTranslation('bills');
+  const lineGroup = useLineGroup(item, onChange);
   const cols = t('review.items.columns', { returnObjects: true }) as Record<
     string,
     string
@@ -100,13 +103,14 @@ export function BillItemRow({
                 category: item.category,
                 sub_category: item.sub_category,
               }}
-              onChange={(next) =>
-                onChange({
-                  ...next,
-                  category_confidence: 1,
-                  category_reasoning: undefined,
-                })
-              }
+              onChange={lineGroup.onCategory}
+            />
+            <LineGroupChip
+              group={item.group}
+              lineName={item.name}
+              groups={lineGroup.groups}
+              onMove={lineGroup.onMove}
+              onReset={lineGroup.onReset}
             />
           </div>
           {item.category_reasoning && (

@@ -29,11 +29,13 @@ const categoryGroupsKey = (hid: string) =>
 
 /** Category groups of household `hid` with their categories. */
 export function useCategoryGroupsQuery(
-  hid: string
+  hid: string,
+  enabled = true
 ): UseQueryResult<CategoryGroupList> {
   return useQuery({
     queryKey: categoryGroupsKey(hid),
     queryFn: () => categoryGroupsApi.list(hid),
+    enabled,
   });
 }
 
