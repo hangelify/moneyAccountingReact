@@ -7,6 +7,8 @@ const LIMIT = {
   amount: 100,
   currency: 'EUR',
   period_type: 'MONTHLY',
+  effective_to: null,
+  target: { type: 'category', id: 'c1', name: 'Bread' },
 };
 const REASON = 'move_conflicts_with_group_limit';
 
@@ -35,6 +37,24 @@ describe('readLimitConflicts', () => {
       409,
       { reason: REASON, conflicts: [{ ...LIMIT, period_type: 'DAILY' }] },
     ],
+    [
+      'an entry without a target',
+      409,
+      { reason: REASON, conflicts: [{ ...LIMIT, target: undefined }] },
+    ],
+    [
+      'an unknown target type',
+      409,
+      {
+        reason: REASON,
+        conflicts: [{ ...LIMIT, target: { ...LIMIT.target, type: 'shop' } }],
+      },
+    ],
+    [
+      'a wrong end date',
+      409,
+      { reason: REASON, conflicts: [{ ...LIMIT, effective_to: 5 }] },
+    ],
     ['no body', 409, undefined],
   ])('answers null for %s', (_what, status, body) => {
     expect(readLimitConflicts(new ApiError(status, body))).toBeNull();
@@ -45,19 +65,71 @@ describe('readLimitConflicts', () => {
   });
 });
 
+const GROUP_LIMIT = {
+  ...LIMIT,
+  id: 'g1',
+  effective_to: '2027-01-01',
+  target: { type: 'group', id: 'gr1', name: 'Food' },
+};
+
 describe('readSaveConflict', () => {
-  it('reads the reason of a save conflict', () => {
+  it('reads the list of a save conflict', () => {
     expect(
       readSaveConflict(
-        new ApiError(409, { reason: 'group_has_category_limits' })
+        new ApiError(409, {
+          reason: 'group_has_category_limits',
+          conflicts: [LIMIT],
+        })
       )
-    ).toBe('group_has_category_limits');
+    ).toEqual({
+      kind: 'rule',
+      reason: 'group_has_category_limits',
+      limits: [LIMIT],
+    });
     expect(
       readSaveConflict(
-        new ApiError(409, { reason: 'category_in_limited_group' })
+        new ApiError(409, {
+          reason: 'category_in_limited_group',
+          conflicts: [GROUP_LIMIT],
+        })
       )
-    ).toBe('category_in_limited_group');
-    expect(readSaveConflict(new ApiError(409, {}))).toBe('exists');
+    ).toEqual({
+      kind: 'rule',
+      reason: 'category_in_limited_group',
+      limits: [GROUP_LIMIT],
+    });
+  });
+
+  it.each([
+    ['an empty list', []],
+    ['no list', undefined],
+    ['a malformed entry', [LIMIT, { ...LIMIT, id: 7 }]],
+  ])('keeps the reason when the list is unreadable: %s', (_what, conflicts) => {
+    expect(
+      readSaveConflict(
+        new ApiError(409, { reason: 'group_has_category_limits', conflicts })
+      )
+    ).toEqual({
+      kind: 'rule',
+      reason: 'group_has_category_limits',
+      limits: null,
+    });
+  });
+
+  it('reads a plain 409 as an existing limit', () => {
+    expect(readSaveConflict(new ApiError(409, {}))).toEqual({ kind: 'exists' });
+    expect(
+      readSaveConflict(
+        new ApiError(409, {
+          reason: 'move_conflicts_with_group_limit',
+          conflicts: [LIMIT],
+        })
+      )
+    ).toEqual({ kind: 'exists' });
+  });
+
+  it('answers null for another status', () => {
+    expect(readSaveConflict(new ApiError(400, {}))).toBeNull();
     expect(readSaveConflict(new ApiError(404, {}))).toBeNull();
   });
 });

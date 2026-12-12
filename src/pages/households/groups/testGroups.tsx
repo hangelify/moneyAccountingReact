@@ -56,6 +56,8 @@ export const limitConflict = (
       ...l,
       currency: 'EUR',
       period_type: 'MONTHLY',
+      effective_to: null,
+      target: { type: 'category', id: 'c1', name: 'Bread' },
     })),
   });
 

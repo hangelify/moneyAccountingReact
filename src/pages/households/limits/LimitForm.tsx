@@ -174,10 +174,10 @@ function conflictText(
   type: LimitTarget['type'],
   t: TFunction<'limits'>
 ): string {
-  if (conflict === 'exists') {
+  if (conflict.kind === 'exists') {
     return t(type === 'group' ? 'errors.exists_group' : 'errors.exists');
   }
-  return t(`errors.${conflict}`);
+  return t(`errors.${conflict.reason}`);
 }
 
 /** "Applies from Q4 2026. …", the periods left without a limit and what
