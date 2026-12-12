@@ -105,6 +105,20 @@ describe('categoryLimitsApi', () => {
     });
   });
 
+  it('update sends replace_limit_ids', async () => {
+    mock.onPut('/households/hh-1/category-limits/c1').reply(200, limit());
+    await categoryLimitsApi.update('hh-1', 'c1', {
+      period_type: 'MONTHLY',
+      amount: 400,
+      replace_limit_ids: ['l1', 'l2'],
+    });
+    expect(JSON.parse(String(mock.history.put[0]?.data))).toEqual({
+      period_type: 'MONTHLY',
+      amount: 400,
+      replace_limit_ids: ['l1', 'l2'],
+    });
+  });
+
   it('remove DELETEs the category limit and returns its end date', async () => {
     const ending = limit({ effective_to: '2026-12-01' });
     mock.onDelete('/households/hh-1/category-limits/c1').reply(200, ending);

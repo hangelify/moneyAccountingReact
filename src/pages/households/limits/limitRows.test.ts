@@ -259,4 +259,100 @@ describe('buildLimitSections', () => {
       ).toBe(true);
     });
   });
+
+  describe('rule hints', () => {
+    const groceries = list(
+      [
+        group('g1', 'Groceries', [
+          ['c1', 'Milk'],
+          ['c2', 'Bread'],
+          ['c3', 'Fish'],
+        ]),
+      ],
+      [['c9', 'Transport']]
+    );
+    const hintsOf = (
+      sections: ReturnType<typeof buildLimitSections>
+    ): Record<string, unknown> =>
+      Object.fromEntries(
+        sections.flatMap((s) =>
+          (s.kind === 'group' ? [s.group, ...s.rows] : s.rows).map((r) => [
+            r.target.name,
+            r.ruleHint,
+          ])
+        )
+      );
+
+    it("hints the group's limit on its categories", () => {
+      const hints = hintsOf(
+        buildLimitSections(
+          groceries,
+          [makeGroupLimit('g1', 'Groceries')],
+          'EUR'
+        )
+      );
+      expect(hints.Milk).toEqual({
+        kind: 'group',
+        name: 'Groceries',
+        until: null,
+      });
+      expect(hints.Groceries).toBeNull();
+    });
+
+    it('says until when a removed group limit applies', () => {
+      const ending = {
+        ...makeGroupLimit('g1', 'Groceries'),
+        effective_to: '2027-01-01',
+      };
+      const hints = hintsOf(buildLimitSections(groceries, [ending], 'EUR'));
+      expect(hints.Bread).toEqual({
+        kind: 'group',
+        name: 'Groceries',
+        until: '2027-01-01',
+      });
+    });
+
+    it('names the categories with limits on the group', () => {
+      const hints = hintsOf(
+        buildLimitSections(
+          groceries,
+          [
+            makeLimit({ id: 'l1', category_id: 'c1', category_name: 'Milk' }),
+            makeLimit({
+              id: 'l2',
+              category_id: 'c2',
+              category_name: 'Bread',
+              effective_to: '2026-12-01',
+            }),
+          ],
+          'EUR'
+        )
+      );
+      expect(hints.Groceries).toEqual({
+        kind: 'categories',
+        names: ['Bread', 'Milk'],
+      });
+      expect(hints.Milk).toBeNull();
+      expect(hints.Fish).toBeNull();
+    });
+
+    it('gives no hint outside groups', () => {
+      const hints = hintsOf(
+        buildLimitSections(
+          groceries,
+          [
+            makeLimit({
+              id: 'l9',
+              category_id: 'c9',
+              category_name: 'Transport',
+            }),
+            makeLimit({ id: 'lx', category_id: 'cx', category_name: 'Gone' }),
+          ],
+          'EUR'
+        )
+      );
+      expect(hints.Transport).toBeNull();
+      expect(hints.Gone).toBeNull();
+    });
+  });
 });

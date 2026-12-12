@@ -40,6 +40,8 @@ export interface CreateCategoryLimitRequest {
   category_id: string;
   period_type: LimitPeriodType;
   amount: number;
+  /** Ids of the limits in the way (a `409`'s `conflicts`): they end at once. */
+  replace_limit_ids?: string[];
 }
 
 export type UpdateCategoryLimitRequest = Omit<

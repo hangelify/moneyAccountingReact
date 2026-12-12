@@ -36,6 +36,7 @@ const row = (overrides: Partial<LimitRowModel> = {}): LimitRowModel => ({
   state: 'active',
   otherCurrency: false,
   history: [],
+  ruleHint: null,
   ...overrides,
 });
 
@@ -139,6 +140,62 @@ describe('LimitRow', () => {
     renderRow(row({ state: 'archived' }));
     expect(screen.getByText('Archived')).toBeInTheDocument();
     expect(screen.queryAllByRole('button')).toHaveLength(0);
+  });
+
+  it("hints the group's limit and keeps Set enabled", () => {
+    renderRow(
+      row({
+        target: { type: 'category', id: 'c2', name: 'Bread' },
+        limit: null,
+        state: 'none',
+        ruleHint: { kind: 'group', name: 'Food', until: null },
+      })
+    );
+    expect(
+      screen.getByText('The limit is set on the group “Food”.')
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Set limit for Bread' })
+    ).toBeEnabled();
+  });
+
+  it('says until when a removed group limit applies', () => {
+    renderRow(
+      row({
+        limit: null,
+        state: 'none',
+        ruleHint: { kind: 'group', name: 'Food', until: '2027-01-01' },
+      })
+    );
+    expect(
+      screen.getByText(
+        'The limit is set on the group “Food” until January 1, 2027.'
+      )
+    ).toBeInTheDocument();
+  });
+
+  it('names the categories with limits on a group', () => {
+    renderRow(
+      row({
+        target: { type: 'group', id: 'g1', name: 'Food' },
+        limit: null,
+        state: 'none',
+        ruleHint: { kind: 'categories', names: ['Bread', 'Milk'] },
+      })
+    );
+    expect(
+      screen.getByText('Categories with limits: Bread, Milk.')
+    ).toBeInTheDocument();
+  });
+
+  it('hides the hint while editing', () => {
+    renderRow(
+      row({ ruleHint: { kind: 'categories', names: ['Bread'] } }),
+      true
+    );
+    expect(
+      screen.queryByText(/Categories with limits/)
+    ).not.toBeInTheDocument();
   });
 
   it('renders the inline form while editing', () => {

@@ -2,8 +2,13 @@ import { useRef, useState, type BaseSyntheticEvent } from 'react';
 import { useForm, useWatch, type UseFormReturn } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useTranslation } from 'react-i18next';
+import type { TFunction } from 'i18next';
 import { ApiError } from '@/auth/apiError';
-import { readSaveConflict, type LimitSaveConflict } from '@/api/limitConflicts';
+import {
+  readSaveConflict,
+  type LimitConflict,
+  type LimitSaveConflict,
+} from '@/api/limitConflicts';
 import { toast } from '@/components/ui/use-toast';
 import {
   useRefreshCategoryLimits,
@@ -16,6 +21,7 @@ import {
   type CategoryLimitFormInput,
 } from '@/lib/validation-schemas';
 import type { LimitTarget, SpendingLimit } from '@/types/categoryLimits';
+import type { LimitReplace } from './LimitConflictDialog';
 
 export type LimitFormApi = UseFormReturn<
   CategoryLimitFormInput,
@@ -30,8 +36,46 @@ interface UseLimitFormResult {
   pending: boolean;
   /** Save is off: an open limit without changes. */
   unchanged: boolean;
-  /** Why the server answered 409; the list was refreshed. */
+  /** Inline text: a plain 409, or one of the rule whose list can't be read. */
   conflict: LimitSaveConflict | null;
+  /** Waits for the user: replace these limits or keep the form. */
+  replace: LimitReplace | null;
+  confirmReplace: () => Promise<void>;
+  cancelReplace: () => void;
+}
+
+/** Tells how a save failed for a reason other than a 409. */
+function reportFailure(
+  error: unknown,
+  {
+    t,
+    target,
+    form,
+    refresh,
+    onDone,
+  }: {
+    t: TFunction<'limits'>;
+    target: LimitTarget;
+    form: LimitFormApi;
+    refresh: (withCategories: boolean) => void;
+    onDone: (saved: boolean) => void;
+  }
+): void {
+  const status = error instanceof ApiError ? error.status : undefined;
+  if (status === 404) {
+    toast({
+      variant: 'destructive',
+      title: t(target.type === 'group' ? 'errors.gone_group' : 'errors.gone'),
+    });
+    refresh(true);
+    onDone(false);
+  } else if (error instanceof ApiError && status === 400) {
+    form.setError('amount', {
+      message: error.messages[0] ?? t('errors.saveFailed'),
+    });
+  } else {
+    toast({ variant: 'destructive', title: t('errors.saveFailed') });
+  }
 }
 
 /** State and saving of one target's inline limit form. */
@@ -45,6 +89,9 @@ export function useLimitForm(
   const mutation = useSaveLimit(hid);
   const refresh = useRefreshCategoryLimits(hid);
   const [conflict, setConflict] = useState<LimitSaveConflict | null>(null);
+  const [replace, setReplace] = useState<LimitReplace | null>(null);
+  // What the last save sent, for a repeat with the limits to replace.
+  const lastValues = useRef<CategoryLimitFormData | null>(null);
   // isPending re-renders a tick late: a fast double click would POST twice.
   const inFlight = useRef(false);
   const hasOpenLimit = current?.effective_to === null;
@@ -58,43 +105,48 @@ export function useLimitForm(
   });
   const periodType = useWatch({ control: form.control, name: 'period_type' });
 
-  const onError = (error: unknown): void => {
-    const status = error instanceof ApiError ? error.status : undefined;
-    const saveConflict = readSaveConflict(error);
-    if (saveConflict) {
-      setConflict(saveConflict);
-      refresh(false);
-    } else if (status === 404) {
-      toast({
-        variant: 'destructive',
-        title: t(target.type === 'group' ? 'errors.gone_group' : 'errors.gone'),
-      });
-      refresh(true);
-      onDone(false);
-    } else if (error instanceof ApiError && status === 400) {
-      form.setError('amount', {
-        message: error.messages[0] ?? t('errors.saveFailed'),
-      });
-    } else {
-      toast({ variant: 'destructive', title: t('errors.saveFailed') });
+  const onError = (error: unknown, agreed?: LimitConflict[]): void => {
+    const found = readSaveConflict(error);
+    const limits = found?.kind === 'rule' ? found.limits : null;
+    // Only a list the user can see is offered for replacing.
+    setReplace(
+      found?.kind === 'rule' && limits !== null
+        ? { reason: found.reason, limits, changed: agreed !== undefined }
+        : null
+    );
+    if (found === null) {
+      reportFailure(error, { t, target, form, refresh, onDone });
+      return;
     }
+    if (limits === null) setConflict(found);
+    refresh(false);
   };
 
-  const save = async (values: CategoryLimitFormData): Promise<void> => {
+  const save = async (
+    values: CategoryLimitFormData,
+    agreed?: LimitConflict[]
+  ): Promise<void> => {
     if (inFlight.current) return;
     inFlight.current = true;
+    lastValues.current = values;
     setConflict(null);
     try {
-      await mutation.mutateAsync({ target, hasOpenLimit, body: values });
+      await mutation.mutateAsync({
+        target,
+        hasOpenLimit,
+        body: values,
+        ...(agreed && { replaceLimitIds: agreed.map((l) => l.id) }),
+      });
+      setReplace(null);
       onDone(true);
     } catch (error) {
-      onError(error);
+      onError(error, agreed);
     } finally {
       inFlight.current = false;
     }
   };
   const submit = (e?: BaseSyntheticEvent): Promise<void> =>
-    form.handleSubmit(save)(e);
+    form.handleSubmit((values) => save(values))(e);
 
   return {
     form,
@@ -103,5 +155,14 @@ export function useLimitForm(
     pending: mutation.isPending,
     unchanged: hasOpenLimit && !form.formState.isDirty,
     conflict,
+    replace,
+    confirmReplace: async () => {
+      if (replace && lastValues.current) {
+        await save(lastValues.current, replace.limits);
+      }
+    },
+    cancelReplace: () => {
+      setReplace(null);
+    },
   };
 }

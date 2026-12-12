@@ -26,8 +26,8 @@
     "exists": "This category already has a limit — the list was refreshed.",
     "gone": "The category was deleted or the limit no longer exists — the list was refreshed.",
     "exists_group": "This group already has a limit — the list was refreshed.",
-    "group_has_category_limits": "Categories of this group have limits. Remove them first.",
-    "category_in_limited_group": "The limit is set on the group.",
+    "group_has_category_limits": "Categories of this group have limits, including removed ones that apply until the end of their period. The list was refreshed.",
+    "category_in_limited_group": "The group has a limit, maybe a removed one that applies until the end of its period. The list was refreshed.",
     "gone_group": "The group was deleted or the limit no longer exists — the list was refreshed.",
     "saveFailed": "Could not save the limit. Please try again."
   },
@@ -47,6 +47,22 @@
     "setLabel": "Set limit for {{name}}",
     "editLabel": "Edit limit for {{name}}",
     "removeLabel": "Remove limit for {{name}}"
+  },
+  "rule": {
+    "onGroup": "The limit is set on the group “{{name}}”.",
+    "onGroupUntil": "The limit is set on the group “{{name}}” until {{date}}.",
+    "onCategories": "Categories with limits: {{names}}."
+  },
+  "conflict": {
+    "title_group_has_category_limits": "Replace the limits of the categories of “{{name}}”?",
+    "title_category_in_limited_group": "Replace the limit of the group “{{name}}”?",
+    "warn_group_has_category_limits": "Their limits end now. Their history from the start of the new limit's current period is deleted — for a yearly limit, this year's.",
+    "warn_category_in_limited_group": "The whole group loses its limit, so its other categories are left without one. Its history from the start of the new limit's current period is deleted.",
+    "item": "{{name}}: {{limit}}",
+    "itemUntil": "{{name}}: {{limit}}, removed, applies until {{date}}",
+    "itemPast": "{{name}}: {{limit}}, until {{date}} (history)",
+    "changed": "The limits have just changed. Please check them again.",
+    "confirm": "Replace"
   },
   "history": {
     "toggle": "History",
