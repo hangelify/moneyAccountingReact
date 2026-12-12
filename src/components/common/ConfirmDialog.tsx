@@ -1,4 +1,4 @@
-import { useState, type ReactElement } from 'react';
+import { useState, type ReactElement, type ReactNode } from 'react';
 import { Loader2 } from 'lucide-react';
 import {
   Dialog,
@@ -28,6 +28,8 @@ export interface ConfirmDialogProps {
   confirmDisabled?: boolean;
   /** Radix close/unmount auto-focus; preventDefault to move focus yourself. */
   onCloseAutoFocus?: (event: Event) => void;
+  /** More content, between the text and the buttons. */
+  children?: ReactNode;
 }
 
 export function ConfirmDialog({
@@ -41,6 +43,7 @@ export function ConfirmDialog({
   onConfirm,
   confirmDisabled = false,
   onCloseAutoFocus,
+  children,
 }: ConfirmDialogProps): ReactElement {
   const { t } = useTranslation('common');
   const [pending, setPending] = useState(false);
@@ -65,6 +68,7 @@ export function ConfirmDialog({
             </DialogDescription>
           )}
         </DialogHeader>
+        {children}
         <DialogFooter>
           <Button
             variant="outline"

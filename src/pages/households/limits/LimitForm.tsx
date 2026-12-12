@@ -21,6 +21,7 @@ import {
 } from '@/lib/limitPeriods';
 import type { LimitTarget, SpendingLimit } from '@/types/categoryLimits';
 import { SaveButton } from '../SaveButton';
+import { LimitConflictDialog } from './LimitConflictDialog';
 import { limitHint, type LimitHint } from './limitHint';
 import { useLimitForm, type LimitFormApi } from './useLimitForm';
 
@@ -42,12 +43,22 @@ export function LimitForm({
   onDone,
 }: LimitFormProps): ReactElement {
   const { t, i18n } = useTranslation('limits');
-  const { form, submit, periodType, pending, unchanged, conflict } =
-    useLimitForm(hid, target, current, onDone);
+  const {
+    form,
+    submit,
+    periodType,
+    pending,
+    unchanged,
+    conflict,
+    replace,
+    confirmReplace,
+    cancelReplace,
+  } = useLimitForm(hid, target, current, onDone);
   const hint = limitHint(periodType, current, todayUtcIsoDate());
 
   const onKeyDown = (e: KeyboardEvent): void => {
-    if (e.key === 'Escape') onDone(false);
+    // Esc in the dialog bubbles here through the portal: it closes only that.
+    if (e.key === 'Escape' && replace === null) onDone(false);
   };
 
   return (
@@ -87,6 +98,14 @@ export function LimitForm({
           </p>
         )}
       </Form>
+      {replace !== null && (
+        <LimitConflictDialog
+          target={target}
+          replace={replace}
+          onConfirm={confirmReplace}
+          onCancel={cancelReplace}
+        />
+      )}
     </div>
   );
 }

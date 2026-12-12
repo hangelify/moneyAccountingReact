@@ -1,6 +1,6 @@
 import '@/i18n';
 import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ApiError } from '@/auth/apiError';
 import { toast } from '@/components/ui/use-toast';
@@ -203,8 +203,9 @@ describe('LimitForm', () => {
     await userEvent.type(amount(), '400');
     await userEvent.click(save());
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Categories of this group have limits. Remove them first.'
+      'Categories of this group have limits, including removed ones that apply until the end of their period. The list was refreshed.'
     );
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(refresh).toHaveBeenCalledWith(false);
     expect(onDone).not.toHaveBeenCalled();
   });
@@ -217,7 +218,7 @@ describe('LimitForm', () => {
     await userEvent.type(amount(), '400');
     await userEvent.click(save());
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      'The limit is set on the group.'
+      'The group has a limit, maybe a removed one that applies until the end of its period. The list was refreshed.'
     );
   });
 
@@ -229,6 +230,162 @@ describe('LimitForm', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'This group already has a limit — the list was refreshed.'
     );
+  });
+
+  describe('replacing the limits in the way', () => {
+    const BREAD = {
+      id: 'l2',
+      amount: 300,
+      currency: 'EUR',
+      period_type: 'MONTHLY',
+      effective_to: null,
+      target: { type: 'category', id: 'c2', name: 'Bread' },
+    };
+    const MILK = {
+      id: 'l3',
+      amount: 50,
+      currency: 'EUR',
+      period_type: 'YEARLY',
+      effective_to: '2027-01-01',
+      target: { type: 'category', id: 'c3', name: 'Milk' },
+    };
+    const FISH = {
+      ...BREAD,
+      id: 'l4',
+      target: { type: 'category', id: 'c4', name: 'Fish' },
+    };
+    const GROUP_LIMIT = {
+      ...BREAD,
+      id: 'g9',
+      target: { type: 'group', id: 'g1', name: 'Groceries' },
+    };
+    const refusal = (reason: string, ...conflicts: unknown[]): ApiError =>
+      new ApiError(409, { reason, conflicts });
+    const dialog = (): HTMLElement => screen.getByRole('dialog');
+    const replace = (): Promise<void> =>
+      userEvent.click(
+        within(dialog()).getByRole('button', { name: 'Replace' })
+      );
+
+    async function saveGroup(): Promise<{ onDone: ReturnType<typeof vi.fn> }> {
+      const result = renderForm(null, GROUP);
+      await userEvent.type(amount(), '400');
+      await userEvent.click(save());
+      await screen.findByRole('dialog');
+      return result;
+    }
+
+    it("asks to replace the categories' limits of a group on 409", async () => {
+      mutateAsync.mockRejectedValue(
+        refusal('group_has_category_limits', BREAD, MILK)
+      );
+      await saveGroup();
+      expect(
+        within(dialog()).getByText(
+          'Replace the limits of the categories of “Groceries”?'
+        )
+      ).toBeInTheDocument();
+      expect(
+        within(dialog()).getByText('Bread: €300.00 / month')
+      ).toBeInTheDocument();
+      expect(
+        within(dialog()).getByText(
+          'Milk: €50.00 / year, removed, applies until January 1, 2027'
+        )
+      ).toBeInTheDocument();
+      expect(dialog()).toHaveAccessibleDescription(
+        "Their limits end now. Their history from the start of the new limit's current period is deleted — for a yearly limit, this year's."
+      );
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+      expect(refresh).toHaveBeenCalledWith(false);
+    });
+
+    it("asks to replace the group's limit on 409", async () => {
+      mutateAsync.mockRejectedValue(
+        refusal('category_in_limited_group', GROUP_LIMIT)
+      );
+      renderForm();
+      await userEvent.type(amount(), '400');
+      await userEvent.click(save());
+      await screen.findByRole('dialog');
+      expect(
+        within(dialog()).getByText(
+          'Replace the limit of the group “Groceries”?'
+        )
+      ).toBeInTheDocument();
+      expect(dialog()).toHaveAccessibleDescription(
+        "The whole group loses its limit, so its other categories are left without one. Its history from the start of the new limit's current period is deleted."
+      );
+    });
+
+    it('repeats the save with the ids of the limits in the way', async () => {
+      mutateAsync
+        .mockRejectedValueOnce(
+          refusal('group_has_category_limits', BREAD, MILK)
+        )
+        .mockResolvedValueOnce(makeLimit());
+      const { onDone } = await saveGroup();
+      await replace();
+      await waitFor(() => expect(onDone).toHaveBeenCalledWith(true));
+      expect(mutateAsync).toHaveBeenLastCalledWith({
+        target: GROUP,
+        hasOpenLimit: false,
+        body: { amount: 400, period_type: 'MONTHLY' },
+        replaceLimitIds: ['l2', 'l3'],
+      });
+    });
+
+    it('shows the fresh list and says it changed on a second 409', async () => {
+      mutateAsync
+        .mockRejectedValueOnce(refusal('group_has_category_limits', BREAD))
+        .mockRejectedValueOnce(
+          refusal('group_has_category_limits', BREAD, FISH)
+        )
+        .mockResolvedValueOnce(makeLimit());
+      const { onDone } = await saveGroup();
+      await replace();
+      expect(
+        await within(dialog()).findByText('Fish: €300.00 / month')
+      ).toBeInTheDocument();
+      expect(dialog()).toHaveAccessibleDescription(
+        /^The limits have just changed\. Please check them again\. /
+      );
+      expect(onDone).not.toHaveBeenCalled();
+      await replace();
+      await waitFor(() => expect(onDone).toHaveBeenCalledWith(true));
+      expect(mutateAsync).toHaveBeenLastCalledWith(
+        expect.objectContaining({ replaceLimitIds: ['l2', 'l4'] })
+      );
+    });
+
+    it('Esc closes only the dialog', async () => {
+      mutateAsync.mockRejectedValue(
+        refusal('group_has_category_limits', BREAD)
+      );
+      const { onDone } = await saveGroup();
+      await userEvent.keyboard('{Escape}');
+      await waitFor(() =>
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+      );
+      expect(onDone).not.toHaveBeenCalled();
+      expect(amount()).toHaveValue('400');
+    });
+
+    it('cancel keeps the form and its values', async () => {
+      mutateAsync.mockRejectedValue(
+        refusal('group_has_category_limits', BREAD)
+      );
+      const { onDone } = await saveGroup();
+      await userEvent.click(
+        within(dialog()).getByRole('button', { name: 'Cancel' })
+      );
+      await waitFor(() =>
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+      );
+      expect(amount()).toHaveValue('400');
+      expect(mutateAsync).toHaveBeenCalledTimes(1);
+      expect(onDone).not.toHaveBeenCalled();
+    });
   });
 
   it('says the group is gone on 404', async () => {

@@ -19,6 +19,31 @@ describe('ConfirmDialog', () => {
     expect(screen.getByRole('button', { name: 'Cancel' })).toBeEnabled();
   });
 
+  it('renders children between the text and the buttons', () => {
+    render(
+      <ConfirmDialog
+        open
+        onOpenChange={vi.fn()}
+        title="Replace?"
+        description="These end now."
+        onConfirm={vi.fn()}
+      >
+        <ul>
+          <li>Bread</li>
+        </ul>
+      </ConfirmDialog>
+    );
+    const item = screen.getByText('Bread');
+    const text = screen.getByText('These end now.');
+    const button = screen.getByRole('button', { name: 'Confirm' });
+    expect(
+      text.compareDocumentPosition(item) & Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
+    expect(
+      item.compareDocumentPosition(button) & Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
+  });
+
   it('renders title and description when open', () => {
     render(
       <ConfirmDialog
