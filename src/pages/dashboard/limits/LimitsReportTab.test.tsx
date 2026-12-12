@@ -233,7 +233,7 @@ describe('LimitsReportTab', () => {
     renderTab();
     expect(
       await screen.findByText(
-        '1 category without an exchange rate is not in the total'
+        '1 limit without an exchange rate is not in the total'
       )
     ).toBeInTheDocument();
     expect(

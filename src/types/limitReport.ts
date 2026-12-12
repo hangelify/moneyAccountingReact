@@ -76,7 +76,8 @@ export interface LimitReport {
   end: string;
   currency: string;
   categories: LimitReportCategory[];
-  groups: LimitReportGroup[];
+  /** Absent from servers older than HAN-197. */
+  groups?: LimitReportGroup[];
   total: LimitReportTotal;
   other_spent: number;
   unconverted: UnconvertedBucket[];

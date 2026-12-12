@@ -25,7 +25,8 @@ import { LimitReportRow } from './LimitReportRow';
 import { ReportSkeleton } from './ReportSkeleton';
 import { OtherSpending } from './OtherSpending';
 import { ReportTotal } from './ReportTotal';
-import { sortReportCategories } from './limitLevel';
+import { sortReportRows } from './limitLevel';
+import { toReportRows } from './reportRows';
 import {
   defaultLimitType,
   parseLimitReportSearchParams,
@@ -173,7 +174,7 @@ function ReportBody({
         <Empty hid={hid} text={emptyText} />
       ) : (
         <>
-          {sortReportCategories(report.categories).map((c) => (
+          {sortReportRows(report.categories).map((c) => (
             <LimitReportRow
               key={c.limit_id}
               name={c.category_name}
@@ -194,7 +195,7 @@ function ReportBody({
               )}
             />
           ))}
-          <ReportTotal report={report} />
+          <ReportTotal report={report} rows={toReportRows(report)} />
         </>
       )}
       {report.other_spent > 0 && <OtherSpending report={report} />}

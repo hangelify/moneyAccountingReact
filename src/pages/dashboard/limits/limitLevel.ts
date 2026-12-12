@@ -1,7 +1,4 @@
-import type {
-  LimitReportCategory,
-  LimitReportFigures,
-} from '@/types/limitReport';
+import type { LimitReportFigures } from '@/types/limitReport';
 
 export type LimitLevel = 'ok' | 'warning' | 'over' | 'unknown';
 
@@ -24,10 +21,8 @@ export function barPercent(f: LimitReportFigures): number | null {
 }
 
 /** Over-limit rows first, then by percent descending (null last); stable for ties. */
-export function sortReportCategories(
-  cs: LimitReportCategory[]
-): LimitReportCategory[] {
-  return [...cs].sort((a, b) => {
+export function sortReportRows<T extends LimitReportFigures>(rows: T[]): T[] {
+  return [...rows].sort((a, b) => {
     const overA = limitLevel(a) === 'over' ? 0 : 1;
     const overB = limitLevel(b) === 'over' ? 0 : 1;
     if (overA !== overB) return overA - overB;
