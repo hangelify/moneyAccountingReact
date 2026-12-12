@@ -187,6 +187,21 @@ describe('BillDetailTable — group', () => {
     expect(categoryCell(0)).toHaveTextContent('Pets · manually');
   });
 
+  it('shows a group-only line by its group', () => {
+    const groupOnly: BillDetailResponseDto = {
+      ...bill,
+      items: bill.items.slice(0, 1).map((item) => ({
+        ...item,
+        sub_category: null,
+        category: null,
+        group: { id: 'g2', name: 'Pets', manual: true },
+      })),
+    };
+    render(wrap(<BillDetailTable bill={groupOnly} />));
+    expect(categoryCell(0)).toHaveTextContent(/^Pets · manually$/);
+    expect(screen.queryByText(/uncategorized/i)).toBeNull();
+  });
+
   it('shows nothing for a line without group', () => {
     render(wrap(<BillDetailTable bill={withGroups([])} />));
     expect(categoryCell(0)).toHaveTextContent(/^Dairy › milk$/);
