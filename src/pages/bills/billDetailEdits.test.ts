@@ -211,6 +211,16 @@ describe('isEditsValid', () => {
         items: [...edits.items, { ...line, group: null }],
       })
     ).toBe(false);
+    // Only a manual group reaches the server, so a non-manual one is no help.
+    expect(
+      isEditsValid({
+        ...edits,
+        items: [
+          ...edits.items,
+          { ...line, group: { id: 'g1', name: 'Food', manual: false } },
+        ],
+      })
+    ).toBe(false);
   });
 
   it('accepts a new line with only a category', () => {

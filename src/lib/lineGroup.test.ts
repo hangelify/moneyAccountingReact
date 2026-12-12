@@ -77,6 +77,16 @@ describe('categoryPatch', () => {
     );
   });
 
+  it('drops a non-manual group when the category is cleared before groups load', () => {
+    expect(
+      categoryPatch(
+        { group: FOOD },
+        { category: null, sub_category: null },
+        undefined
+      )
+    ).toMatchObject({ group: null });
+  });
+
   it('sends no group when it stays the same', () => {
     expect(categoryPatch({ group: FOOD }, dairy, list)).not.toHaveProperty(
       'group'

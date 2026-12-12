@@ -272,6 +272,11 @@ describe('BillItemRow — group', () => {
     expect(await categoryBox()).toHaveTextContent('No category');
   });
 
+  it('keeps the placeholder for a non-manual group without a category', async () => {
+    renderRow(makeItem({ group: { id: 'g1', name: 'Food', manual: false } }));
+    expect(await categoryBox()).toHaveTextContent(/^—$/);
+  });
+
   it('keeps the placeholder for an empty line', async () => {
     renderRow(makeItem());
     expect(await categoryBox()).toHaveTextContent(/^—$/);

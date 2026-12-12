@@ -28,7 +28,9 @@ export function LineCategoryField({
       <CategoryPicker
         {...(id ? { id } : {})}
         overflowTooltip={overflowTooltip}
-        {...(item.group ? { emptyLabel: t('review.items.categoryNone') } : {})}
+        {...(item.group?.manual
+          ? { emptyLabel: t('review.items.categoryNone') }
+          : {})}
         {...(ariaLabel ? { 'aria-label': ariaLabel } : {})}
         value={{ category: item.category, sub_category: item.sub_category }}
         onChange={lineGroup.onCategory}

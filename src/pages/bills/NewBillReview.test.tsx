@@ -342,6 +342,22 @@ describe('NewBillReview', () => {
       ).toBeInTheDocument();
     });
 
+    it('create mode blocks a line with only a non-manual group', () => {
+      seedDraft({ mode: 'create', items: [item(null)] });
+      renderReview();
+      act(() => {
+        useBillDraftStore.getState().updateItem(0, {
+          group: { id: 'g1', name: 'Food', manual: false },
+        });
+      });
+      expect(saveButton()).toBeDisabled();
+      expect(
+        screen.getByText(
+          'Pick a category or a group for every line before saving.'
+        )
+      ).toBeInTheDocument();
+    });
+
     it('create mode saves a line with only a category', async () => {
       seedDraft({ mode: 'create', items: [item(null)] });
       mock.onPost('/households/hh-1/bills').reply(201, {});

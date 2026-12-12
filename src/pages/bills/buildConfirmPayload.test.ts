@@ -230,6 +230,22 @@ describe('buildCreatePayload', () => {
     });
   });
 
+  it('throws for a line with only a non-manual group', () => {
+    expect(() =>
+      buildCreatePayload(
+        makeEdits({
+          items: [
+            makeItem({
+              ...GROUP_ONLY,
+              group: { id: 'g1', name: 'Food', manual: false },
+            }),
+          ],
+        }),
+        TODAY
+      )
+    ).toThrow('uncategorised');
+  });
+
   it('throws when a line has no sub-category', () => {
     expect(() =>
       buildCreatePayload(
