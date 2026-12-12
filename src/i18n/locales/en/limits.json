@@ -48,6 +48,11 @@
     "editLabel": "Edit limit for {{name}}",
     "removeLabel": "Remove limit for {{name}}"
   },
+  "rule": {
+    "onGroup": "The limit is set on the group “{{name}}”.",
+    "onGroupUntil": "The limit is set on the group “{{name}}” until {{date}}.",
+    "onCategories": "Categories with limits: {{names}}."
+  },
   "history": {
     "toggle": "History",
     "toggleLabel": "Limit history for {{name}}",

@@ -10,6 +10,13 @@ import { buildLimitHistory, type HistoryEntry } from './limitHistory';
 
 type LimitRowState = 'none' | 'active' | 'ending' | 'archived';
 
+/** The rule "a limit on a group or on its categories", seen from one row. */
+export type RuleHint =
+  /** On a category: its group has a limit, maybe a removed one. */
+  | { kind: 'group'; name: string; until: string | null }
+  /** On a group: these of its categories have limits. */
+  | { kind: 'categories'; names: string[] };
+
 export interface LimitRowModel {
   target: LimitTarget;
   limit: SpendingLimit | null;
@@ -18,6 +25,8 @@ export interface LimitRowModel {
   otherCurrency: boolean;
   /** Newest first; empty when history is not loaded. */
   history: HistoryEntry[];
+  /** Why a limit here would be in the way of another one. */
+  ruleHint: RuleHint | null;
 }
 
 export type LimitSection =
@@ -96,6 +105,34 @@ function deletedRows(
   ].sort(byStateAndName);
 }
 
+/** A group's section, its rows hinting at the limits that would be in the
+ *  way: the group's on its categories, theirs on the group. */
+function withRuleHints(
+  group: LimitRowModel,
+  rows: LimitRowModel[]
+): LimitSection {
+  const { limit } = group;
+  const names = rows.filter((r) => r.limit !== null).map((r) => r.target.name);
+  return {
+    kind: 'group',
+    group: {
+      ...group,
+      ruleHint: names.length > 0 ? { kind: 'categories', names } : null,
+    },
+    rows:
+      limit === null
+        ? rows
+        : rows.map((r) => ({
+            ...r,
+            ruleHint: {
+              kind: 'group',
+              name: group.target.name,
+              until: limit.effective_to,
+            },
+          })),
+  };
+}
+
 /**
  * The page's list: each group (its row, then its categories), the categories
  * in no group, and the deleted categories that still have a limit, current
@@ -119,6 +156,7 @@ export function buildLimitSections(
     state,
     otherCurrency: limit !== null && limit.currency !== householdCurrency,
     history: historyByTarget.get(targetKey(target)) ?? [],
+    ruleHint: null,
   });
   const categoryRow = ({
     id,
@@ -135,11 +173,12 @@ export function buildLimitSections(
     return row(target, byTarget.get(targetKey(target)) ?? null);
   };
 
-  const sections: LimitSection[] = groups.groups.map((g) => ({
-    kind: 'group',
-    group: groupRow(g.id, g.name),
-    rows: g.categories.map(categoryRow).sort(byStateAndName),
-  }));
+  const sections: LimitSection[] = groups.groups.map((g) =>
+    withRuleHints(
+      groupRow(g.id, g.name),
+      g.categories.map(categoryRow).sort(byStateAndName)
+    )
+  );
 
   const knownGroups = new Set(groups.groups.map((g) => g.id));
   const strangers = limits.filter(

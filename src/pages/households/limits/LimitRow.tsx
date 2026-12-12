@@ -8,7 +8,7 @@ import { cn } from '@/lib/utils';
 import type { SpendingLimit } from '@/types/categoryLimits';
 import { LimitForm } from './LimitForm';
 import { LimitHistory } from './LimitHistory';
-import type { LimitRowModel } from './limitRows';
+import type { LimitRowModel, RuleHint } from './limitRows';
 import { RemoveLimitDialog } from './RemoveLimitDialog';
 
 interface LimitRowProps {
@@ -74,6 +74,7 @@ export function LimitRow({
         </span>
         {!editing && <LimitSummary row={row} currency={currency} />}
       </div>
+      {!editing && row.ruleHint && <RuleHintText hint={row.ruleHint} />}
       {editing ? (
         <LimitForm
           hid={hid}
@@ -96,6 +97,22 @@ export function LimitRow({
       )}
     </li>
   );
+}
+
+function RuleHintText({ hint }: { hint: RuleHint }): ReactElement {
+  const { t, i18n } = useTranslation('limits');
+  let text: string;
+  if (hint.kind === 'categories') {
+    text = t('rule.onCategories', { names: hint.names.join(', ') });
+  } else if (hint.until === null) {
+    text = t('rule.onGroup', { name: hint.name });
+  } else {
+    text = t('rule.onGroupUntil', {
+      name: hint.name,
+      date: formatLongDate(hint.until, i18n.language),
+    });
+  }
+  return <p className="text-xs text-muted-foreground">{text}</p>;
 }
 
 function LimitSummary({
