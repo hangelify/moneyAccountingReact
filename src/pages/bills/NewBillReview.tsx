@@ -215,7 +215,9 @@ export function NewBillReview(): ReactElement | null {
   const createMode = mode === 'create';
   const uncategorised =
     createMode &&
-    edits.items.some((item) => item.sub_category === null && !item.category);
+    edits.items.some(
+      (item) => item.sub_category === null && !item.category && !item.group
+    );
   // Empty amounts are flagged on their own fields.
   const saveDisabled =
     saveMutation.isPending ||

@@ -522,11 +522,6 @@
       "count": 4
     }
   },
-  "src/pages/bills/billDetailEdits.ts": {
-    "@typescript-eslint/prefer-nullish-coalescing": {
-      "count": 2
-    }
-  },
   "src/pages/bills/billToSpending.test.ts": {
     "@typescript-eslint/restrict-template-expressions": {
       "count": 2

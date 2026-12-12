@@ -79,7 +79,9 @@ export function toConfirmItem(item: BillEditItem): ConfirmBillItem {
 }
 
 function toCreateItem(item: BillEditItem): CreateBillItem {
-  if (!item.sub_category && !item.category) throw new Error('uncategorised');
+  if (!item.sub_category && !item.category && !item.group) {
+    throw new Error('uncategorised');
+  }
   return {
     ...categoryFields(item),
     ...groupField(item),

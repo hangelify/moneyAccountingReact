@@ -5,6 +5,7 @@ import {
   buildCreatePayload,
   hasMissingAmounts,
   receiptFieldErrors,
+  toConfirmItem,
 } from './buildConfirmPayload';
 
 const TODAY = '2026-10-29';
@@ -25,6 +26,21 @@ function makeItem(overrides: Partial<BillEditItem> = {}): BillEditItem {
     ...overrides,
   };
 }
+
+const GROUP_ONLY: Partial<BillEditItem> = {
+  sub_category: null,
+  category: null,
+  group: { id: 'g2', name: 'Pets', manual: true },
+};
+
+describe('toConfirmItem', () => {
+  it('confirms a group-only line', () => {
+    const item = toConfirmItem(makeItem({ ...GROUP_ONLY }));
+    expect(item).toMatchObject({ group_id: 'g2' });
+    expect(item).not.toHaveProperty('category_id');
+    expect(item).not.toHaveProperty('sub_category_id');
+  });
+});
 
 function makeEdits(overrides: Partial<BillEdits> = {}): BillEdits {
   return {
@@ -197,6 +213,18 @@ describe('buildCreatePayload', () => {
     expect(p).not.toHaveProperty('new_market');
     expect(p.items[0]).toEqual({
       sub_category_id: 's1',
+      product_count: 1,
+      amount: 1.2,
+    });
+  });
+
+  it('creates a group-only line', () => {
+    const p = buildCreatePayload(
+      makeEdits({ items: [makeItem({ ...GROUP_ONLY })] }),
+      TODAY
+    );
+    expect(p.items[0]).toEqual({
+      group_id: 'g2',
       product_count: 1,
       amount: 1.2,
     });

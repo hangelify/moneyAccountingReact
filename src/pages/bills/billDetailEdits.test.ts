@@ -188,6 +188,31 @@ describe('isEditsValid', () => {
     expect(isEditsValid(edits)).toBe(true);
   });
 
+  it('accepts a new line with only a group', () => {
+    const edits = billToEdits(makeBill());
+    const line = {
+      name: '',
+      quantity: 1,
+      unit: 'piece' as const,
+      weight_kg: null,
+      price_per_kg: null,
+      final_price: 1.5,
+      sub_category: null,
+      category: null,
+      group: { id: 'g2', name: 'Pets', manual: true },
+      category_confidence: 1,
+    };
+    expect(isEditsValid({ ...edits, items: [...edits.items, line] })).toBe(
+      true
+    );
+    expect(
+      isEditsValid({
+        ...edits,
+        items: [...edits.items, { ...line, group: null }],
+      })
+    ).toBe(false);
+  });
+
   it('accepts a new line with only a category', () => {
     const edits = billToEdits(makeBill());
     edits.items = [

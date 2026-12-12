@@ -61,10 +61,14 @@ export function isEditsValid(edits: BillEdits): boolean {
     (edits.total_amount ?? 0) > 0 &&
     edits.items.length > 0 &&
     edits.items.every((item) => (item.final_price ?? 0) > 0) &&
-    // The server needs a name or a category to create a line.
+    // The server needs a name, a category or a group to create a line.
     edits.items.every(
       (item) =>
-        item.id || item.name.trim() || item.sub_category || item.category
+        Boolean(item.id) ||
+        item.name.trim() !== '' ||
+        item.sub_category !== null ||
+        item.category !== null ||
+        item.group !== null
     ) &&
     receiptFieldErrors(edits).length === 0
   );

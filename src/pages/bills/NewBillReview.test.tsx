@@ -279,7 +279,9 @@ describe('NewBillReview', () => {
       renderReview();
       expect(saveButton()).toBeDisabled();
       expect(
-        screen.getByText('Pick a category for every line before saving.')
+        screen.getByText(
+          'Pick a category or a group for every line before saving.'
+        )
       ).toBeInTheDocument();
       act(() => {
         useBillDraftStore.getState().updateItem(0, { sub_category: CAT });
@@ -292,6 +294,52 @@ describe('NewBillReview', () => {
         expect(document.body.dataset.pathname).toBe('/bills/confirmed');
       });
       expect(mock.history.post[0]!.url).toBe('/households/hh-1/bills');
+    });
+
+    it('create mode saves a line with only a group', async () => {
+      seedDraft({ mode: 'create', items: [item(null)] });
+      mock.onPost('/households/hh-1/bills').reply(201, {});
+      renderReview();
+      act(() => {
+        useBillDraftStore.getState().updateItem(0, {
+          group: { id: 'g2', name: 'Pets', manual: true },
+        });
+      });
+      await waitFor(() => {
+        expect(saveButton()).toBeEnabled();
+      });
+      await userEvent.click(saveButton());
+      await waitFor(() => {
+        expect(mock.history.post).toHaveLength(1);
+      });
+      const body = JSON.parse(mock.history.post[0]?.data as string) as {
+        items: { group_id?: string }[];
+      };
+      expect(body.items[0]?.group_id).toBe('g2');
+    });
+
+    it('create mode blocks a line whose group was reset', async () => {
+      seedDraft({ mode: 'create', items: [item(null)] });
+      renderReview();
+      act(() => {
+        useBillDraftStore.getState().updateItem(0, {
+          group: { id: 'g2', name: 'Pets', manual: true },
+        });
+      });
+      await waitFor(() => {
+        expect(saveButton()).toBeEnabled();
+      });
+      act(() => {
+        useBillDraftStore.getState().updateItem(0, { group: null });
+      });
+      await waitFor(() => {
+        expect(saveButton()).toBeDisabled();
+      });
+      expect(
+        screen.getByText(
+          'Pick a category or a group for every line before saving.'
+        )
+      ).toBeInTheDocument();
     });
 
     it('create mode saves a line with only a category', async () => {
@@ -307,7 +355,9 @@ describe('NewBillReview', () => {
         expect(saveButton()).toBeEnabled();
       });
       expect(
-        screen.queryByText('Pick a category for every line before saving.')
+        screen.queryByText(
+          'Pick a category or a group for every line before saving.'
+        )
       ).toBeNull();
       await userEvent.click(saveButton());
       await waitFor(() => {
