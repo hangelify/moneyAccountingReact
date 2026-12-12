@@ -300,6 +300,25 @@ describe('LimitForm', () => {
       expect(refresh).toHaveBeenCalledWith(false);
     });
 
+    it('lists a past version as history, not as removed', async () => {
+      const past = {
+        ...BREAD,
+        id: 'l0',
+        amount: 80,
+        effective_to: '2026-03-01',
+      };
+      mutateAsync.mockRejectedValue(
+        refusal('group_has_category_limits', past, BREAD)
+      );
+      await saveGroup();
+      expect(
+        within(dialog()).getByText(
+          'Bread: €80.00 / month, until March 1, 2026 (history)'
+        )
+      ).toBeInTheDocument();
+      expect(within(dialog()).queryByText(/removed/)).not.toBeInTheDocument();
+    });
+
     it("asks to replace the group's limit on 409", async () => {
       mutateAsync.mockRejectedValue(
         refusal('category_in_limited_group', GROUP_LIMIT)

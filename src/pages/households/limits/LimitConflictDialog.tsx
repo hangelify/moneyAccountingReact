@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import type { LimitConflict, RuleReason } from '@/api/limitConflicts';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import { formatAmount, formatLongDate } from '@/lib/format';
+import { todayUtcIsoDate } from '@/lib/limitPeriods';
 import type { LimitTarget } from '@/types/categoryLimits';
 
 /** The limits that a save would replace, waiting for the user's yes. */
@@ -41,7 +42,12 @@ export function LimitConflictDialog({
     if (l.effective_to === null) {
       return t('conflict.item', { name: l.target.name, limit });
     }
-    return t('conflict.itemUntil', {
+    // A version that already ended is history; one ending later was removed.
+    const key =
+      l.effective_to <= todayUtcIsoDate()
+        ? 'conflict.itemPast'
+        : 'conflict.itemUntil';
+    return t(key, {
       name: l.target.name,
       limit,
       date: formatLongDate(l.effective_to, i18n.language),

@@ -60,6 +60,7 @@
     "warn_category_in_limited_group": "The whole group loses its limit, so its other categories are left without one. Its history from the start of the new limit's current period is deleted.",
     "item": "{{name}}: {{limit}}",
     "itemUntil": "{{name}}: {{limit}}, removed, applies until {{date}}",
+    "itemPast": "{{name}}: {{limit}}, until {{date}} (history)",
     "changed": "The limits have just changed. Please check them again.",
     "confirm": "Replace"
   },
