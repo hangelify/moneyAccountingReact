@@ -4,6 +4,7 @@ import { householdPath } from '@/const/households';
 import type {
   CategoryLimit,
   CreateCategoryLimitRequest,
+  GroupLimit,
   SpendingLimit,
   UpdateCategoryLimitRequest,
 } from '@/types/categoryLimits';
@@ -82,6 +83,40 @@ export const categoryLimitsApi = {
   remove: async (hid: string, categoryId: string): Promise<CategoryLimit> => {
     const { data } = await apiClient.delete<CategoryLimit>(
       householdPath(hid, CATEGORY_LIMITS_ENDPOINTS.ONE(categoryId))
+    );
+    return data;
+  },
+
+  /** Sets the limit of a group (it has no open one). */
+  createGroup: async (
+    hid: string,
+    groupId: string,
+    body: UpdateCategoryLimitRequest
+  ): Promise<GroupLimit> => {
+    const { data } = await apiClient.post<GroupLimit>(
+      householdPath(hid, CATEGORY_LIMITS_ENDPOINTS.GROUP(groupId)),
+      body
+    );
+    return data;
+  },
+
+  /** Changes the open limit of a group. */
+  updateGroup: async (
+    hid: string,
+    groupId: string,
+    body: UpdateCategoryLimitRequest
+  ): Promise<GroupLimit> => {
+    const { data } = await apiClient.put<GroupLimit>(
+      householdPath(hid, CATEGORY_LIMITS_ENDPOINTS.GROUP(groupId)),
+      body
+    );
+    return data;
+  },
+
+  /** Ends the open limit of a group at the end of its current period. */
+  removeGroup: async (hid: string, groupId: string): Promise<GroupLimit> => {
+    const { data } = await apiClient.delete<GroupLimit>(
+      householdPath(hid, CATEGORY_LIMITS_ENDPOINTS.GROUP(groupId))
     );
     return data;
   },

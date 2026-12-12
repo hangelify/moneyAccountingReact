@@ -1,12 +1,13 @@
 import { addDays } from '@/lib/isoDate';
-import type { CategoryLimit } from '@/types/categoryLimits';
+import { targetKey, targetOf } from '@/lib/limitTarget';
+import type { SpendingLimit } from '@/types/categoryLimits';
 
 export type HistoryEntry =
   | {
       kind: 'version';
       from: string;
       lastMonth: string | null;
-      limit: CategoryLimit;
+      limit: SpendingLimit;
     }
   | { kind: 'gap'; from: string; lastMonth: string };
 
@@ -15,19 +16,20 @@ function monthBefore(firstOfMonth: string): string {
   return `${addDays(firstOfMonth, -1).slice(0, 8)}01`;
 }
 
-/** Per category, newest first. `from`/`lastMonth` are `YYYY-MM-01`. */
+/** Per target (`targetKey`), newest first. `from`/`lastMonth` are `YYYY-MM-01`. */
 export function buildLimitHistory(
-  versions: CategoryLimit[]
+  versions: SpendingLimit[]
 ): Map<string, HistoryEntry[]> {
-  const byCategory = new Map<string, CategoryLimit[]>();
+  const byTarget = new Map<string, SpendingLimit[]>();
   for (const v of versions) {
-    const list = byCategory.get(v.category_id);
+    const key = targetKey(targetOf(v));
+    const list = byTarget.get(key);
     if (list) list.push(v);
-    else byCategory.set(v.category_id, [v]);
+    else byTarget.set(key, [v]);
   }
 
   const result = new Map<string, HistoryEntry[]>();
-  for (const [categoryId, list] of byCategory) {
+  for (const [key, list] of byTarget) {
     const sorted = [...list].sort((a, b) =>
       a.effective_from.localeCompare(b.effective_from)
     );
@@ -51,7 +53,7 @@ export function buildLimitHistory(
       });
     }
     entries.reverse();
-    result.set(categoryId, entries);
+    result.set(key, entries);
   }
   return result;
 }

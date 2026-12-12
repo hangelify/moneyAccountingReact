@@ -25,6 +25,10 @@
   "errors": {
     "exists": "This category already has a limit — the list was refreshed.",
     "gone": "The category was deleted or the limit no longer exists — the list was refreshed.",
+    "exists_group": "This group already has a limit — the list was refreshed.",
+    "group_has_category_limits": "Categories of this group have limits. Remove them first.",
+    "category_in_limited_group": "The limit is set on the group.",
+    "gone_group": "The group was deleted or the limit no longer exists — the list was refreshed.",
     "saveFailed": "Could not save the limit. Please try again."
   },
   "per": {
@@ -61,6 +65,10 @@
     "currency": "Budget currency: {{currency}}",
     "loadFailed": "Couldn't load limits",
     "empty": "This budget has no categories"
+  },
+  "section": {
+    "ungrouped": "No group",
+    "deleted": "Deleted categories"
   },
   "report": {
     "spentOf": "Spent {{spent}} of {{limit}}",

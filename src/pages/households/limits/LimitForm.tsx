@@ -12,39 +12,38 @@ import {
 } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
+import type { LimitSaveConflict } from '@/api/limitConflicts';
 import {
   LIMIT_PERIOD_TYPES,
   formatPeriod,
   todayUtcIsoDate,
   type LimitPeriodType,
 } from '@/lib/limitPeriods';
-import type { CategoryLimit } from '@/types/categoryLimits';
+import type { LimitTarget, SpendingLimit } from '@/types/categoryLimits';
 import { SaveButton } from '../SaveButton';
 import { limitHint, type LimitHint } from './limitHint';
 import { useLimitForm, type LimitFormApi } from './useLimitForm';
 
 interface LimitFormProps {
   hid: string;
-  categoryId: string;
-  categoryName: string;
-  current: CategoryLimit | null;
+  target: LimitTarget;
+  current: SpendingLimit | null;
   currency: string;
   /** `true` after a save, `false` on cancel or when the limit is gone. */
   onDone: (saved: boolean) => void;
 }
 
-/** Inline form of one category's limit, with what saving would change. */
+/** Inline form of one limit, of a category or of a group, with what saving would change. */
 export function LimitForm({
   hid,
-  categoryId,
-  categoryName,
+  target,
   current,
   currency,
   onDone,
 }: LimitFormProps): ReactElement {
   const { t, i18n } = useTranslation('limits');
   const { form, submit, periodType, pending, unchanged, conflict } =
-    useLimitForm(hid, categoryId, current, onDone);
+    useLimitForm(hid, target, current, onDone);
   const hint = limitHint(periodType, current, todayUtcIsoDate());
 
   const onKeyDown = (e: KeyboardEvent): void => {
@@ -59,7 +58,7 @@ export function LimitForm({
             <AmountField
               form={form}
               currency={currency}
-              categoryName={categoryName}
+              targetName={target.name}
               disabled={pending}
             />
             <PeriodField form={form} disabled={pending} />
@@ -82,9 +81,9 @@ export function LimitForm({
         <p aria-live="polite" className="text-xs text-muted-foreground">
           {hintText(hint, periodType, t, i18n.language)}
         </p>
-        {conflict && (
+        {conflict !== null && (
           <p role="alert" className="text-sm font-medium text-destructive">
-            {t('errors.exists')}
+            {conflictText(conflict, target.type, t)}
           </p>
         )}
       </Form>
@@ -95,12 +94,12 @@ export function LimitForm({
 function AmountField({
   form,
   currency,
-  categoryName,
+  targetName,
   disabled,
 }: {
   form: LimitFormApi;
   currency: string;
-  categoryName: string;
+  targetName: string;
   disabled: boolean;
 }): ReactElement {
   const { t } = useTranslation('limits');
@@ -117,7 +116,7 @@ function AmountField({
                 inputMode="decimal"
                 autoComplete="off"
                 autoFocus
-                aria-description={categoryName}
+                aria-description={targetName}
                 disabled={disabled}
                 {...field}
               />
@@ -168,6 +167,17 @@ function joinPeriods(labels: string[], t: TFunction<'limits'>): string {
   if (labels.length <= 1) return first;
   if (labels.length === 2) return t('hint.two', { first, second: last });
   return t('hint.range', { first, last });
+}
+
+function conflictText(
+  conflict: LimitSaveConflict,
+  type: LimitTarget['type'],
+  t: TFunction<'limits'>
+): string {
+  if (conflict === 'exists') {
+    return t(type === 'group' ? 'errors.exists_group' : 'errors.exists');
+  }
+  return t(`errors.${conflict}`);
 }
 
 /** "Applies from Q4 2026. …", the periods left without a limit and what

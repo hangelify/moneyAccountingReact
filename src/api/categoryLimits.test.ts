@@ -3,6 +3,7 @@ import MockAdapter from 'axios-mock-adapter';
 import { apiClient } from '@/auth/apiClient';
 import { ApiError } from '@/auth/apiError';
 import type { CategoryLimit } from '@/types/categoryLimits';
+import { makeGroupLimit } from '@/test/groupLimit';
 import type { LimitReport } from '@/types/limitReport';
 import { makeReportCategory } from '@/test/limitReport';
 import { categoryLimitsApi } from './categoryLimits';
@@ -108,6 +109,48 @@ describe('categoryLimitsApi', () => {
     const ending = limit({ effective_to: '2026-12-01' });
     mock.onDelete('/households/hh-1/category-limits/c1').reply(200, ending);
     await expect(categoryLimitsApi.remove('hh-1', 'c1')).resolves.toEqual(
+      ending
+    );
+  });
+
+  it('createGroup POSTs period and amount to the group', async () => {
+    const created = makeGroupLimit();
+    mock
+      .onPost('/households/hh-1/category-limits/groups/g1')
+      .reply(201, created);
+    const saved = await categoryLimitsApi.createGroup('hh-1', 'g1', {
+      period_type: 'MONTHLY',
+      amount: 400,
+    });
+    expect(saved).toEqual(created);
+    expect(JSON.parse(String(mock.history.post[0]?.data))).toEqual({
+      period_type: 'MONTHLY',
+      amount: 400,
+    });
+  });
+
+  it('updateGroup PUTs period and amount to the group', async () => {
+    const updated = { ...makeGroupLimit(), amount: 450 };
+    mock
+      .onPut('/households/hh-1/category-limits/groups/g1')
+      .reply(200, updated);
+    const saved = await categoryLimitsApi.updateGroup('hh-1', 'g1', {
+      period_type: 'MONTHLY',
+      amount: 450,
+    });
+    expect(saved).toEqual(updated);
+    expect(JSON.parse(String(mock.history.put[0]?.data))).toEqual({
+      period_type: 'MONTHLY',
+      amount: 450,
+    });
+  });
+
+  it('removeGroup DELETEs the group limit and returns its end date', async () => {
+    const ending = { ...makeGroupLimit(), effective_to: '2026-12-01' };
+    mock
+      .onDelete('/households/hh-1/category-limits/groups/g1')
+      .reply(200, ending);
+    await expect(categoryLimitsApi.removeGroup('hh-1', 'g1')).resolves.toEqual(
       ending
     );
   });

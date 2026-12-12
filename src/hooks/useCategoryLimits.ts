@@ -12,9 +12,11 @@ import { ApiError } from '@/auth/apiError';
 import { isHouseholdForbidden } from '@/auth/isHouseholdForbidden';
 import { toast } from '@/components/ui/use-toast';
 import { formatAmount } from '@/lib/format';
+import { targetKey, targetOf } from '@/lib/limitTarget';
 import type {
   CategoryLimit,
   GroupLimit,
+  LimitTarget,
   SpendingLimit,
   UpdateCategoryLimitRequest,
 } from '@/types/categoryLimits';
@@ -33,9 +35,9 @@ export const categoryLimitsKey = (hid: string) =>
 export const categoryLimitHistoryKey = (hid: string) =>
   [...categoryLimitsKey(hid), 'history'] as const;
 
-export interface SaveCategoryLimitVars {
-  categoryId: string;
-  /** The category has an open limit (`effective_to === null`): PUT, else POST. */
+export interface SaveLimitVars {
+  target: LimitTarget;
+  /** The target has an open limit (`effective_to === null`): PUT, else POST. */
   hasOpenLimit: boolean;
   body: UpdateCategoryLimitRequest;
 }
@@ -74,26 +76,34 @@ export function useGroupLimitQuery(
   });
 }
 
-export function useCategoryLimitHistoryQuery(
-  hid: string
-): UseQueryResult<CategoryLimit[]> {
+/** Every limit in force today, of categories and of groups. */
+export function useLimitsQuery(hid: string): UseQueryResult<SpendingLimit[]> {
   return useQuery({
-    queryKey: categoryLimitHistoryKey(hid),
-    queryFn: () => categoryLimitsApi.history(hid),
-    select: onlyCategories,
+    queryKey: categoryLimitsKey(hid),
+    queryFn: () => categoryLimitsApi.list(hid),
   });
 }
 
-/** Puts the server's answer in place of the category's limit in the list. */
+/** Every version of every limit, of categories and of groups. */
+export function useLimitHistoryQuery(
+  hid: string
+): UseQueryResult<SpendingLimit[]> {
+  return useQuery({
+    queryKey: categoryLimitHistoryKey(hid),
+    queryFn: () => categoryLimitsApi.history(hid),
+  });
+}
+
+/** Puts the server's answer in place of the target's limit in the list. */
 function storeLimit(
   client: QueryClient,
   hid: string,
-  saved: CategoryLimit
+  saved: SpendingLimit
 ): void {
+  const key = targetKey(targetOf(saved));
+  const same = (l: SpendingLimit): boolean => targetKey(targetOf(l)) === key;
   client.setQueryData<SpendingLimit[]>(categoryLimitsKey(hid), (list = []) =>
-    list.some((l) => l.category_id === saved.category_id)
-      ? list.map((l) => (l.category_id === saved.category_id ? saved : l))
-      : [...list, saved]
+    list.some(same) ? list.map((l) => (same(l) ? saved : l)) : [...list, saved]
   );
   // Marks the list stale without refetching it; the report refetches if shown.
   void client.invalidateQueries({
@@ -117,31 +127,46 @@ export function useRefreshCategoryLimits(
       void client.invalidateQueries({
         queryKey: ['households', hid, 'categories'],
       });
+      // Inline key: `useCategoryGroups` imports this file.
+      void client.invalidateQueries({
+        queryKey: ['households', hid, 'category-groups'],
+      });
     }
   };
 }
 
-export function useSaveCategoryLimit(
+/** Sets or changes the limit of a category or of a group. */
+export function useSaveLimit(
   hid: string
-): UseMutationResult<CategoryLimit, unknown, SaveCategoryLimitVars> {
+): UseMutationResult<SpendingLimit, unknown, SaveLimitVars> {
   const client = useQueryClient();
-  return useMutation<CategoryLimit, unknown, SaveCategoryLimitVars>({
-    mutationFn: ({ categoryId, hasOpenLimit, body }) =>
-      hasOpenLimit
-        ? categoryLimitsApi.update(hid, categoryId, body)
-        : categoryLimitsApi.create(hid, { category_id: categoryId, ...body }),
+  return useMutation<SpendingLimit, unknown, SaveLimitVars>({
+    mutationFn: ({ target, hasOpenLimit, body }) => {
+      if (target.type === 'group') {
+        return hasOpenLimit
+          ? categoryLimitsApi.updateGroup(hid, target.id, body)
+          : categoryLimitsApi.createGroup(hid, target.id, body);
+      }
+      return hasOpenLimit
+        ? categoryLimitsApi.update(hid, target.id, body)
+        : categoryLimitsApi.create(hid, { category_id: target.id, ...body });
+    },
     onSuccess: (saved) => {
       storeLimit(client, hid, saved);
     },
   });
 }
 
-export function useRemoveCategoryLimit(
+/** Ends the open limit of a category or of a group. */
+export function useRemoveLimit(
   hid: string
-): UseMutationResult<CategoryLimit, unknown, string> {
+): UseMutationResult<SpendingLimit, unknown, LimitTarget> {
   const client = useQueryClient();
-  return useMutation<CategoryLimit, unknown, string>({
-    mutationFn: (categoryId) => categoryLimitsApi.remove(hid, categoryId),
+  return useMutation<SpendingLimit, unknown, LimitTarget>({
+    mutationFn: (target) =>
+      target.type === 'group'
+        ? categoryLimitsApi.removeGroup(hid, target.id)
+        : categoryLimitsApi.remove(hid, target.id),
     onSuccess: (saved) => {
       storeLimit(client, hid, saved);
     },

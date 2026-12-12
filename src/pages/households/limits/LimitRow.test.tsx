@@ -1,21 +1,29 @@
 import '@/i18n';
 import { useState, type ReactElement } from 'react';
 import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ApiError } from '@/auth/apiError';
+import { toast } from '@/components/ui/use-toast';
+import type * as UseToastModule from '@/components/ui/use-toast';
 import { LimitRow } from './LimitRow';
 import type { HistoryEntry } from './limitHistory';
 import type { LimitRowModel } from './limitRows';
+import { makeGroupLimit } from '@/test/groupLimit';
 import { makeLimit } from './testLimits';
+
+vi.mock('@/components/ui/use-toast', async (importOriginal) => {
+  const actual = await importOriginal<typeof UseToastModule>();
+  return { ...actual, toast: vi.fn() };
+});
 
 const saveMutate = vi.fn();
 const removeMutate = vi.fn();
 const refresh = vi.fn();
 
 vi.mock('@/hooks/useCategoryLimits', () => ({
-  useSaveCategoryLimit: () => ({ mutateAsync: saveMutate, isPending: false }),
-  useRemoveCategoryLimit: () => ({
+  useSaveLimit: () => ({ mutateAsync: saveMutate, isPending: false }),
+  useRemoveLimit: () => ({
     mutateAsync: removeMutate,
     isPending: false,
   }),
@@ -23,8 +31,7 @@ vi.mock('@/hooks/useCategoryLimits', () => ({
 }));
 
 const row = (overrides: Partial<LimitRowModel> = {}): LimitRowModel => ({
-  categoryId: 'c1',
-  name: 'Food',
+  target: { type: 'category', id: 'c1', name: 'Food' },
   limit: makeLimit({ amount: 400 }),
   state: 'active',
   otherCurrency: false,
@@ -180,8 +187,24 @@ describe('LimitRow', () => {
     const dialog = await screen.findByRole('dialog');
     expect(dialog).toHaveTextContent('December 1, 2026');
     await userEvent.click(screen.getByRole('button', { name: 'Remove' }));
-    expect(removeMutate).toHaveBeenCalledWith('c1');
+    expect(removeMutate).toHaveBeenCalledWith({
+      type: 'category',
+      id: 'c1',
+      name: 'Food',
+    });
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('removes the limit of a group', async () => {
+    const target = { type: 'group', id: 'g1', name: 'Groceries' } as const;
+    renderRow(row({ target, limit: makeGroupLimit('g1') }));
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Remove limit for Groceries' })
+    );
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Remove' })
+    );
+    expect(removeMutate).toHaveBeenCalledWith(target);
   });
 
   it('refreshes the list when the limit was already removed (404)', async () => {
@@ -200,20 +223,28 @@ describe('LimitRow', () => {
 function TwoRows(): ReactElement {
   const [editing, setEditing] = useState<string | null>(null);
   const rows = [
-    row({ categoryId: 'a', name: 'Food', limit: null, state: 'none' }),
-    row({ categoryId: 'b', name: 'Rent', limit: null, state: 'none' }),
+    row({
+      target: { type: 'category', id: 'a', name: 'Food' },
+      limit: null,
+      state: 'none',
+    }),
+    row({
+      target: { type: 'category', id: 'b', name: 'Rent' },
+      limit: null,
+      state: 'none',
+    }),
   ];
   return (
     <ul>
       {rows.map((r) => (
         <LimitRow
-          key={r.categoryId}
+          key={r.target.id}
           hid="hh-1"
           row={r}
           currency="EUR"
-          editing={editing === r.categoryId}
+          editing={editing === r.target.id}
           onEdit={() => {
-            setEditing(r.categoryId);
+            setEditing(r.target.id);
           }}
           onDone={() => {
             setEditing(null);
@@ -259,5 +290,25 @@ describe('LimitRow switching', () => {
       screen.getByRole('button', { name: 'Set limit for Rent' })
     );
     expect(screen.getByLabelText('Amount')).toHaveFocus();
+  });
+
+  it('says the group is gone when its limit was already removed (404)', async () => {
+    removeMutate.mockRejectedValue(new ApiError(404, {}));
+    const target = { type: 'group', id: 'g1', name: 'Groceries' } as const;
+    renderRow(row({ target, limit: makeGroupLimit('g1') }));
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Remove limit for Groceries' })
+    );
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Remove' })
+    );
+    await waitFor(() => expect(refresh).toHaveBeenCalledWith(true));
+    expect(toast).toHaveBeenCalledWith(
+      expect.objectContaining({
+        title:
+          'The group was deleted or the limit no longer exists — the list was refreshed.',
+      })
+    );
+    expect(refresh).toHaveBeenCalledWith(true);
   });
 });

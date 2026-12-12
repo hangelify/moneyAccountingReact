@@ -3,10 +3,11 @@ import { useForm, useWatch, type UseFormReturn } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '@/auth/apiError';
+import { readSaveConflict, type LimitSaveConflict } from '@/api/limitConflicts';
 import { toast } from '@/components/ui/use-toast';
 import {
   useRefreshCategoryLimits,
-  useSaveCategoryLimit,
+  useSaveLimit,
 } from '@/hooks/useCategoryLimits';
 import type { LimitPeriodType } from '@/lib/limitPeriods';
 import {
@@ -14,7 +15,7 @@ import {
   type CategoryLimitFormData,
   type CategoryLimitFormInput,
 } from '@/lib/validation-schemas';
-import type { CategoryLimit } from '@/types/categoryLimits';
+import type { LimitTarget, SpendingLimit } from '@/types/categoryLimits';
 
 export type LimitFormApi = UseFormReturn<
   CategoryLimitFormInput,
@@ -29,21 +30,21 @@ interface UseLimitFormResult {
   pending: boolean;
   /** Save is off: an open limit without changes. */
   unchanged: boolean;
-  /** The server answered 409; the list was refreshed. */
-  conflict: boolean;
+  /** Why the server answered 409; the list was refreshed. */
+  conflict: LimitSaveConflict | null;
 }
 
-/** State and saving of one category's inline limit form. */
+/** State and saving of one target's inline limit form. */
 export function useLimitForm(
   hid: string,
-  categoryId: string,
-  current: CategoryLimit | null,
+  target: LimitTarget,
+  current: SpendingLimit | null,
   onDone: (saved: boolean) => void
 ): UseLimitFormResult {
   const { t } = useTranslation('limits');
-  const mutation = useSaveCategoryLimit(hid);
+  const mutation = useSaveLimit(hid);
   const refresh = useRefreshCategoryLimits(hid);
-  const [conflict, setConflict] = useState(false);
+  const [conflict, setConflict] = useState<LimitSaveConflict | null>(null);
   // isPending re-renders a tick late: a fast double click would POST twice.
   const inFlight = useRef(false);
   const hasOpenLimit = current?.effective_to === null;
@@ -59,11 +60,15 @@ export function useLimitForm(
 
   const onError = (error: unknown): void => {
     const status = error instanceof ApiError ? error.status : undefined;
-    if (status === 409) {
-      setConflict(true);
+    const saveConflict = readSaveConflict(error);
+    if (saveConflict) {
+      setConflict(saveConflict);
       refresh(false);
     } else if (status === 404) {
-      toast({ variant: 'destructive', title: t('errors.gone') });
+      toast({
+        variant: 'destructive',
+        title: t(target.type === 'group' ? 'errors.gone_group' : 'errors.gone'),
+      });
       refresh(true);
       onDone(false);
     } else if (error instanceof ApiError && status === 400) {
@@ -78,9 +83,9 @@ export function useLimitForm(
   const save = async (values: CategoryLimitFormData): Promise<void> => {
     if (inFlight.current) return;
     inFlight.current = true;
-    setConflict(false);
+    setConflict(null);
     try {
-      await mutation.mutateAsync({ categoryId, hasOpenLimit, body: values });
+      await mutation.mutateAsync({ target, hasOpenLimit, body: values });
       onDone(true);
     } catch (error) {
       onError(error);

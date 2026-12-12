@@ -5,7 +5,7 @@ import { Pencil, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { formatAmount, formatLongDate } from '@/lib/format';
 import { cn } from '@/lib/utils';
-import type { CategoryLimit } from '@/types/categoryLimits';
+import type { SpendingLimit } from '@/types/categoryLimits';
 import { LimitForm } from './LimitForm';
 import { LimitHistory } from './LimitHistory';
 import type { LimitRowModel } from './limitRows';
@@ -17,21 +17,28 @@ interface LimitRowProps {
   /** The budget's currency. */
   currency: string;
   editing: boolean;
+  /** A category inside a group: set in from the group's row. */
+  indent?: boolean;
+  /** Id for the name element, so a group's section can be named by it. */
+  nameId?: string | undefined;
   onEdit: () => void;
   onDone: () => void;
 }
 
-/** One category: its limit, the actions on it, or the inline form. */
+/** One category or group: its limit, the actions on it, or the inline form. */
 export function LimitRow({
   hid,
   row,
   currency,
   editing,
+  indent = false,
+  nameId,
   onEdit,
   onDone,
 }: LimitRowProps): ReactElement {
   const { t } = useTranslation('limits');
   const archived = row.state === 'archived';
+  const isGroup = row.target.type === 'group';
   const actionsRef = useRef<HTMLDivElement>(null);
   const wasEditing = useRef(editing);
 
@@ -50,12 +57,15 @@ export function LimitRow({
     <li
       className={cn(
         'space-y-1 border-b py-3 last:border-b-0',
+        isGroup &&
+          '-mx-4 bg-muted/50 px-4 first:rounded-t-lg last:rounded-b-lg',
+        indent && 'pl-6',
         archived && 'text-muted-foreground'
       )}
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="font-medium">
-          {row.name}
+        <span id={nameId} className={isGroup ? 'font-semibold' : 'font-medium'}>
+          {row.target.name}
           {archived && (
             <span className="ml-2 rounded bg-muted px-2 py-0.5 text-xs">
               {t('row.archived')}
@@ -67,8 +77,7 @@ export function LimitRow({
       {editing ? (
         <LimitForm
           hid={hid}
-          categoryId={row.categoryId}
-          categoryName={row.name}
+          target={row.target}
           current={row.limit}
           currency={currency}
           onDone={onDone}
@@ -80,7 +89,7 @@ export function LimitRow({
       )}
       {!editing && (
         <LimitHistory
-          name={row.name}
+          name={row.target.name}
           entries={row.history}
           hasCurrentLimit={row.limit !== null}
         />
@@ -117,7 +126,7 @@ function LimitSummary({
 }
 
 function limitText(
-  limit: CategoryLimit,
+  limit: SpendingLimit,
   t: TFunction<'limits'>,
   lang: string
 ): string {
@@ -149,7 +158,7 @@ function RowActions({
         type="button"
         variant="outline"
         size="sm"
-        aria-label={t('row.setLabel', { name: row.name })}
+        aria-label={t('row.setLabel', { name: row.target.name })}
         onClick={onEdit}
       >
         {t('row.set')}
@@ -162,7 +171,7 @@ function RowActions({
         type="button"
         variant="ghost"
         size="icon"
-        aria-label={t('row.editLabel', { name: row.name })}
+        aria-label={t('row.editLabel', { name: row.target.name })}
         onClick={onEdit}
       >
         <Pencil className="h-4 w-4" />
@@ -171,7 +180,7 @@ function RowActions({
         type="button"
         variant="ghost"
         size="icon"
-        aria-label={t('row.removeLabel', { name: row.name })}
+        aria-label={t('row.removeLabel', { name: row.target.name })}
         onClick={() => {
           setRemoving(true);
         }}
@@ -180,7 +189,7 @@ function RowActions({
       </Button>
       <RemoveLimitDialog
         hid={hid}
-        name={row.name}
+        target={row.target}
         limit={row.limit}
         open={removing}
         onOpenChange={setRemoving}

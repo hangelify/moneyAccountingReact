@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { buildLimitHistory, monthLabel, monthRange } from './limitHistory';
+import { makeGroupLimit } from '@/test/groupLimit';
 import { makeLimit } from './testLimits';
 
 describe('buildLimitHistory', () => {
@@ -18,7 +19,7 @@ describe('buildLimitHistory', () => {
     });
     const c = makeLimit({ id: 'c', category_id: 'c2' });
     const h = buildLimitHistory([a, b, c]);
-    expect(h.get('c1')).toEqual([
+    expect(h.get('category:c1')).toEqual([
       { kind: 'version', from: '2026-11-01', lastMonth: null, limit: b },
       {
         kind: 'version',
@@ -27,7 +28,7 @@ describe('buildLimitHistory', () => {
         limit: a,
       },
     ]);
-    expect(h.get('c2')).toHaveLength(1);
+    expect(h.get('category:c2')).toHaveLength(1);
   });
 
   it('inserts a gap between versions', () => {
@@ -39,19 +40,19 @@ describe('buildLimitHistory', () => {
       }),
       makeLimit({ id: 'b', effective_from: '2026-07-01', effective_to: null }),
     ]);
-    expect(h.get('c1')?.[1]).toEqual({
+    expect(h.get('category:c1')?.[1]).toEqual({
       kind: 'gap',
       from: '2026-05-01',
       lastMonth: '2026-06-01',
     });
-    expect(h.get('c1')).toHaveLength(3);
+    expect(h.get('category:c1')).toHaveLength(3);
   });
 
   it('adds no gap for adjacent versions or after the last closed one', () => {
     const h = buildLimitHistory([
       makeLimit({ effective_from: '2026-09-01', effective_to: '2026-11-01' }),
     ]);
-    expect(h.get('c1')).toHaveLength(1);
+    expect(h.get('category:c1')).toHaveLength(1);
     const adj = buildLimitHistory([
       makeLimit({
         id: 'a',
@@ -60,14 +61,14 @@ describe('buildLimitHistory', () => {
       }),
       makeLimit({ id: 'b', effective_from: '2026-11-01', effective_to: null }),
     ]);
-    expect(adj.get('c1')).toHaveLength(2);
+    expect(adj.get('category:c1')).toHaveLength(2);
   });
 
   it('keeps an ending version closed', () => {
     const h = buildLimitHistory([
       makeLimit({ effective_from: '2026-09-01', effective_to: '2026-12-01' }),
     ]);
-    expect(h.get('c1')?.[0]).toMatchObject({
+    expect(h.get('category:c1')?.[0]).toMatchObject({
       kind: 'version',
       lastMonth: '2026-11-01',
     });
@@ -82,9 +83,22 @@ describe('buildLimitHistory', () => {
         effective_to: '2026-11-01',
       }),
     ]);
-    expect(h.get('c1')?.map((e) => e.from)).toEqual([
+    expect(h.get('category:c1')?.map((e) => e.from)).toEqual([
       '2026-11-01',
       '2026-09-01',
+    ]);
+  });
+});
+
+describe('buildLimitHistory keys', () => {
+  it("keeps a group's versions apart from a category with the same id", () => {
+    const h = buildLimitHistory([
+      makeLimit({ category_id: 'c1' }),
+      makeGroupLimit('c1'),
+    ]);
+    expect([...h.keys()].sort((a, b) => a.localeCompare(b))).toEqual([
+      'category:c1',
+      'group:c1',
     ]);
   });
 });
