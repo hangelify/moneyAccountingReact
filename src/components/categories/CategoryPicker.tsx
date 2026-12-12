@@ -34,6 +34,8 @@ interface CategoryPickerProps {
   'aria-label'?: string | undefined;
   // Show the full value in a tooltip when the trigger cuts it off.
   overflowTooltip?: boolean;
+  // The trigger's text when there's no value; defaults to a placeholder.
+  emptyLabel?: string;
 }
 
 const NONE = 'none';
@@ -58,6 +60,7 @@ export function CategoryPicker({
   id,
   'aria-label': ariaLabel,
   overflowTooltip,
+  emptyLabel,
 }: CategoryPickerProps): ReactElement {
   const { t } = useTranslation('bills');
   const { status, tree, refetch } = useCategoryTree();
@@ -115,7 +118,7 @@ export function CategoryPicker({
         <span className="truncate">
           {status === 'pending' && !label
             ? t('review.items.categoryLoading')
-            : (label ?? t('review.items.categoryPlaceholder'))}
+            : (label ?? emptyLabel ?? t('review.items.categoryPlaceholder'))}
         </span>
         <ChevronsUpDown aria-hidden className="h-4 w-4 shrink-0 opacity-50" />
       </button>

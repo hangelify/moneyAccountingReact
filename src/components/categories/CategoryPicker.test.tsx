@@ -46,10 +46,16 @@ function mockLists(mock: MockAdapter): void {
 
 function renderPicker(
   value: CategoryValue,
-  onChange: (next: CategoryValue) => void = vi.fn()
+  onChange: (next: CategoryValue) => void = vi.fn(),
+  emptyLabel?: string
 ): void {
   render(
-    <CategoryPicker value={value} onChange={onChange} aria-label="Category" />,
+    <CategoryPicker
+      value={value}
+      onChange={onChange}
+      aria-label="Category"
+      {...(emptyLabel ? { emptyLabel } : {})}
+    />,
     { wrapper: Wrapper }
   );
 }
@@ -68,6 +74,14 @@ describe('CategoryPicker', () => {
   });
   afterEach(() => {
     mock.restore();
+  });
+
+  it('shows the empty label when given', async () => {
+    mockLists(mock);
+    renderPicker(EMPTY, vi.fn(), 'No category');
+    const trigger = screen.getByRole('combobox', { name: 'Category' });
+    await waitFor(() => expect(trigger).not.toBeDisabled());
+    expect(trigger).toHaveTextContent('No category');
   });
 
   it("shows the line's category on the trigger", () => {
