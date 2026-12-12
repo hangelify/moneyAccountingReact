@@ -1,4 +1,4 @@
-import type { ReactElement } from 'react';
+import { useId, type ReactElement } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -37,6 +37,7 @@ export function LineGroupChip({
 }: LineGroupChipProps): ReactElement {
   const { t } = useTranslation('bills');
   const text = lineGroupText(group, t);
+  const hintId = useId();
   const hint = group?.manual
     ? t(
         hasCategory
@@ -50,17 +51,28 @@ export function LineGroupChip({
       <DropdownMenuTrigger
         type="button"
         disabled={!groups}
-        {...(hint ? { title: hint } : {})}
+        {...(hint ? { title: hint, 'aria-describedby': hintId } : {})}
         aria-label={`${t('review.items.group.label', { name: lineName })}: ${text}`}
         className="mt-1 inline-flex max-w-full items-center gap-1 rounded-full border px-2 py-0.5 text-xs text-muted-foreground hover:bg-accent disabled:opacity-50"
       >
         <span className="truncate">{text}</span>
         <ChevronDown className="h-3 w-3 shrink-0" />
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="start">
+      {hint && (
+        <span id={hintId} className="sr-only">
+          {hint}
+        </span>
+      )}
+      <DropdownMenuContent
+        align="start"
+        {...(hint ? { 'aria-describedby': hintId } : {})}
+      >
         {hint && (
           <>
-            <p className="max-w-64 px-2 py-1.5 text-xs text-muted-foreground">
+            <p
+              aria-hidden
+              className="max-w-64 px-2 py-1.5 text-xs text-muted-foreground"
+            >
               {hint}
             </p>
             <DropdownMenuSeparator />

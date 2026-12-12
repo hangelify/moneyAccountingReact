@@ -1,6 +1,6 @@
 import '@/i18n';
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { CategoryGroup } from '@/types/categoryGroups';
 import { LineGroupChip } from './LineGroupChip';
@@ -98,7 +98,7 @@ describe('LineGroupChip', () => {
     const hint = "Counts toward the Pets limit, not the category's.";
     expect(trigger()).toHaveAttribute('title', hint);
     await userEvent.click(trigger());
-    expect(screen.getByText(hint)).toBeInTheDocument();
+    expect(within(screen.getByRole('menu')).getByText(hint)).toBeVisible();
   });
 
   it('drops the category part when the line has none', async () => {
@@ -109,12 +109,21 @@ describe('LineGroupChip', () => {
     const hint = 'Counts toward the Pets limit.';
     expect(trigger()).toHaveAttribute('title', hint);
     await userEvent.click(trigger());
-    expect(screen.getByText(hint)).toBeInTheDocument();
+    expect(within(screen.getByRole('menu')).getByText(hint)).toBeVisible();
+  });
+
+  it('gives the hint to screen readers', async () => {
+    renderChip({ group: { id: 'g2', name: 'Pets', manual: true } });
+    const hint = "Counts toward the Pets limit, not the category's.";
+    expect(trigger()).toHaveAccessibleDescription(hint);
+    await userEvent.click(trigger());
+    expect(screen.getByRole('menu')).toHaveAccessibleDescription(hint);
   });
 
   it('gives no hint for a non-manual group', async () => {
     renderChip();
     expect(trigger()).not.toHaveAttribute('title');
+    expect(trigger()).toHaveAccessibleDescription('');
     await userEvent.click(trigger());
     expect(screen.queryByText(/counts toward/i)).not.toBeInTheDocument();
   });
