@@ -9,14 +9,17 @@ import { toast } from '@/components/ui/use-toast';
 import type * as UseToastModule from '@/components/ui/use-toast';
 import { makeGroupLimit } from '@/test/groupLimit';
 import { makeReportCategory } from '@/test/limitReport';
-import type { CategoryLimit } from '@/types/categoryLimits';
+import type { CategoryLimit, LimitTarget } from '@/types/categoryLimits';
 import {
   categoryLimitHistoryKey,
   categoryLimitsKey,
   useCategoryLimitHistoryQuery,
   useCategoryLimitsQuery,
+  useLimitsQuery,
   useRemoveCategoryLimit,
+  useRemoveLimit,
   useSaveCategoryLimit,
+  useSaveLimit,
   useSetCarryOver,
   type SetCarryOverVars,
 } from './useCategoryLimits';
@@ -28,6 +31,9 @@ vi.mock('@/api/categoryLimits', () => ({
     create: vi.fn(),
     update: vi.fn(),
     remove: vi.fn(),
+    createGroup: vi.fn(),
+    updateGroup: vi.fn(),
+    removeGroup: vi.fn(),
     setCarryOver: vi.fn(),
     history: vi.fn(),
   },
@@ -368,5 +374,119 @@ describe('useSetCarryOver', () => {
     expect(toast).not.toHaveBeenCalled();
     expect(spy).toHaveBeenCalledWith({ queryKey: limitReportKey('hh-1') });
     spy.mockRestore();
+  });
+});
+
+const GROUP: LimitTarget = { type: 'group', id: 'g1', name: 'Groceries' };
+
+describe('useLimitsQuery', () => {
+  it('keeps limits of groups', async () => {
+    const { wrapper } = setup();
+    const answer = [makeGroupLimit(), limit()];
+    vi.mocked(categoryLimitsApi.list).mockResolvedValue(answer);
+    const { result } = renderHook(() => useLimitsQuery('hh-9'), { wrapper });
+    await waitFor(() => {
+      expect(result.current.data).toEqual(answer);
+    });
+  });
+});
+
+describe('useSaveLimit', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it('POSTs a group limit and appends it', async () => {
+    const { client, wrapper } = setup();
+    const body = { period_type: 'MONTHLY', amount: 400 } as const;
+    vi.mocked(categoryLimitsApi.createGroup).mockResolvedValue(
+      makeGroupLimit()
+    );
+    const { result } = renderHook(() => useSaveLimit('hh-1'), { wrapper });
+    client.setQueryData(categoryLimitsKey('hh-1'), [limit()]);
+
+    await result.current.mutateAsync({
+      target: GROUP,
+      hasOpenLimit: false,
+      body,
+    });
+
+    expect(categoryLimitsApi.createGroup).toHaveBeenCalledWith(
+      'hh-1',
+      'g1',
+      body
+    );
+    expect(categoryLimitsApi.updateGroup).not.toHaveBeenCalled();
+    expect(client.getQueryData(categoryLimitsKey('hh-1'))).toEqual([
+      limit(),
+      makeGroupLimit(),
+    ]);
+  });
+
+  it('PUTs a group limit and replaces only that group', async () => {
+    const { client, wrapper } = setup();
+    client.setQueryData(categoryLimitsKey('hh-1'), [
+      makeGroupLimit('g1'),
+      makeGroupLimit('g2', 'Home'),
+      limit(),
+    ]);
+    const updated = { ...makeGroupLimit('g1'), amount: 450 };
+    vi.mocked(categoryLimitsApi.updateGroup).mockResolvedValue(updated);
+    const { result } = renderHook(() => useSaveLimit('hh-1'), { wrapper });
+
+    await result.current.mutateAsync({
+      target: GROUP,
+      hasOpenLimit: true,
+      body: { period_type: 'MONTHLY', amount: 450 },
+    });
+
+    expect(categoryLimitsApi.updateGroup).toHaveBeenCalledWith('hh-1', 'g1', {
+      period_type: 'MONTHLY',
+      amount: 450,
+    });
+    expect(client.getQueryData(categoryLimitsKey('hh-1'))).toEqual([
+      updated,
+      makeGroupLimit('g2', 'Home'),
+      limit(),
+    ]);
+  });
+
+  it('saves a category limit through the category endpoints', async () => {
+    const { wrapper } = setup();
+    const body = { period_type: 'MONTHLY', amount: 400 } as const;
+    vi.mocked(categoryLimitsApi.create).mockResolvedValue(
+      limit({ id: 'l3', category_id: 'c3' })
+    );
+    const { result } = renderHook(() => useSaveLimit('hh-1'), { wrapper });
+
+    await result.current.mutateAsync({
+      target: { type: 'category', id: 'c3', name: 'Fun' },
+      hasOpenLimit: false,
+      body,
+    });
+
+    expect(categoryLimitsApi.create).toHaveBeenCalledWith('hh-1', {
+      category_id: 'c3',
+      ...body,
+    });
+    expect(categoryLimitsApi.createGroup).not.toHaveBeenCalled();
+  });
+});
+
+describe('useRemoveLimit', () => {
+  it('DELETEs a group limit and stores its end date', async () => {
+    const { client, wrapper } = setup();
+    client.setQueryData(categoryLimitsKey('hh-1'), [makeGroupLimit(), limit()]);
+    const ending = { ...makeGroupLimit(), effective_to: '2026-12-01' };
+    vi.mocked(categoryLimitsApi.removeGroup).mockResolvedValue(ending);
+    const { result } = renderHook(() => useRemoveLimit('hh-1'), { wrapper });
+
+    await result.current.mutateAsync(GROUP);
+
+    expect(categoryLimitsApi.removeGroup).toHaveBeenCalledWith('hh-1', 'g1');
+    expect(client.getQueryData(categoryLimitsKey('hh-1'))).toEqual([
+      ending,
+      limit(),
+    ]);
   });
 });

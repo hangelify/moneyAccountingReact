@@ -1,10 +1,7 @@
-import type { SpendingLimit } from '@/types/categoryLimits';
+import type { GroupLimit } from '@/types/categoryLimits';
 
 /** A limit of a category group, as `GET /category-limits` lists it. */
-export const makeGroupLimit = (
-  id = 'g1',
-  name = 'Groceries'
-): SpendingLimit => ({
+export const makeGroupLimit = (id = 'g1', name = 'Groceries'): GroupLimit => ({
   id: `limit-${id}`,
   category_id: null,
   category_name: null,

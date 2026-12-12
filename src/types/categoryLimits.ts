@@ -29,6 +29,13 @@ export interface GroupLimit extends Omit<
 /** What `GET /category-limits` lists: limits of groups and of categories. */
 export type SpendingLimit = CategoryLimit | GroupLimit;
 
+/** What a limit applies to: one category or one category group. */
+export interface LimitTarget {
+  type: 'category' | 'group';
+  id: string;
+  name: string;
+}
+
 export interface CreateCategoryLimitRequest {
   category_id: string;
   period_type: LimitPeriodType;
