@@ -40,6 +40,8 @@ export interface SaveLimitVars {
   /** The target has an open limit (`effective_to === null`): PUT, else POST. */
   hasOpenLimit: boolean;
   body: UpdateCategoryLimitRequest;
+  /** Ids of the limits in the way, to end them with this save. */
+  replaceLimitIds?: string[];
 }
 
 /** The cache holds the whole answer; the screens of limits show only the ones
@@ -141,7 +143,11 @@ export function useSaveLimit(
 ): UseMutationResult<SpendingLimit, unknown, SaveLimitVars> {
   const client = useQueryClient();
   return useMutation<SpendingLimit, unknown, SaveLimitVars>({
-    mutationFn: ({ target, hasOpenLimit, body }) => {
+    mutationFn: ({ target, hasOpenLimit, body: values, replaceLimitIds }) => {
+      const body = {
+        ...values,
+        ...(replaceLimitIds && { replace_limit_ids: replaceLimitIds }),
+      };
       if (target.type === 'group') {
         return hasOpenLimit
           ? categoryLimitsApi.updateGroup(hid, target.id, body)
@@ -151,8 +157,12 @@ export function useSaveLimit(
         ? categoryLimitsApi.update(hid, target.id, body)
         : categoryLimitsApi.create(hid, { category_id: target.id, ...body });
     },
-    onSuccess: (saved) => {
+    onSuccess: (saved, { replaceLimitIds }) => {
       storeLimit(client, hid, saved);
+      // Other targets' limits ended too: the whole list changed.
+      if (replaceLimitIds) {
+        void client.invalidateQueries({ queryKey: categoryLimitsKey(hid) });
+      }
     },
   });
 }

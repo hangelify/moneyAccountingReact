@@ -110,6 +110,89 @@ describe('limits of groups', () => {
   });
 });
 
+describe('useSaveLimit with replace', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  const GROUP: LimitTarget = { type: 'group', id: 'g1', name: 'Groceries' };
+
+  it('sends the ids of the limits to replace', async () => {
+    const { wrapper } = setup();
+    vi.mocked(categoryLimitsApi.createGroup).mockResolvedValue(
+      makeGroupLimit()
+    );
+    const { result } = renderHook(() => useSaveLimit('hh-1'), { wrapper });
+    await result.current.mutateAsync({
+      target: GROUP,
+      hasOpenLimit: false,
+      body: { period_type: 'MONTHLY', amount: 400 },
+      replaceLimitIds: ['l1', 'l2'],
+    });
+    expect(categoryLimitsApi.createGroup).toHaveBeenCalledWith('hh-1', 'g1', {
+      period_type: 'MONTHLY',
+      amount: 400,
+      replace_limit_ids: ['l1', 'l2'],
+    });
+  });
+
+  it('sends no replace_limit_ids without them', async () => {
+    const { wrapper } = setup();
+    vi.mocked(categoryLimitsApi.update).mockResolvedValue(limit());
+    const { result } = renderHook(() => useSaveLimit('hh-1'), { wrapper });
+    await result.current.mutateAsync({
+      target: { type: 'category', id: 'c1', name: 'Food' },
+      hasOpenLimit: true,
+      body: { period_type: 'MONTHLY', amount: 300 },
+    });
+    expect(categoryLimitsApi.update).toHaveBeenCalledWith('hh-1', 'c1', {
+      period_type: 'MONTHLY',
+      amount: 300,
+    });
+  });
+
+  async function saveShown(
+    replaceLimitIds?: string[]
+  ): Promise<{ before: number; after: number }> {
+    const { wrapper } = setup();
+    vi.mocked(categoryLimitsApi.list).mockResolvedValue([limit(), OTHER]);
+    vi.mocked(categoryLimitsApi.createGroup).mockResolvedValue(
+      makeGroupLimit()
+    );
+    const { result } = renderHook(
+      () => ({ list: useLimitsQuery('hh-1'), save: useSaveLimit('hh-1') }),
+      { wrapper }
+    );
+    await waitFor(() => {
+      expect(result.current.list.isFetching).toBe(false);
+    });
+    const before = vi.mocked(categoryLimitsApi.list).mock.calls.length;
+    await result.current.save.mutateAsync({
+      target: GROUP,
+      hasOpenLimit: false,
+      body: { period_type: 'MONTHLY', amount: 400 },
+      ...(replaceLimitIds && { replaceLimitIds }),
+    });
+    await waitFor(() => {
+      expect(result.current.list.isFetching).toBe(false);
+    });
+    return {
+      before,
+      after: vi.mocked(categoryLimitsApi.list).mock.calls.length,
+    };
+  }
+
+  it('refetches the limits after a replace', async () => {
+    const { before, after } = await saveShown(['l1']);
+    expect(after).toBe(before + 1);
+  });
+
+  it('keeps the list as is after a plain save', async () => {
+    const { before, after } = await saveShown();
+    expect(after).toBe(before);
+  });
+});
+
 describe('useSaveLimit (categories)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
