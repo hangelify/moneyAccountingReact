@@ -1,4 +1,5 @@
 import type { Currency } from '@/const/currency';
+import type { LineGroup } from './categoryGroups';
 
 type BillUnit = 'kg' | 'g' | 'l' | 'ml' | 'piece';
 
@@ -25,6 +26,8 @@ export interface ParsedBillItem {
   // The line's own category, set with or without a sub-category. Absent on
   // responses from before the API sent it.
   category?: CategoryRef | null;
+  // The line's group; absent on responses from before the API sent it.
+  group?: LineGroup | null;
   category_confidence: number;
   category_reasoning?: string;
 }
@@ -90,6 +93,8 @@ export interface AiErrorBody {
 }
 
 export interface ConfirmBillItem {
+  // Absent: keep the line's manual group; null: the category's group.
+  group_id?: string | null;
   id?: string;
   sub_category_id?: string;
   category_id?: string;
@@ -133,6 +138,8 @@ export interface UpdateBillRequest {
 }
 
 export interface CreateBillItem {
+  // Absent: keep the line's manual group; null: the category's group.
+  group_id?: string | null;
   sub_category_id?: string;
   category_id?: string;
   product_count: number;
@@ -164,6 +171,9 @@ export interface BillEditItem {
   final_price: number | null;
   sub_category: SubCategoryRef | null;
   category: CategoryRef | null;
+  group: LineGroup | null;
+  /** The manual group the server stores; null: none; absent: a new line. */
+  saved_manual_group_id?: string | null;
   category_confidence: number;
   category_reasoning?: string | undefined;
 }
@@ -217,6 +227,7 @@ interface DraftBillItem {
   raw_name: string;
   sub_category: SubCategoryRef | null;
   category?: CategoryRef | null;
+  group?: LineGroup | null;
   product_count: number;
   amount: number;
   product_weight?: number;
@@ -242,6 +253,7 @@ export interface BillDetailItem {
   raw_name: string;
   sub_category: SubCategoryRef | null;
   category?: CategoryRef | null;
+  group?: LineGroup | null;
   product_count: number;
   amount: number;
   product_weight: number | null;

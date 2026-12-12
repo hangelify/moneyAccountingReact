@@ -4,7 +4,6 @@ import { useTranslation } from 'react-i18next';
 import { DecimalInput } from '@/components/common/DecimalInput';
 import { Input } from '@/components/ui/input';
 import { TableCell, TableRow } from '@/components/ui/table';
-import { CategoryPicker } from '@/components/categories/CategoryPicker';
 import { OverflowTooltip } from '@/components/common/OverflowTooltip';
 import {
   Tooltip,
@@ -13,6 +12,7 @@ import {
 } from '@/components/ui/tooltip';
 import type { BillEditItem } from '@/types/bills';
 import { UnitSelect } from './UnitSelect';
+import { LineCategoryField } from './LineCategoryField';
 
 interface BillItemRowProps {
   item: BillEditItem;
@@ -93,20 +93,11 @@ export function BillItemRow({
               />
             )}
           <div className="min-w-0 flex-1">
-            <CategoryPicker
+            <LineCategoryField
               overflowTooltip
-              aria-label={cols.category}
-              value={{
-                category: item.category,
-                sub_category: item.sub_category,
-              }}
-              onChange={(next) =>
-                onChange({
-                  ...next,
-                  category_confidence: 1,
-                  category_reasoning: undefined,
-                })
-              }
+              ariaLabel={cols.category}
+              item={item}
+              onChange={onChange}
             />
           </div>
           {item.category_reasoning && (

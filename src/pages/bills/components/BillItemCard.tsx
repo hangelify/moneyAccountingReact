@@ -4,7 +4,6 @@ import { useTranslation } from 'react-i18next';
 import { DecimalInput } from '@/components/common/DecimalInput';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { CategoryPicker } from '@/components/categories/CategoryPicker';
 import {
   Tooltip,
   TooltipContent,
@@ -12,6 +11,7 @@ import {
 } from '@/components/ui/tooltip';
 import type { BillEditItem } from '@/types/bills';
 import { UnitSelect } from './UnitSelect';
+import { LineCategoryField } from './LineCategoryField';
 
 interface BillItemCardProps {
   item: BillEditItem;
@@ -112,20 +112,11 @@ export function BillItemCard({
           )}
         <div className="flex-1">
           <Label htmlFor={`item-${index}-cat`}>{cols.category}</Label>
-          <CategoryPicker
+          <LineCategoryField
             id={`item-${index}-cat`}
-            aria-label={cols.category}
-            value={{
-              category: item.category,
-              sub_category: item.sub_category,
-            }}
-            onChange={(next) =>
-              onChange({
-                ...next,
-                category_confidence: 1,
-                category_reasoning: undefined,
-              })
-            }
+            ariaLabel={cols.category}
+            item={item}
+            onChange={onChange}
           />
         </div>
         {item.category_reasoning && (

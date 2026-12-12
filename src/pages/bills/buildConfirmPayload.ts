@@ -54,10 +54,23 @@ function categoryFields(
   return {};
 }
 
+// The server keeps a line's manual group when group_id is absent, so it is
+// sent only when the manual group differs from the stored one (a new line
+// stores none).
+function groupField(
+  item: Pick<BillEditItem, 'group' | 'saved_manual_group_id'>
+): { group_id?: string | null } {
+  const manual = item.group?.manual ? item.group.id : null;
+  return manual === (item.saved_manual_group_id ?? null)
+    ? {}
+    : { group_id: manual };
+}
+
 export function toConfirmItem(item: BillEditItem): ConfirmBillItem {
   return {
     ...(item.id ? { id: item.id } : {}),
     ...categoryFields(item),
+    ...groupField(item),
     ...(item.name ? { raw_name: item.name } : {}),
     product_count: productCount(item),
     amount: round2(requireAmount(item.final_price)),
@@ -69,6 +82,7 @@ function toCreateItem(item: BillEditItem): CreateBillItem {
   if (!item.sub_category && !item.category) throw new Error('uncategorised');
   return {
     ...categoryFields(item),
+    ...groupField(item),
     product_count: productCount(item),
     amount: round2(requireAmount(item.final_price)),
     ...productWeight(item),
