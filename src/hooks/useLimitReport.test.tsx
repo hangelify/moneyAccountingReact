@@ -21,6 +21,7 @@ const report = (currency: string): LimitReport => ({
   end: '2026-12-01',
   currency,
   categories: [],
+  groups: [],
   total: {
     base_limit: 0,
     carried_in: 0,

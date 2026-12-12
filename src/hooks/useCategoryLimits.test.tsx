@@ -8,7 +8,7 @@ import { ApiError } from '@/auth/apiError';
 import { toast } from '@/components/ui/use-toast';
 import type * as UseToastModule from '@/components/ui/use-toast';
 import { makeGroupLimit } from '@/test/groupLimit';
-import { makeReportCategory } from '@/test/limitReport';
+import { makeReportCategory, makeReportGroup } from '@/test/limitReport';
 import type { CategoryLimit, LimitTarget } from '@/types/categoryLimits';
 import {
   categoryLimitHistoryKey,
@@ -364,7 +364,7 @@ describe('useRemoveLimit (categories)', () => {
 
 describe('useSetCarryOver', () => {
   const VARS: SetCarryOverVars = {
-    categoryId: 'c1',
+    target: { type: 'category', id: 'c1' },
     body: {
       period_type: 'MONTHLY',
       period_start: '2026-10-01',
@@ -398,10 +398,30 @@ describe('useSetCarryOver', () => {
     await run();
     expect(categoryLimitsApi.setCarryOver).toHaveBeenCalledWith(
       'hh-1',
-      'c1',
+      { type: 'category', id: 'c1' },
       VARS.body
     );
     expect(toastTitles()).toEqual(['November 2026 limit: €90.00']);
+  });
+
+  it('passes a group target through', async () => {
+    vi.mocked(categoryLimitsApi.setCarryOver).mockResolvedValue(
+      makeReportGroup({ limit: 380 })
+    );
+    const env = setup();
+    const { result } = renderHook(() => useSetCarryOver('hh-1'), {
+      wrapper: env.wrapper,
+    });
+    result.current.mutate({ ...VARS, target: { type: 'group', id: 'g1' } });
+    await waitFor(() => {
+      expect(result.current.isSuccess).toBe(true);
+    });
+    expect(categoryLimitsApi.setCarryOver).toHaveBeenCalledWith(
+      'hh-1',
+      { type: 'group', id: 'g1' },
+      VARS.body
+    );
+    expect(toastTitles()).toEqual(['November 2026 limit: €380.00']);
   });
 
   it('toasts Saved when the next limit has no rate', async () => {

@@ -5,7 +5,7 @@ import { ApiError } from '@/auth/apiError';
 import type { CategoryLimit } from '@/types/categoryLimits';
 import { makeGroupLimit } from '@/test/groupLimit';
 import type { LimitReport } from '@/types/limitReport';
-import { makeReportCategory } from '@/test/limitReport';
+import { makeReportCategory, makeReportGroup } from '@/test/limitReport';
 import { categoryLimitsApi } from './categoryLimits';
 
 const limit = (overrides: Partial<CategoryLimit> = {}): CategoryLimit => ({
@@ -38,6 +38,7 @@ describe('categoryLimitsApi', () => {
       end: '2027-01-01',
       currency: 'EUR',
       categories: [],
+      groups: [],
       total: {
         base_limit: 0,
         carried_in: 0,
@@ -180,7 +181,27 @@ describe('categoryLimitsApi', () => {
       carry_over: false,
     } as const;
     await expect(
-      categoryLimitsApi.setCarryOver('hh-1', 'c1', body)
+      categoryLimitsApi.setCarryOver(
+        'hh-1',
+        { type: 'category', id: 'c1' },
+        body
+      )
+    ).resolves.toEqual(next);
+    expect(JSON.parse(String(mock.history.put[0]?.data))).toEqual(body);
+  });
+
+  it('setCarryOver PUTs a group to the groups endpoint', async () => {
+    const next = makeReportGroup({ limit: 380 });
+    mock
+      .onPut('/households/hh-1/category-limits/groups/g1/carry-over')
+      .reply(200, next);
+    const body = {
+      period_type: 'MONTHLY',
+      period_start: '2026-10-01',
+      carry_over: true,
+    } as const;
+    await expect(
+      categoryLimitsApi.setCarryOver('hh-1', { type: 'group', id: 'g1' }, body)
     ).resolves.toEqual(next);
     expect(JSON.parse(String(mock.history.put[0]?.data))).toEqual(body);
   });

@@ -5,7 +5,7 @@ import type {
   LimitReportFigures,
 } from '@/types/limitReport';
 
-import { barPercent, limitLevel, sortReportCategories } from './limitLevel';
+import { barPercent, limitLevel, sortReportRows } from './limitLevel';
 import type { LimitLevel } from './limitLevel';
 
 const fig = (over: Partial<LimitReportFigures> = {}): LimitReportFigures => ({
@@ -67,10 +67,11 @@ const cat = (
   unconverted_lines: 0,
   carries_to: null,
   carried_from: null,
+  target: { type: 'category', id, name: id },
   ...fig(over),
 });
 
-describe('sortReportCategories', () => {
+describe('sortReportRows', () => {
   it('puts over first, then percent descending, null last', () => {
     const input = [
       cat('A', { percent: 50 }),
@@ -79,7 +80,7 @@ describe('sortReportCategories', () => {
       cat('D', { percent: 90 }),
       cat('E', { limit: -5, percent: null, remaining: -5 }),
     ];
-    const sorted = sortReportCategories(input);
+    const sorted = sortReportRows(input);
     expect(sorted.map((c) => c.category_id)).toEqual(['B', 'E', 'D', 'A', 'C']);
     expect(sorted).not.toBe(input);
     expect(input.map((c) => c.category_id)).toEqual(['A', 'B', 'C', 'D', 'E']);
@@ -91,7 +92,7 @@ describe('sortReportCategories', () => {
       cat('Y', { percent: 10 }),
       cat('Z', { percent: 10 }),
     ];
-    expect(sortReportCategories(input).map((c) => c.category_id)).toEqual([
+    expect(sortReportRows(input).map((c) => c.category_id)).toEqual([
       'X',
       'Y',
       'Z',

@@ -1,4 +1,5 @@
 import type { LimitPeriodType } from '@/lib/limitPeriods';
+import type { LimitTarget } from '@/types/categoryLimits';
 import type { UnconvertedBucket } from '@/types/dashboard';
 
 /** A period of the carry-over chain; may be of another type than the report. */
@@ -19,10 +20,8 @@ export interface LimitReportFigures {
   base_limit: number | null;
 }
 
-export interface LimitReportCategory extends LimitReportFigures {
-  category_id: string;
-  category_name: string;
-  category_archived: boolean;
+/** A limit's row in the period: of a category or of a group. */
+export interface LimitReportLimit extends LimitReportFigures {
   limit_id: string;
   /** The limit version's amount, in `limit_currency`. */
   limit_amount: number;
@@ -35,6 +34,29 @@ export interface LimitReportCategory extends LimitReportFigures {
   carries_to: LimitPeriodRef | null;
   /** Where carried_in came from; null at the start of the chain. */
   carried_from: LimitPeriodRef | null;
+}
+
+export interface LimitReportCategory extends LimitReportLimit {
+  category_id: string;
+  category_name: string;
+  category_archived: boolean;
+  target: LimitTarget;
+}
+
+/** A group's spending on one category of its lines. */
+export interface LimitReportGroupCategory {
+  /** null: lines without a category. May be outside the group (moved by hand). */
+  category_id: string | null;
+  category_name: string | null;
+  category_archived: boolean;
+  spent: number;
+  unconverted_lines: number;
+}
+
+export interface LimitReportGroup extends LimitReportLimit {
+  target: LimitTarget;
+  /** By category of the line, sums to `spent`; in the server's order. */
+  categories: LimitReportGroupCategory[];
 }
 
 interface LimitReportTotal {
@@ -54,6 +76,8 @@ export interface LimitReport {
   end: string;
   currency: string;
   categories: LimitReportCategory[];
+  /** Absent from servers older than HAN-197. */
+  groups?: LimitReportGroup[];
   total: LimitReportTotal;
   other_spent: number;
   unconverted: UnconvertedBucket[];
@@ -65,7 +89,7 @@ export interface LimitReportParams {
   date: string;
 }
 
-/** Body of `PUT /category-limits/:categoryId/carry-over`. */
+/** Body of `PUT /category-limits/[groups/]:id/carry-over`. */
 export interface CarryOverRequest {
   period_type: LimitPeriodType;
   /** First day of the period to mark (YYYY-MM-DD). */

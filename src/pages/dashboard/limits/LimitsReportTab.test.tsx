@@ -9,7 +9,11 @@ import { apiClient } from '@/auth/apiClient';
 import { toast } from '@/components/ui/use-toast';
 import type * as UseToastModule from '@/components/ui/use-toast';
 import { HouseholdTestProvider } from '@/test/household';
-import { makeReport, makeReportCategory } from '@/test/limitReport';
+import {
+  makeReport,
+  makeReportCategory,
+  makeReportGroup,
+} from '@/test/limitReport';
 import type { CategoryLimit } from '@/types/categoryLimits';
 import type { LimitReport } from '@/types/limitReport';
 import type { LimitPeriodType } from '@/lib/limitPeriods';
@@ -233,7 +237,7 @@ describe('LimitsReportTab', () => {
     renderTab();
     expect(
       await screen.findByText(
-        '1 category without an exchange rate is not in the total'
+        '1 limit without an exchange rate is not in the total'
       )
     ).toBeInTheDocument();
     expect(
@@ -640,6 +644,168 @@ describe('LimitsReportTab', () => {
           'Carry-over may be inaccurate: earlier periods have lines without an exchange rate'
         )
       ).toBeInTheDocument();
+    });
+  });
+  describe('groups', () => {
+    const GROUPS = '/households/hh-1/category-groups';
+    const MANUAL_NOTE =
+      'Lines marked "manually" were moved to this group by hand.';
+    const PAST_NOTE =
+      'Groups as they are today; past periods are counted by them.';
+    const withGroup = (o: Partial<LimitReport> = {}): LimitReport =>
+      makeReport({ groups: [makeReportGroup()], ...o });
+
+    beforeEach(() => {
+      mock.onGet(GROUPS).reply(200, {
+        groups: [
+          {
+            id: 'g-groc',
+            name: 'Groceries',
+            sort_order: 0,
+            template_key: null,
+            created_at: '2026-01-01T00:00:00Z',
+            updated_at: '2026-01-01T00:00:00Z',
+            categories: [
+              { id: 'c-dairy', name: 'Dairy' },
+              { id: 'c-bread', name: 'Bread' },
+            ],
+          },
+        ],
+        ungrouped: [],
+      });
+    });
+
+    it('shows a group row among the categories, over first', async () => {
+      mock.onGet(REPORT).reply(200, withGroup());
+      renderTab();
+      const bars = await screen.findAllByRole('progressbar');
+      expect(bars.map((b) => b.getAttribute('aria-label'))).toEqual([
+        'Groceries',
+        'Food',
+        'Total',
+      ]);
+      expect(screen.getByText('112%')).toBeInTheDocument();
+      expect(screen.getByText('Spent €448.00 of €400.00')).toBeInTheDocument();
+      expect(screen.getByText('Over by €48.00')).toBeInTheDocument();
+    });
+
+    it('expands a group to its categories', async () => {
+      mock.onGet(REPORT).reply(200, withGroup());
+      renderTab();
+      const toggle = await screen.findByRole('button', {
+        name: 'Show categories of Groceries',
+      });
+      expect(toggle).toHaveAttribute('aria-expanded', 'false');
+      expect(screen.queryByText('Dairy')).not.toBeInTheDocument();
+      fireEvent.click(toggle);
+      expect(toggle).toHaveAttribute('aria-expanded', 'true');
+      expect(toggle).toHaveAccessibleName('Hide categories of Groceries');
+      expect(
+        document.getElementById(toggle.getAttribute('aria-controls') ?? '')
+      ).not.toBeNull();
+      expect(screen.getByText('Dairy')).toBeInTheDocument();
+      expect(
+        await screen.findByText('Cat food · manually')
+      ).toBeInTheDocument();
+      expect(screen.getByText('No category · manually')).toBeInTheDocument();
+      expect(screen.getByText(MANUAL_NOTE)).toBeInTheDocument();
+      expect(screen.queryByText(PAST_NOTE)).not.toBeInTheDocument();
+      fireEvent.click(toggle);
+      expect(screen.queryByText('Dairy')).not.toBeInTheDocument();
+    });
+
+    it('notes the group makeup only in a past period', async () => {
+      mock
+        .onGet(REPORT)
+        .reply(200, withGroup({ start: '2026-10-01', end: '2026-11-01' }));
+      renderTab('?type=MONTHLY&date=2026-10-01');
+      fireEvent.click(
+        await screen.findByRole('button', {
+          name: 'Show categories of Groceries',
+        })
+      );
+      expect(screen.getByText(PAST_NOTE)).toBeInTheDocument();
+    });
+
+    it('carries over a group through the groups endpoint', async () => {
+      // Same id as the Food category: only the group may show as pending.
+      const group = makeReportGroup({
+        target: { type: 'group', id: 'c-food', name: 'Groceries' },
+        spent: 300,
+        remaining: 100,
+        percent: 75,
+      });
+      mock.onGet(REPORT).reply(200, makeReport({ groups: [group] }));
+      const put = '/households/hh-1/category-limits/groups/c-food/carry-over';
+      mock.onPut(put).reply(() => new Promise(() => undefined));
+      renderTab();
+      const name = (n: string): string =>
+        `Don't carry over the balance of ${n}`;
+      fireEvent.click(
+        await screen.findByRole('button', { name: name('Groceries') })
+      );
+      await waitFor(() => {
+        expect(mock.history.put[0]?.url).toBe(put);
+      });
+      expect(
+        screen.getByRole('button', { name: name('Groceries') })
+      ).toBeDisabled();
+      expect(screen.getByRole('button', { name: name('Food') })).toBeEnabled();
+    });
+
+    it('a report of groups only is not empty', async () => {
+      mock.onGet(REPORT).reply(200, withGroup({ categories: [] }));
+      renderTab();
+      expect(
+        await screen.findByRole('progressbar', { name: 'Groceries' })
+      ).toBeInTheDocument();
+      expect(screen.queryByText(/No monthly limits/)).not.toBeInTheDocument();
+    });
+
+    it('counts a group without a rate in the total note', async () => {
+      mock.onGet(REPORT).reply(
+        200,
+        makeReport({
+          groups: [
+            makeReportGroup({
+              base_limit: null,
+              limit: null,
+              remaining: null,
+              percent: null,
+            }),
+          ],
+        })
+      );
+      renderTab();
+      expect(
+        await screen.findByText(
+          '1 limit without an exchange rate is not in the total'
+        )
+      ).toBeInTheDocument();
+      expect(
+        screen.getByText('Limit €400.00 — no exchange rate')
+      ).toBeInTheDocument();
+    });
+
+    it('a group without spending has no expand button', async () => {
+      mock.onGet(REPORT).reply(
+        200,
+        makeReport({
+          groups: [
+            makeReportGroup({
+              categories: [],
+              spent: 0,
+              remaining: 400,
+              percent: 0,
+            }),
+          ],
+        })
+      );
+      renderTab();
+      await screen.findByRole('progressbar', { name: 'Groceries' });
+      expect(
+        screen.queryByRole('button', { name: /categories of Groceries/ })
+      ).not.toBeInTheDocument();
     });
   });
 });
