@@ -158,7 +158,9 @@ describe('LimitForm', () => {
     await userEvent.type(amount(), '400');
     await userEvent.click(save());
     expect(
-      await screen.findByText(/already has a limit — the list was refreshed/)
+      await screen.findByText(
+        'This category already has a limit — the list was refreshed.'
+      )
     ).toBeInTheDocument();
     expect(refresh).toHaveBeenCalledWith(false);
     expect(onDone).not.toHaveBeenCalled();
