@@ -54,6 +54,7 @@ function LimitsOf({ household }: { household: Household }): ReactElement {
           onRetry={() => {
             void groups.refetch();
             void limits.refetch();
+            void history.refetch();
           }}
         />
       </HouseholdPageShell>
@@ -83,6 +84,11 @@ function LimitsOf({ household }: { household: Household }): ReactElement {
   );
 }
 
+/** Id of a group row's name, which names the group's section. */
+function groupNameId(key: string): string {
+  return `group-name-${key}`;
+}
+
 function Sections({
   hid,
   currency,
@@ -106,6 +112,7 @@ function Sections({
         currency={currency}
         editing={editingId === key}
         indent={indent}
+        nameId={row.target.type === 'group' ? groupNameId(key) : undefined}
         onEdit={() => {
           setEditingId(key);
         }}
@@ -125,6 +132,11 @@ function Sections({
             section.kind === 'group'
               ? targetKey(section.group.target)
               : section.kind
+          }
+          aria-labelledby={
+            section.kind === 'group'
+              ? groupNameId(targetKey(section.group.target))
+              : undefined
           }
         >
           {section.kind !== 'group' && (

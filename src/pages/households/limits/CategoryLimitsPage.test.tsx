@@ -122,6 +122,8 @@ describe('CategoryLimitsPage', () => {
   });
 
   it('offers a retry when loading fails', async () => {
+    const refetchHistory = vi.fn();
+    mockHistory(query([], { refetch: refetchHistory }));
     mockQueries(
       query(undefined, { isError: true, refetch: refetchGroups }),
       query([], { refetch: refetchLimits })
@@ -131,6 +133,7 @@ describe('CategoryLimitsPage', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
     expect(refetchGroups).toHaveBeenCalled();
     expect(refetchLimits).toHaveBeenCalled();
+    expect(refetchHistory).toHaveBeenCalled();
   });
 
   it('shows groups with their categories and a No group heading', () => {
@@ -155,6 +158,7 @@ describe('CategoryLimitsPage', () => {
     expect(
       screen.getByRole('heading', { name: 'No group' })
     ).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Groceries' })).toBeVisible();
     const names = screen.getAllByRole('listitem').map((li) => li.textContent);
     expect(names[0]).toMatch(/^Groceries/);
     expect(names[1]).toMatch(/^Food/);
@@ -177,16 +181,6 @@ describe('CategoryLimitsPage', () => {
     );
     renderPage();
     expect(screen.getAllByText('€400.00 / month')).toHaveLength(2);
-  });
-
-  it('offers a retry when the groups fail to load, refetching them', async () => {
-    mockQueries(
-      query(undefined, { isError: true, refetch: refetchGroups }),
-      query([makeLimit()], { refetch: refetchLimits })
-    );
-    renderPage();
-    await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
-    expect(refetchGroups).toHaveBeenCalled();
   });
 
   it('says when the budget has no categories', () => {

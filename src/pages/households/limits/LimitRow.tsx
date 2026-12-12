@@ -19,6 +19,8 @@ interface LimitRowProps {
   editing: boolean;
   /** A category inside a group: set in from the group's row. */
   indent?: boolean;
+  /** Id for the name element, so a group's section can be named by it. */
+  nameId?: string | undefined;
   onEdit: () => void;
   onDone: () => void;
 }
@@ -30,6 +32,7 @@ export function LimitRow({
   currency,
   editing,
   indent = false,
+  nameId,
   onEdit,
   onDone,
 }: LimitRowProps): ReactElement {
@@ -54,13 +57,14 @@ export function LimitRow({
     <li
       className={cn(
         'space-y-1 border-b py-3 last:border-b-0',
-        isGroup && '-mx-4 bg-muted/50 px-4 first:rounded-t-lg',
+        isGroup &&
+          '-mx-4 bg-muted/50 px-4 first:rounded-t-lg last:rounded-b-lg',
         indent && 'pl-6',
         archived && 'text-muted-foreground'
       )}
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className={isGroup ? 'font-semibold' : 'font-medium'}>
+        <span id={nameId} className={isGroup ? 'font-semibold' : 'font-medium'}>
           {row.target.name}
           {archived && (
             <span className="ml-2 rounded bg-muted px-2 py-0.5 text-xs">
