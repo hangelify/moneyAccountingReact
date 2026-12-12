@@ -37,6 +37,7 @@ export function LineCategoryField({
         group={item.group}
         lineName={item.name}
         groups={lineGroup.groups}
+        hasCategory={Boolean(item.category ?? item.sub_category)}
         onMove={lineGroup.onMove}
         onReset={lineGroup.onReset}
       />

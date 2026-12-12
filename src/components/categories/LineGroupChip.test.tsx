@@ -30,6 +30,7 @@ function renderChip(props: Partial<Parameters<typeof LineGroupChip>[0]> = {}): {
       group={{ id: 'g1', name: 'Food', manual: false }}
       lineName="Bread"
       groups={GROUPS}
+      hasCategory
       onMove={onMove}
       onReset={onReset}
       {...props}
@@ -90,6 +91,32 @@ describe('LineGroupChip', () => {
     expect(
       screen.queryByRole('menuitem', { name: "Use the category's group" })
     ).not.toBeInTheDocument();
+  });
+
+  it('explains a manual group counts toward its limit', async () => {
+    renderChip({ group: { id: 'g2', name: 'Pets', manual: true } });
+    const hint = "Counts toward the Pets limit, not the category's.";
+    expect(trigger()).toHaveAttribute('title', hint);
+    await userEvent.click(trigger());
+    expect(screen.getByText(hint)).toBeInTheDocument();
+  });
+
+  it('drops the category part when the line has none', async () => {
+    renderChip({
+      group: { id: 'g2', name: 'Pets', manual: true },
+      hasCategory: false,
+    });
+    const hint = 'Counts toward the Pets limit.';
+    expect(trigger()).toHaveAttribute('title', hint);
+    await userEvent.click(trigger());
+    expect(screen.getByText(hint)).toBeInTheDocument();
+  });
+
+  it('gives no hint for a non-manual group', async () => {
+    renderChip();
+    expect(trigger()).not.toHaveAttribute('title');
+    await userEvent.click(trigger());
+    expect(screen.queryByText(/counts toward/i)).not.toBeInTheDocument();
   });
 
   it('disables the menu while groups load', () => {

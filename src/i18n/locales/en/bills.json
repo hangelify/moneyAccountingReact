@@ -81,7 +81,9 @@
         "manual": "{{name}} · manually",
         "label": "Group of {{name}}",
         "moveTo": "Move to group",
-        "reset": "Use the category's group"
+        "reset": "Use the category's group",
+        "limitHint": "Counts toward the {{name}} limit, not the category's.",
+        "limitHintNoCategory": "Counts toward the {{name}} limit."
       }
     },
     "discardTitle": "Discard this bill?",
