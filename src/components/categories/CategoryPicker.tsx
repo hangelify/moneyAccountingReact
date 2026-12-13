@@ -1,32 +1,25 @@
 import type { ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Check, ChevronsUpDown } from 'lucide-react';
+import { ChevronsUpDown } from 'lucide-react';
+import { useActiveHouseholdId } from '@/contexts/HouseholdContext';
 import { useCategoryTree } from '@/hooks/useCategoryTree';
-import { filterTree } from '@/hooks/categoryTree';
-import { formatLineCategory } from '@/lib/lineCategory';
-import { cn } from '@/lib/utils';
+import { useCategoryGroupsQuery } from '@/hooks/useCategoryGroups';
+import { buildGroupedTree } from '@/hooks/categoryTree';
+import { formatTarget } from '@/lib/lineCategory';
 import { focusSearchAtEnd } from '@/lib/comboboxKeys';
 import { useCombobox } from '@/hooks/useCombobox';
 import { OverflowTooltip } from '@/components/common/OverflowTooltip';
-import {
-  Command,
-  CommandEmpty,
-  CommandInput,
-  CommandItem,
-  CommandList,
-} from '@/components/ui/command';
+import { Command, CommandInput, CommandList } from '@/components/ui/command';
 import {
   Popover,
   PopoverContent,
   PopoverTrigger,
 } from '@/components/ui/popover';
-import type { CategoryRef, SubCategoryRef } from '@/types/bills';
 import type { RecentCategory } from '@/types/categories';
+import { CategoryOptions } from './CategoryOptions';
+import { rowKey, type CategoryValue } from './categoryValue';
 
-export interface CategoryValue {
-  category: CategoryRef | null;
-  sub_category: SubCategoryRef | null;
-}
+export type { CategoryValue } from './categoryValue';
 
 interface CategoryPickerProps {
   value: CategoryValue;
@@ -40,26 +33,8 @@ interface CategoryPickerProps {
   emptyLabel?: string;
   // Listed first while the search is empty; bill lines don't pass it.
   recent?: RecentCategory[] | undefined;
-}
-
-const NONE = 'none';
-
-function recentValue(r: RecentCategory): CategoryValue {
-  return {
-    category: r.category,
-    sub_category: r.sub_category && {
-      ...r.sub_category,
-      category_name: r.category.name,
-    },
-  };
-}
-
-// The row a value sits on. A sub-category wins, so an old line without its
-// category still has its row checked.
-function rowKey(value: CategoryValue): string {
-  if (value.sub_category) return `s:${value.sub_category.id}`;
-  if (value.category) return `c:${value.category.id}`;
-  return NONE;
+  // List the budget's groups (pickable) above their categories.
+  withGroups?: boolean;
 }
 
 /**
@@ -76,6 +51,7 @@ export function CategoryPicker({
   overflowTooltip,
   emptyLabel,
   recent,
+  withGroups = false,
 }: CategoryPickerProps): ReactElement {
   const { t } = useTranslation('bills');
   const { status, tree, refetch } = useCategoryTree();
@@ -89,35 +65,18 @@ export function CategoryPicker({
     setTrigger,
   } = useCombobox();
 
+  const hid = useActiveHouseholdId();
+  const groups = useCategoryGroupsQuery(hid ?? '', withGroups && hid !== null);
+  const sections =
+    withGroups && groups.data ? buildGroupedTree(tree, groups.data) : null;
+
   const current = rowKey(value);
-  const label = formatLineCategory(value);
-  const visible = filterTree(tree, query);
+  const label = formatTarget(value, t('review.items.groupBadge'));
 
   const pick = (next: CategoryValue): void => {
     close();
     onChange(next);
   };
-
-  const row = (
-    key: string,
-    text: string,
-    indent: boolean,
-    next: CategoryValue
-  ): ReactElement => (
-    <CommandItem
-      key={key}
-      value={key}
-      data-current={key === current ? 'true' : undefined}
-      className={indent ? 'pl-6' : 'font-semibold'}
-      onSelect={() => pick(next)}
-    >
-      <span className="flex-1 truncate">{text}</span>
-      <Check
-        aria-hidden
-        className={cn('h-4 w-4', key === current ? 'opacity-100' : 'opacity-0')}
-      />
-    </CommandItem>
-  );
 
   // The tooltip wraps only the trigger: the list renders in place, and
   // typing in its search must not reach the tooltip.
@@ -176,49 +135,14 @@ export function CategoryPicker({
                 </button>
               </div>
             ) : (
-              <>
-                <CommandEmpty>{t('review.items.categoryEmpty')}</CommandEmpty>
-                {!query && recent && recent.length > 0 && (
-                  <>
-                    <div className="px-2 py-1.5 text-xs font-medium text-muted-foreground">
-                      {t('review.items.categoryRecent')}
-                    </div>
-                    {recent.map((r) => {
-                      const next = recentValue(r);
-                      return row(
-                        `r:${rowKey(next)}`,
-                        formatLineCategory(next) ?? '',
-                        false,
-                        next
-                      );
-                    })}
-                  </>
-                )}
-                {!query.trim() &&
-                  row(NONE, t('review.items.categoryNone'), false, {
-                    category: null,
-                    sub_category: null,
-                  })}
-                {visible.flatMap((node) => {
-                  const category = { id: node.id, name: node.name };
-                  return [
-                    row(`c:${node.id}`, node.name, false, {
-                      category,
-                      sub_category: null,
-                    }),
-                    ...node.subs.map((sub) =>
-                      row(`s:${sub.id}`, sub.name, true, {
-                        category,
-                        sub_category: {
-                          id: sub.id,
-                          name: sub.name,
-                          category_name: node.name,
-                        },
-                      })
-                    ),
-                  ];
-                })}
-              </>
+              <CategoryOptions
+                query={query}
+                tree={tree}
+                sections={sections}
+                recent={recent}
+                current={current}
+                onPick={pick}
+              />
             )}
           </CommandList>
         </Command>

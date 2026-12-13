@@ -1,6 +1,12 @@
 import { describe, it, expect } from 'vitest';
 import type { CategoryResponse, SubCategoryResponse } from '@/types/categories';
-import { buildCategoryTree, filterTree } from './categoryTree';
+import type { CategoryGroupList } from '@/types/categoryGroups';
+import {
+  buildCategoryTree,
+  buildGroupedTree,
+  filterGroupedTree,
+  filterTree,
+} from './categoryTree';
 import type { CategoryNode } from './categoryTree';
 
 function cat(id: string, name: string): CategoryResponse {
@@ -103,5 +109,72 @@ describe('filterTree', () => {
 
   it('returns nothing when nothing matches', () => {
     expect(filterTree(tree, 'zzz')).toEqual([]);
+  });
+});
+
+describe('buildGroupedTree', () => {
+  const tree: CategoryNode[] = [
+    { id: 'c3', name: 'Bread', subs: [] },
+    { id: 'c1', name: 'Dairy', subs: [{ id: 's1', name: 'Cheese' }] },
+    { id: 'c2', name: 'Snacks', subs: [] },
+  ];
+  const groceries = { id: 'g1', name: 'Groceries' };
+  const pets = { id: 'g2', name: 'Pets' };
+  const list = (ungroupedSnacks: boolean): CategoryGroupList => ({
+    groups: [
+      {
+        ...groceries,
+        sort_order: 0,
+        template_key: null,
+        created_at: '',
+        updated_at: '',
+        categories: [
+          { id: 'c1', name: 'Dairy' },
+          { id: 'c3', name: 'Bread' },
+          ...(ungroupedSnacks ? [] : [{ id: 'c2', name: 'Snacks' }]),
+        ],
+      },
+      {
+        ...pets,
+        sort_order: 1,
+        template_key: null,
+        created_at: '',
+        updated_at: '',
+        categories: [],
+      },
+    ],
+    ungrouped: [],
+  });
+
+  it('lists groups in order with their categories, then the ungrouped', () => {
+    expect(buildGroupedTree(tree, list(true))).toEqual([
+      { group: groceries, categories: [tree[1], tree[0]] },
+      { group: pets, categories: [] },
+      { group: null, categories: [tree[2]] },
+    ]);
+  });
+
+  it('leaves out the ungrouped section when every category has a group', () => {
+    expect(
+      buildGroupedTree(tree, list(false)).map((s) => s.group?.id ?? null)
+    ).toEqual(['g1', 'g2']);
+  });
+
+  it('keeps a matching group whole', () => {
+    const sections = buildGroupedTree(tree, list(true));
+    expect(filterGroupedTree(sections, 'groc')).toEqual([sections[0]]);
+  });
+
+  it('keeps only matching categories of a group whose name does not match', () => {
+    const sections = buildGroupedTree(tree, list(true));
+    expect(filterGroupedTree(sections, 'chee')).toEqual([
+      {
+        group: groceries,
+        categories: [
+          { id: 'c1', name: 'Dairy', subs: [{ id: 's1', name: 'Cheese' }] },
+        ],
+      },
+    ]);
+    expect(filterGroupedTree(sections, 'zzz')).toEqual([]);
   });
 });

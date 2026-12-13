@@ -90,7 +90,9 @@
         "reset": "Use the category's group",
         "limitHint": "Counts toward the {{name}} limit, not the category's.",
         "limitHintNoCategory": "Counts toward the {{name}} limit."
-      }
+      },
+      "groupBadge": "group",
+      "ungrouped": "Ungrouped"
     },
     "discardTitle": "Discard this bill?",
     "discardDescription": "Your edits will be lost."
