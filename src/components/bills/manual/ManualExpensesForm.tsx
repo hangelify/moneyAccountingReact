@@ -8,7 +8,12 @@ import { useMediaQuery } from '@/lib/useMediaQuery';
 import { removeDraft } from './manualDraft';
 import { ManualUnconfirmed } from './ManualUnconfirmed';
 import { useManualSave } from './useManualSave';
-import { firstError, focusAmountSoon, focusField } from './manualFocus';
+import {
+  firstError,
+  focusAmountSoon,
+  focusError,
+  focusField,
+} from './manualFocus';
 import { toBatchRequest } from './manualPayload';
 import { newManualForm, rowsToSave, type ManualForm } from './manualRow';
 import { ManualFormFooter } from './ManualFormFooter';
@@ -75,7 +80,7 @@ export function ManualExpensesForm(
     flow.send(toBatchRequest(value));
   const onInvalid = (errors: FieldErrors<ManualForm>): void => {
     const first = firstError(errors, count);
-    if (first) focusField(first.index, first.field);
+    if (first) focusError(first);
   };
   const submit = (): void => void form.handleSubmit(save, onInvalid)();
   const clear = (): void => {

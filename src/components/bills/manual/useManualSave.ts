@@ -8,8 +8,8 @@ import { toast } from '@/components/ui/use-toast';
 import type { ManualBatchRequest } from '@/types/manualBatch';
 import { removeDraft, writeDraft } from './manualDraft';
 import { mapServerErrors, type MappedErrors } from './manualErrors';
-import { focusField, rowPath } from './manualFocus';
-import { newManualForm } from './manualRow';
+import { focusError, partPath, rowPath } from './manualFocus';
+import { newManualForm, type ManualPartField } from './manualRow';
 import type { ManualFormState } from './useManualForm';
 
 type SaveOutcome =
@@ -83,13 +83,14 @@ function showRejected(
   errors: MappedErrors
 ): void {
   for (const e of errors.rows) {
-    form.setError(rowPath(e.index, e.field), {
-      type: 'server',
-      message: e.message,
-    });
+    const path =
+      e.part === undefined
+        ? rowPath(e.index, e.field)
+        : partPath(e.index, e.part, e.field as ManualPartField);
+    form.setError(path, { type: 'server', message: e.message });
   }
   const first = errors.rows[0];
-  if (first) setTimeout(() => focusField(first.index, first.field), 0);
+  if (first) setTimeout(() => focusError(first), 0);
 }
 
 // The server replays a known key before it checks rows, so a 400 proves the
