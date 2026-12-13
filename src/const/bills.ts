@@ -26,6 +26,9 @@ export const MAX_MANUAL_BATCH_ROWS = 50;
 export const MAX_MANUAL_TEXT = 255;
 /** Upper bound of a money amount, same as the server's `MAX_MONEY_AMOUNT`. */
 export const MAX_MONEY_AMOUNT = 1e12;
+/** Parts of one split manual row, same as the server (HAN-175). */
+export const MIN_MANUAL_PARTS = 2;
+export const MAX_MANUAL_PARTS = 20;
 
 export const BILL_IMAGE_MIME_TYPES = [
   'image/jpeg',

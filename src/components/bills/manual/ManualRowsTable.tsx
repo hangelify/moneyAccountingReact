@@ -42,6 +42,11 @@ function RowLine({
           <TableCell colSpan={5}>{f.extra}</TableCell>
         </TableRow>
       )}
+      {f.parts && (
+        <TableRow>
+          <TableCell colSpan={5}>{f.parts}</TableCell>
+        </TableRow>
+      )}
     </>
   );
 }

@@ -27,6 +27,7 @@ const row = (amount: number, category = 'c1'): ManualRow => ({
   note: '',
   market: null,
   currency: null,
+  parts: [],
 });
 
 function seed(hid = 'hh-1', rows = [row(1), row(2), row(3)]): void {

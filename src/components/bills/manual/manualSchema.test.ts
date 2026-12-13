@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
+import type { CategoryValue } from '@/components/categories/CategoryPicker';
 import { manualFormSchema } from './manualSchema';
-import { emptyRow, type ManualForm, type ManualRow } from './manualRow';
+import {
+  emptyRow,
+  type ManualForm,
+  type ManualPart,
+  type ManualRow,
+} from './manualRow';
 
 const TODAY = '2026-12-13';
 const row = (patch: Partial<ManualRow> = {}): ManualRow => ({
@@ -10,6 +16,7 @@ const row = (patch: Partial<ManualRow> = {}): ManualRow => ({
   note: '',
   market: null,
   currency: null,
+  parts: [],
   ...patch,
 });
 
@@ -35,7 +42,7 @@ describe('manualFormSchema', () => {
     [
       { category: { category: null, sub_category: null } },
       'rows.0.category',
-      'manual.errors.categoryRequired',
+      'manual.errors.targetRequired',
     ],
     [
       { bill_date: '2026-12-15' },
@@ -66,7 +73,7 @@ describe('manualFormSchema', () => {
     expect(errorsOf([row(), empty])).toEqual({});
     expect(errorsOf([row(), empty, row()])).toMatchObject({
       'rows.1.amount': 'manual.errors.amountRequired',
-      'rows.1.category': 'manual.errors.categoryRequired',
+      'rows.1.category': 'manual.errors.targetRequired',
     });
   });
 
@@ -74,5 +81,65 @@ describe('manualFormSchema', () => {
     expect(errorsOf(Array.from({ length: 51 }, () => row())).rows).toBe(
       'manual.errors.tooManyRows'
     );
+  });
+});
+
+describe('manualFormSchema with parts', () => {
+  const groceries = {
+    group: { id: 'g1', name: 'Groceries' },
+    category: null,
+    sub_category: null,
+  };
+  const noTarget: CategoryValue = { category: null, sub_category: null };
+  const part = (
+    amount: number | null,
+    category: CategoryValue = groceries
+  ): ManualPart => ({
+    category,
+    amount,
+    note: '',
+  });
+
+  it('accepts a group-only row', () => {
+    expect(errorsOf([row({ category: groceries })])).toEqual({});
+  });
+
+  it('accepts a split row that adds up, with no target of its own', () => {
+    expect(
+      errorsOf([
+        row({
+          amount: 100,
+          category: noTarget,
+          parts: [part(27), part(30), part(43)],
+        }),
+      ])
+    ).toEqual({});
+  });
+
+  it('flags parts that miss the amount by a cent', () => {
+    expect(
+      errorsOf([
+        row({
+          amount: 100,
+          category: noTarget,
+          parts: [part(27), part(30), part(42.99)],
+        }),
+      ])
+    ).toEqual({ 'rows.0.parts': 'manual.errors.partsMismatch' });
+  });
+
+  it("flags a part's missing target and amount", () => {
+    expect(
+      errorsOf([
+        row({
+          amount: 100,
+          category: noTarget,
+          parts: [part(100), part(null, noTarget)],
+        }),
+      ])
+    ).toEqual({
+      'rows.0.parts.1.category': 'manual.errors.targetRequired',
+      'rows.0.parts.1.amount': 'manual.errors.amountRequired',
+    });
   });
 });

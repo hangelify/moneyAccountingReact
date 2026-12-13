@@ -29,3 +29,12 @@ export function formatLineCategory(item: LineLike): string | null {
     ? `${category.name} › ${item.sub_category.name}`
     : category.name;
 }
+
+/** A target's text: "Group · group" for a group, else as `formatLineCategory`. */
+export function formatTarget(
+  value: LineLike & { group?: CategoryRef | null | undefined },
+  groupWord: string
+): string | null {
+  if (value.group) return `${value.group.name} · ${groupWord}`;
+  return formatLineCategory(value);
+}

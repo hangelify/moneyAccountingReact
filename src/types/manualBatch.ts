@@ -1,12 +1,27 @@
 import type { Currency } from '@/const/currency';
 import type { BillResponseDto } from './bills';
 
-/** One row of a manual batch: a confirmed bill with one line (HAN-48). */
-export interface ManualBatchRowRequest {
-  bill_date: string;
-  amount: number;
+/** What a line is spent on: a sub-category, category or group (HAN-175). */
+export interface ManualTarget {
   category_id?: string;
   sub_category_id?: string;
+  group_id?: string;
+}
+
+/** A share of a split row: one line of its bill. */
+export interface ManualBatchPartRequest extends ManualTarget {
+  amount: number;
+  note?: string;
+}
+
+/**
+ * One row of a manual batch: a confirmed bill with one line (HAN-48), or one
+ * line per part, the parts adding up to `amount` (HAN-175).
+ */
+export interface ManualBatchRowRequest extends ManualTarget {
+  bill_date: string;
+  amount: number;
+  parts?: ManualBatchPartRequest[];
   note?: string;
   market_id?: string;
   market_name?: string;

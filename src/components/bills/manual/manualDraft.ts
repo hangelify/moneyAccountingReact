@@ -13,10 +13,15 @@ export interface ManualDraft extends ManualForm {
 
 type DraftInput = Omit<ManualDraft, 'version' | 'savedAt'>;
 
+// Drafts from before HAN-176 have rows without parts.
+const draftRowShape = manualRowShape.extend({
+  parts: manualRowShape.shape.parts.optional(),
+});
+
 const draftShape = z.object({
   version: z.literal(1),
   client_batch_id: z.string(),
-  rows: z.array(manualRowShape),
+  rows: z.array(draftRowShape),
   savedAt: z.string(),
   pending: z.literal(true).optional(),
   sent: z
@@ -48,7 +53,13 @@ export function readDraft(userId: string, hid: string): ManualDraft | null {
   try {
     const parsed = draftShape.safeParse(JSON.parse(raw));
     // The shape is checked; `sent` rows are kept as the server got them.
-    if (parsed.success) return parsed.data as unknown as ManualDraft;
+    if (parsed.success) {
+      const rows = parsed.data.rows.map((r) => ({
+        ...r,
+        parts: r.parts ?? [],
+      }));
+      return { ...parsed.data, rows } as unknown as ManualDraft;
+    }
   } catch {
     // Not JSON: dropped below.
   }

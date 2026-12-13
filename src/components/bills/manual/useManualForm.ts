@@ -9,7 +9,8 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import type { ManualBatchRequest } from '@/types/manualBatch';
 import { readDraft, writeDraft, type ManualDraft } from './manualDraft';
 import { MAX_MANUAL_BATCH_ROWS } from '@/const/bills';
-import { focusAmountSoon } from './manualFocus';
+import { focusAmountSoon, focusPartField, rowPath } from './manualFocus';
+import { splitRow } from './manualParts';
 import { emptyRow, newManualForm, type ManualForm } from './manualRow';
 import { manualFormSchema } from './manualSchema';
 
@@ -79,6 +80,7 @@ export function useRowMoves({
 }: Pick<ManualFormState, 'form' | 'rows'>): {
   addAfter: (index: number) => void;
   remove: (index: number) => void;
+  split: (index: number) => void;
 } {
   const count = rows.fields.length;
   return {
@@ -94,6 +96,13 @@ export function useRowMoves({
     remove: (index) => {
       if (count === 1) rows.update(0, emptyRow());
       else rows.remove(index);
+    },
+    // setValue, not rows.update: an update re-mounts the row.
+    split: (index) => {
+      const next = splitRow(form.getValues('rows')[index] ?? emptyRow());
+      form.setValue(rowPath(index, 'category'), next.category);
+      form.setValue(rowPath(index, 'parts'), next.parts);
+      setTimeout(() => focusPartField(index, 0, 'category'), 0);
     },
   };
 }

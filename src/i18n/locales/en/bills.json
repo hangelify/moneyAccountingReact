@@ -90,7 +90,9 @@
         "reset": "Use the category's group",
         "limitHint": "Counts toward the {{name}} limit, not the category's.",
         "limitHintNoCategory": "Counts toward the {{name}} limit."
-      }
+      },
+      "groupBadge": "group",
+      "ungrouped": "Ungrouped"
     },
     "discardTitle": "Discard this bill?",
     "discardDescription": "Your edits will be lost."
@@ -388,6 +390,19 @@
     "card": "Expense {{row}}",
     "more": "More fields, row {{row}}",
     "remove": "Delete row {{row}}",
+    "split": "Split by groups",
+    "splitInto_one": "Split into {{count}} part",
+    "splitInto_other": "Split into {{count}} parts",
+    "addPart": "Add part",
+    "part": "Part {{part}}, row {{row}}",
+    "partField": "{{field}}, part {{part}}, row {{row}}",
+    "giveRemainder": "Give the remainder here",
+    "giveRemainderLabel": "Give the remainder to part {{part}}, row {{row}}",
+    "removePart": "Delete part {{part}}, row {{row}}",
+    "remaining": "Left to split: {{amount}}",
+    "over": "Split too much by {{amount}}",
+    "unbalanced_one": "{{count}} row doesn't add up",
+    "unbalanced_other": "{{count}} rows don't add up",
     "notePlaceholder": "Note",
     "householdCurrency": "{{currency}} (budget)",
     "addRow": "Add row",
@@ -405,12 +420,14 @@
       "amountPositive": "Amount must be greater than 0",
       "amountDecimals": "At most 2 decimal places",
       "amountTooLarge": "Amount is too large",
-      "categoryRequired": "Pick a category",
+      "targetRequired": "Pick a category or group",
       "dateInvalid": "Enter a valid date",
       "dateTooLate": "The date can't be after tomorrow",
       "noteTooLong": "At most 255 characters",
       "marketTooLong": "At most 255 characters",
-      "tooManyRows": "At most 50 rows"
+      "tooManyRows": "At most 50 rows",
+      "partsMismatch": "Parts don't add up to the amount",
+      "partsCount": "From 2 to 20 parts"
     },
     "saved_one": "Saved {{count}} expense",
     "saved_other": "Saved {{count}} expenses",

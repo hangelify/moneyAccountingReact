@@ -19,7 +19,7 @@ import '@/i18n';
 
 export const BATCH_URL = '/households/hh-1/bills/manual-batch';
 
-/** Category, sub-category, recent and market lists of budget hh-1 (and hh-2). */
+/** Category, sub-category, group, recent and market lists of hh-1 (and hh-2). */
 function mockLists(mock: MockAdapter): void {
   for (const hid of ['hh-1', 'hh-2']) {
     mock.onGet(`/households/${hid}/categories`).reply(200, [
@@ -37,6 +37,29 @@ function mockLists(mock: MockAdapter): void {
       },
     ]);
     mock.onGet(`/households/${hid}/categories/recent`).reply(200, []);
+    mock.onGet(`/households/${hid}/category-groups`).reply(200, {
+      groups: [
+        {
+          id: 'g1',
+          name: 'Groceries',
+          sort_order: 0,
+          template_key: null,
+          created_at: '',
+          updated_at: '',
+          categories: [{ id: 'c1', name: 'Dairy' }],
+        },
+        {
+          id: 'g2',
+          name: 'Pets',
+          sort_order: 1,
+          template_key: null,
+          created_at: '',
+          updated_at: '',
+          categories: [],
+        },
+      ],
+      ungrouped: [{ id: 'c2', name: 'Snacks' }],
+    });
     mock.onGet(`/households/${hid}/markets`).reply(200, [
       {
         id: 'm1',
@@ -93,6 +116,13 @@ export const field = (row: number, name: string): HTMLElement => {
   if (!el) throw new Error(`no field manual-${String(row)}-${name}`);
   return el;
 };
+
+/** A part's field: `manual-<row>-p<part>-<name>`. */
+export const partField = (
+  row: number,
+  part: number,
+  name: string
+): HTMLElement => field(row, `p${String(part)}-${name}`);
 
 /** Waits until row 0's amount has focus (the form is ready). */
 export async function ready(): Promise<void> {

@@ -15,6 +15,8 @@ interface ManualFormFooterProps {
   canAdd: boolean;
   canEdit: boolean;
   canSave: boolean;
+  /** Split rows whose parts don't add up: saving waits for them. */
+  unbalanced: number;
   onAdd: () => void;
   /** Runs after the user confirms. */
   onClear: () => void;
@@ -28,6 +30,7 @@ export function ManualFormFooter({
   canAdd,
   canEdit,
   canSave,
+  unbalanced,
   onAdd,
   onClear,
 }: ManualFormFooterProps): ReactElement {
@@ -53,7 +56,12 @@ export function ManualFormFooter({
         </Button>
         <ManualTotals rows={rows} householdCurrency={householdCurrency} />
       </div>
-      <div className="flex justify-end gap-2">
+      <div className="flex items-center justify-end gap-2">
+        {unbalanced > 0 && (
+          <p className="text-sm text-destructive" aria-live="polite">
+            {t('manual.unbalanced', { count: unbalanced })}
+          </p>
+        )}
         <Button
           type="button"
           variant="ghost"

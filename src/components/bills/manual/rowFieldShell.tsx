@@ -14,6 +14,8 @@ export interface RowActions {
   locked: boolean;
   onEnter: (index: number) => void;
   onRemove: (index: number) => void;
+  /** Splits a row into two parts, the row's target going to the first. */
+  onSplit: (index: number) => void;
 }
 
 // Enter alone, not a shortcut and not mid-composition (IME).
