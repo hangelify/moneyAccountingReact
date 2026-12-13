@@ -361,5 +361,14 @@
     "remove": "Remove outside-limits filter",
     "total": "Outside limits: {{amount}}",
     "label": "outside limits"
+  },
+  "manual": {
+    "market": {
+      "placeholder": "—",
+      "search": "Search markets…",
+      "empty": "Nothing found",
+      "none": "No market",
+      "create": "Create «{{name}}»"
+    }
   }
 }

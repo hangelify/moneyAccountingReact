@@ -6,6 +6,7 @@ import { useCategoryTree } from '@/hooks/useCategoryTree';
 import { filterTree } from '@/hooks/categoryTree';
 import { formatLineCategory } from '@/lib/lineCategory';
 import { cn } from '@/lib/utils';
+import { openingQuery } from '@/lib/comboboxKeys';
 import { OverflowTooltip } from '@/components/common/OverflowTooltip';
 import {
   Command,
@@ -53,11 +54,6 @@ function recentValue(r: RecentCategory): CategoryValue {
   };
 }
 
-// A printable key: one character, no shortcut modifier.
-function isPrintable(e: KeyboardEvent): boolean {
-  return e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey;
-}
-
 // The row a value sits on. A sub-category wins, so an old line without its
 // category still has its row checked.
 function rowKey(value: CategoryValue): string {
@@ -98,14 +94,11 @@ export function CategoryPicker({
   // The list opens from the keyboard too; a typed character starts the search.
   const openFromKey = (e: KeyboardEvent<HTMLButtonElement>): void => {
     if (open) return;
-    if (e.key === 'ArrowDown' || e.key === 'Enter' || e.key === ' ') {
-      e.preventDefault();
-      setOpen(true);
-    } else if (isPrintable(e)) {
-      e.preventDefault();
-      setQuery(e.key);
-      setOpen(true);
-    }
+    const start = openingQuery(e);
+    if (start === null) return;
+    e.preventDefault();
+    setQuery(start);
+    setOpen(true);
   };
 
   const pick = (next: CategoryValue): void => {
