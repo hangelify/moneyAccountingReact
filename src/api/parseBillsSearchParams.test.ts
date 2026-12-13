@@ -20,8 +20,7 @@ describe('parseBillsSearchParams', () => {
         amount_max: null,
         currency: null,
         include_duplicates: false,
-        category_id: null,
-        outside_limits: null,
+        slice: null,
       },
       page: 1,
       limit: 20,
@@ -45,8 +44,7 @@ describe('parseBillsSearchParams', () => {
         amount_max: 500,
         currency: 'EUR',
         include_duplicates: false,
-        category_id: null,
-        outside_limits: null,
+        slice: null,
       },
       page: 2,
       limit: 50,
@@ -123,85 +121,122 @@ describe('parseBillsSearchParams include_duplicates', () => {
   });
 });
 
-describe('parseBillsSearchParams category_id', () => {
+describe('parseBillsSearchParams slice', () => {
   const ID = '11111111-2222-4333-8444-555555555555';
+  const GROUP = '99999999-2222-4333-8444-555555555555';
+  const GROUP_QS = `group_id=${GROUP}&period_type=MONTHLY&period=2026-12-01`;
+  const slice = (q: string): ConfirmedBillsFilters['slice'] =>
+    parseBillsSearchParams(p(q)).filters.slice;
+  const roundTrip = (q: string): ConfirmedBillsFilters => {
+    const { filters } = parseBillsSearchParams(p(q));
+    const built = buildBillsQueryParams(filters, 1, 20);
+    return parseBillsSearchParams(
+      new URLSearchParams(built as Record<string, string>)
+    ).filters;
+  };
 
-  it('reads a UUID category_id', () => {
-    expect(
-      parseBillsSearchParams(p(`category_id=${ID}`)).filters.category_id
-    ).toBe(ID);
+  it('is null when absent', () => {
+    expect(slice('')).toBeNull();
+  });
+
+  it('reads an old category link', () => {
+    expect(slice(`category_id=${ID}`)).toEqual({
+      kind: 'category',
+      id: ID,
+      period: null,
+    });
   });
 
   it('ignores a malformed category_id', () => {
+    expect(slice('category_id=abc')).toBeNull();
+  });
+
+  it('reads a category with its period', () => {
     expect(
-      parseBillsSearchParams(p('category_id=abc')).filters.category_id
-    ).toBeNull();
-  });
-
-  it('is null when absent', () => {
-    expect(parseBillsSearchParams(p('')).filters.category_id).toBeNull();
-  });
-
-  it('survives a build → parse round trip', () => {
-    const { filters } = parseBillsSearchParams(
-      p(`category_id=${ID}&date_from=2026-10-01`)
-    );
-    const built = buildBillsQueryParams(filters, 1, 20);
-    const back = parseBillsSearchParams(
-      new URLSearchParams(built as Record<string, string>)
-    );
-    expect(back.filters.category_id).toBe(ID);
-    expect(back.filters.date_from).toBe('2026-10-01');
-  });
-});
-
-describe('parseBillsSearchParams outside_limits', () => {
-  const ID = '11111111-2222-4333-8444-555555555555';
-  const parse = (q: string): ConfirmedBillsFilters =>
-    parseBillsSearchParams(p(q)).filters;
-
-  it('reads a valid type and period', () => {
-    expect(parse('outside_limits=QUARTERLY&period=2026-10-01')).toMatchObject({
-      outside_limits: { period_type: 'QUARTERLY', date: '2026-10-01' },
+      slice(`category_id=${ID}&period_type=QUARTERLY&period=2026-10-01`)
+    ).toEqual({
+      kind: 'category',
+      id: ID,
+      period: { period_type: 'QUARTERLY', date: '2026-10-01' },
     });
   });
 
-  it('is null for an unknown period type', () => {
+  it('reads a category without a period when only one period key is set', () => {
+    expect(slice(`category_id=${ID}&period_type=MONTHLY`)).toEqual({
+      kind: 'category',
+      id: ID,
+      period: null,
+    });
+    expect(slice(`category_id=${ID}&period=2026-10-01`)).toEqual({
+      kind: 'category',
+      id: ID,
+      period: null,
+    });
+  });
+
+  it('reads a whole group', () => {
+    expect(slice(GROUP_QS)).toEqual({
+      kind: 'group',
+      id: GROUP,
+      category: null,
+      period: { period_type: 'MONTHLY', date: '2026-12-01' },
+    });
+  });
+
+  it('reads a group with a category or none', () => {
+    expect(slice(`${GROUP_QS}&group_category=${ID}`)).toMatchObject({
+      kind: 'group',
+      category: ID,
+    });
+    expect(slice(`${GROUP_QS}&group_category=none`)).toMatchObject({
+      kind: 'group',
+      category: 'none',
+    });
+  });
+
+  it('drops an incomplete or malformed group', () => {
+    expect(slice(`group_id=${GROUP}&period_type=MONTHLY`)).toBeNull();
+    expect(slice(`group_id=${GROUP}&period=2026-12-01`)).toBeNull();
     expect(
-      parse('outside_limits=WEEKLY&period=2026-10-01').outside_limits
+      slice('group_id=abc&period_type=MONTHLY&period=2026-12-01')
     ).toBeNull();
+    expect(slice(`${GROUP_QS}&group_category=xyz`)).toBeNull();
   });
 
-  it('is null for an invalid date', () => {
+  it('reads an old outside-limits link', () => {
+    expect(slice('outside_limits=QUARTERLY&period=2026-10-01')).toEqual({
+      kind: 'outside_limits',
+      period: { period_type: 'QUARTERLY', date: '2026-10-01' },
+    });
+  });
+
+  it('drops an unknown type, an invalid date or a missing half', () => {
+    expect(slice('outside_limits=WEEKLY&period=2026-10-01')).toBeNull();
+    expect(slice('outside_limits=MONTHLY&period=2026-13-01')).toBeNull();
+    expect(slice('outside_limits=MONTHLY')).toBeNull();
+    expect(slice('period=2026-10-01')).toBeNull();
+  });
+
+  it('prefers a category, then a group, then outside limits', () => {
     expect(
-      parse('outside_limits=MONTHLY&period=2026-13-01').outside_limits
-    ).toBeNull();
-  });
-
-  it('is null when only one of the two is present', () => {
-    expect(parse('outside_limits=MONTHLY').outside_limits).toBeNull();
-    expect(parse('period=2026-10-01').outside_limits).toBeNull();
-  });
-
-  it('yields to a valid category_id', () => {
-    const f = parse(
-      `category_id=${ID}&outside_limits=MONTHLY&period=2026-10-01`
-    );
-    expect(f.outside_limits).toBeNull();
-    expect(f.category_id).toBe(ID);
+      slice(`category_id=${ID}&${GROUP_QS}&outside_limits=MONTHLY`)
+    ).toMatchObject({ kind: 'category', id: ID });
+    expect(slice(`${GROUP_QS}&outside_limits=MONTHLY`)).toMatchObject({
+      kind: 'group',
+    });
   });
 
   it('survives a build → parse round trip', () => {
-    const { filters } = parseBillsSearchParams(
-      p('outside_limits=YEARLY&period=2026-01-01')
+    for (const q of [
+      `category_id=${ID}&date_from=2026-10-01`,
+      `category_id=${ID}&period_type=MONTHLY&period=2026-10-01`,
+      `${GROUP_QS}&group_category=none`,
+      'outside_limits=YEARLY&period=2026-01-01',
+    ]) {
+      expect(roundTrip(q).slice).toEqual(slice(q));
+    }
+    expect(roundTrip(`category_id=${ID}&date_from=2026-10-01`).date_from).toBe(
+      '2026-10-01'
     );
-    const built = buildBillsQueryParams(filters, 1, 20);
-    const back = parseBillsSearchParams(
-      new URLSearchParams(built as Record<string, string>)
-    );
-    expect(back.filters.outside_limits).toEqual({
-      period_type: 'YEARLY',
-      date: '2026-01-01',
-    });
   });
 });

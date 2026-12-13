@@ -1,5 +1,6 @@
 import type { ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router-dom';
 import { formatAmount } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import type { LimitReportGroupCategory } from '@/types/limitReport';
@@ -14,6 +15,8 @@ interface GroupBreakdownProps {
   currency: string;
   /** The report period is over: the group makeup is today's, not then. */
   past: boolean;
+  /** Where a line leads: the group's bills of that category. */
+  linkTo: (line: LimitReportGroupCategory) => string;
 }
 
 /** What a group's spending is made of, by the category of its lines. */
@@ -23,6 +26,7 @@ export function GroupBreakdown({
   members,
   currency,
   past,
+  linkTo,
 }: GroupBreakdownProps): ReactElement {
   const { t, i18n } = useTranslation('limits');
   const manual = lines.map((line) => isManualLine(line, members));
@@ -38,9 +42,12 @@ export function GroupBreakdown({
           )}
         >
           <span className="flex min-w-0 items-baseline gap-2">
-            <span className="truncate">
+            <Link
+              to={linkTo(line)}
+              className="truncate underline decoration-muted-foreground/50 underline-offset-4 hover:decoration-current"
+            >
               {manual[i] ? t('breakdown.manual', { name }) : name}
-            </span>
+            </Link>
             {line.category_archived && (
               <span className="shrink-0 rounded bg-muted px-1.5 py-0.5 text-xs text-muted-foreground">
                 {t('row.archived')}

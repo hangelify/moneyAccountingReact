@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { ChevronDown, ChevronRight } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import type { LimitReport } from '@/types/limitReport';
-import { billsLinkForCategory } from './billsLink';
+import { billsLinkForCategory, billsLinkForGroup } from './billsLink';
 import { GroupBreakdown } from './GroupBreakdown';
 import { LimitReportRow } from './LimitReportRow';
 import type { ReportLimitRow } from './reportRows';
@@ -51,8 +51,8 @@ export function ReportLimitItem({
       footer={carryLine(row)}
       href={
         row.target.type === 'category'
-          ? billsLinkForCategory(row.target.id, report.start, report.end)
-          : undefined
+          ? billsLinkForCategory(row.target.id, report)
+          : billsLinkForGroup(row.target.id, report)
       }
       nameAddon={
         lines.length > 0 && (
@@ -82,6 +82,13 @@ export function ReportLimitItem({
             members={members}
             currency={report.currency}
             past={past}
+            linkTo={(line) =>
+              billsLinkForGroup(
+                row.target.id,
+                report,
+                line.category_id ?? 'none'
+              )
+            }
           />
         )
       }

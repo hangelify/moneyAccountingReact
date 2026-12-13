@@ -1,39 +1,47 @@
 import type { UseQueryResult } from '@tanstack/react-query';
 import { ApiError } from '@/auth/apiError';
 import type {
+  BillsSlice,
   ConfirmedBillsFilters,
-  OutsideLimitsFilter,
+  LimitPeriodRef,
 } from '@/api/buildBillsQueryParams';
 import type { Currency } from '@/const/currency';
 import { limitPeriodStart } from '@/lib/limitPeriods';
 import type { BillResponseDto } from '@/types/bills';
 import {
   isByCategory,
+  isByGroup,
   isOutsideLimits,
   type BillByCategoryItem,
+  type BillByGroupItem,
   type BillOutsideLimitsItem,
   type BillsByCategoryResponse,
+  type BillsByGroupResponse,
   type BillsOutsideLimitsResponse,
   type ConfirmedBillsResponse,
 } from '@/types/billsSlice';
 
-type SliceKind = 'category' | 'outside_limits';
-
 /** What each row of a sliced list needs for its "of which" line. */
 export interface SliceRows {
-  // null on the outside-limits list.
+  // The share's name: a category or a group; null on the outside-limits
+  // list and for a group's lines without a category.
   categoryName: string | null;
+  // The share is of a group's lines without a category.
+  noCategory: boolean;
   currency: Currency;
   // The bill's share of the slice, null when the bill has no rate.
   amount: (bill: BillResponseDto) => number | null;
 }
 
 export interface SliceView {
-  kind: SliceKind;
-  // Set when kind is 'outside_limits'.
-  outsideLimits: OutsideLimitsFilter | null;
+  // The slice from the URL.
+  slice: BillsSlice;
   // The response for this very slice; null while another one is shown.
-  data: BillsByCategoryResponse | BillsOutsideLimitsResponse | null;
+  data:
+    | BillsByCategoryResponse
+    | BillsByGroupResponse
+    | BillsOutsideLimitsResponse
+    | null;
   // The category is not in this budget (404).
   unavailable: boolean;
   // Another error, with nothing of this slice to show.
@@ -49,6 +57,10 @@ function categoryShare(
   bill: BillResponseDto | BillByCategoryItem
 ): number | null {
   return 'category_amount' in bill ? bill.category_amount : null;
+}
+
+function groupShare(bill: BillResponseDto | BillByGroupItem): number | null {
+  return 'group_amount' in bill ? bill.group_amount : null;
 }
 
 function outsideShare(
@@ -71,14 +83,46 @@ function categorySlice(
     data,
     rows: {
       categoryName: data.category.name,
+      noCategory: false,
       currency: data.household_currency,
       amount: categoryShare,
     },
   };
 }
 
+// A group's placeholder is kept only for the same category of the same
+// group and period: the whole group and its lines without a category both
+// answer with category null, so neither can be told from the other.
+function groupSlice(
+  slice: Extract<BillsSlice, { kind: 'group' }>,
+  data: ConfirmedBillsResponse | undefined,
+  placeholder: boolean
+): Pick<SliceView, 'data' | 'rows'> {
+  if (
+    !data ||
+    !isByGroup(data) ||
+    (placeholder &&
+      (data.group.id !== slice.id ||
+        data.start !==
+          limitPeriodStart(slice.period.period_type, slice.period.date) ||
+        slice.category === null ||
+        slice.category !== data.category?.id))
+  )
+    return { data: null, rows: undefined };
+  const none = slice.category === 'none';
+  return {
+    data,
+    rows: {
+      categoryName: none ? null : (data.category?.name ?? data.group.name),
+      noCategory: none,
+      currency: data.household_currency,
+      amount: groupShare,
+    },
+  };
+}
+
 function outsideSlice(
-  f: OutsideLimitsFilter,
+  f: LimitPeriodRef,
   data: ConfirmedBillsResponse | undefined,
   placeholder: boolean
 ): Pick<SliceView, 'data' | 'rows'> {
@@ -94,6 +138,7 @@ function outsideSlice(
     data,
     rows: {
       categoryName: null,
+      noCategory: false,
       currency: data.household_currency,
       amount: outsideShare,
     },
@@ -101,20 +146,18 @@ function outsideSlice(
 }
 
 function sliceView(
-  kind: SliceKind,
-  outsideLimits: OutsideLimitsFilter | null,
+  slice: BillsSlice,
   { data, rows }: Pick<SliceView, 'data' | 'rows'>,
   q: UseQueryResult<ConfirmedBillsResponse>
 ): SliceView {
-  // Only a category can be missing from the budget.
+  // A category or a group can be missing from the budget.
   const unavailable =
-    kind === 'category' &&
+    slice.kind !== 'outside_limits' &&
     q.isError &&
     q.error instanceof ApiError &&
     q.error.status === 404;
   return {
-    kind,
-    outsideLimits,
+    slice,
     data,
     unavailable,
     failed: q.isError && !unavailable && data === null,
@@ -128,22 +171,28 @@ export function listSlice(
   filters: ConfirmedBillsFilters,
   q: UseQueryResult<ConfirmedBillsResponse>
 ): SliceView | null {
-  // The category wins when both are set.
-  if (filters.category_id)
-    return sliceView(
-      'category',
-      null,
-      categorySlice(filters.category_id, q.data, q.isPlaceholderData),
-      q
-    );
-  const f = filters.outside_limits;
-  if (!f) return null;
-  return sliceView(
-    'outside_limits',
-    f,
-    outsideSlice(f, q.data, q.isPlaceholderData),
-    q
-  );
+  const { slice } = filters;
+  if (!slice) return null;
+  switch (slice.kind) {
+    case 'category':
+      return sliceView(
+        slice,
+        categorySlice(slice.id, q.data, q.isPlaceholderData),
+        q
+      );
+    case 'group':
+      return sliceView(
+        slice,
+        groupSlice(slice, q.data, q.isPlaceholderData),
+        q
+      );
+    case 'outside_limits':
+      return sliceView(
+        slice,
+        outsideSlice(slice.period, q.data, q.isPlaceholderData),
+        q
+      );
+  }
 }
 
 /**

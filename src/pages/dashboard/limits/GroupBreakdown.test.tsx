@@ -1,6 +1,7 @@
 import '@/i18n';
 import { describe, it, expect } from 'vitest';
 import { render, screen } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 import { makeReportGroup } from '@/test/limitReport';
 import { GroupBreakdown } from './GroupBreakdown';
 
@@ -12,14 +13,17 @@ const show = (
   props: Partial<Parameters<typeof GroupBreakdown>[0]> = {}
 ): HTMLElement =>
   render(
-    <GroupBreakdown
-      id="bd"
-      lines={lines}
-      members={new Set(['c-dairy', 'c-bread'])}
-      currency="EUR"
-      past={false}
-      {...props}
-    />
+    <MemoryRouter>
+      <GroupBreakdown
+        id="bd"
+        lines={lines}
+        members={new Set(['c-dairy', 'c-bread'])}
+        currency="EUR"
+        past={false}
+        linkTo={(line) => `/bills?c=${line.category_id ?? 'none'}`}
+        {...props}
+      />
+    </MemoryRouter>
   ).container;
 
 describe('GroupBreakdown', () => {
@@ -33,6 +37,18 @@ describe('GroupBreakdown', () => {
     expect(screen.getByText('No category · manually')).toBeInTheDocument();
     expect(screen.getByText(MANUAL_NOTE)).toBeInTheDocument();
     expect(screen.queryByText(PAST_NOTE)).not.toBeInTheDocument();
+  });
+
+  it('links each line to its bills, also without a category', () => {
+    show();
+    expect(screen.getByRole('link', { name: 'Dairy' })).toHaveAttribute(
+      'href',
+      '/bills?c=c-dairy'
+    );
+    expect(
+      screen.getByRole('link', { name: 'No category · manually' })
+    ).toHaveAttribute('href', '/bills?c=none');
+    expect(screen.getAllByRole('link')).toHaveLength(4);
   });
 
   it('has no manual note without manual lines', () => {
@@ -61,7 +77,10 @@ describe('GroupBreakdown', () => {
         },
       ],
     });
-    expect(screen.getByText('Old')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Old' })).toHaveAttribute(
+      'href',
+      '/bills?c=c-old'
+    );
     expect(screen.getByText('Archived')).toBeInTheDocument();
     expect(screen.queryByText(MANUAL_NOTE)).not.toBeInTheDocument();
     expect(

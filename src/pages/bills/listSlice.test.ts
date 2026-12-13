@@ -19,8 +19,7 @@ const filters = (
   amount_max: null,
   currency: null,
   include_duplicates: false,
-  category_id: null,
-  outside_limits: null,
+  slice: null,
   ...over,
 });
 
@@ -75,7 +74,13 @@ const outside = (
 const plain: ConfirmedBillsResponse = { data: [bill], meta: META };
 
 const OUTSIDE = filters({
-  outside_limits: { period_type: 'MONTHLY', date: '2026-11-15' },
+  slice: {
+    kind: 'outside_limits',
+    period: { period_type: 'MONTHLY', date: '2026-11-15' },
+  },
+});
+const category = (id: string): Partial<ConfirmedBillsFilters> => ({
+  slice: { kind: 'category', id, period: null },
 });
 
 describe('listSlice', () => {
@@ -83,20 +88,9 @@ describe('listSlice', () => {
     expect(listSlice(filters(), query({ data: plain }))).toBeNull();
   });
 
-  it('prefers the category when both are set', () => {
-    const view = listSlice(
-      { ...OUTSIDE, category_id: CAT },
-      query({ data: byCategory() })
-    );
-    expect(view?.kind).toBe('category');
-    expect(view?.outsideLimits).toBeNull();
-    expect(view?.data).not.toBeNull();
-  });
-
   it('takes an outside response whose start is the period of the date', () => {
     const view = listSlice(OUTSIDE, query({ data: outside() }));
-    expect(view?.kind).toBe('outside_limits');
-    expect(view?.outsideLimits).toEqual(OUTSIDE.outside_limits);
+    expect(view?.slice).toEqual(OUTSIDE.slice);
     expect(view?.data).not.toBeNull();
   });
 
@@ -115,13 +109,13 @@ describe('listSlice', () => {
   it('ignores the plain list while a slice is active', () => {
     expect(listSlice(OUTSIDE, query({ data: plain }))?.data).toBeNull();
     expect(
-      listSlice(filters({ category_id: CAT }), query({ data: plain }))?.data
+      listSlice(filters(category(CAT)), query({ data: plain }))?.data
     ).toBeNull();
   });
 
   it('marks a missing category as unavailable', () => {
     const view = listSlice(
-      filters({ category_id: CAT }),
+      filters(category(CAT)),
       query({ isError: true, error: new ApiError(404, 'not found') })
     );
     expect(view?.unavailable).toBe(true);
@@ -130,7 +124,7 @@ describe('listSlice', () => {
 
   it('marks another error without data as failed', () => {
     const view = listSlice(
-      filters({ category_id: CAT }),
+      filters(category(CAT)),
       query({ isError: true, error: new ApiError(500, 'boom') })
     );
     expect(view?.unavailable).toBe(false);
@@ -167,7 +161,7 @@ describe('listSlice', () => {
 
   it('reads the category share of a row', () => {
     const view = listSlice(
-      filters({ category_id: CAT }),
+      filters(category(CAT)),
       query({ data: byCategory() })
     );
     expect(view?.rows?.categoryName).toBe('Food');
@@ -180,7 +174,7 @@ describe('listSlice', () => {
 
   it('trusts a current response of its kind whose id differs in case', () => {
     const view = listSlice(
-      filters({ category_id: CAT.toUpperCase() }),
+      filters(category(CAT.toUpperCase())),
       query({ data: byCategory(CAT) })
     );
     expect(view?.data).not.toBeNull();
@@ -189,7 +183,7 @@ describe('listSlice', () => {
 
   it('ignores a placeholder of another category', () => {
     const view = listSlice(
-      filters({ category_id: CAT }),
+      filters(category(CAT)),
       query({ data: byCategory('cat-2'), isPlaceholderData: true })
     );
     expect(view?.data).toBeNull();
@@ -204,8 +198,100 @@ describe('listSlice', () => {
   });
 });
 
+describe('listSlice: group', () => {
+  const GROUP = 'g-1';
+  const DAIRY = 'c-dairy';
+  const groupFilters = (category: string | null): ConfirmedBillsFilters =>
+    filters({
+      slice: {
+        kind: 'group',
+        id: GROUP,
+        category,
+        period: { period_type: 'MONTHLY', date: '2026-12-10' },
+      },
+    });
+  const byGroup = (
+    over: { id?: string; category?: string | null; start?: string } = {}
+  ): ConfirmedBillsResponse => ({
+    data: [{ ...bill, group_amount: 40 }],
+    meta: META,
+    group: { id: over.id ?? GROUP, name: 'Food' },
+    category:
+      over.category == null
+        ? null
+        : { id: over.category, name: 'Dairy', archived: false },
+    period_type: 'MONTHLY',
+    start: over.start ?? '2026-12-01',
+    end: '2027-01-01',
+    group_total: 40,
+    household_currency: 'EUR',
+    unconverted_lines: 0,
+  });
+  const placeholder = (
+    data: ConfirmedBillsResponse
+  ): UseQueryResult<ConfirmedBillsResponse> =>
+    query({ data, isPlaceholderData: true });
+
+  it('takes its response and reads the group share', () => {
+    const view = listSlice(groupFilters(null), query({ data: byGroup() }));
+    expect(view?.data).not.toBeNull();
+    expect(view?.rows?.categoryName).toBe('Food');
+    const row: BillResponseDto = Object.assign({}, bill, { group_amount: 40 });
+    expect(view?.rows?.amount(row)).toBe(40);
+    expect(view?.rows?.amount(bill)).toBeNull();
+  });
+
+  it('names the share after the filtered category', () => {
+    const view = listSlice(
+      groupFilters(DAIRY),
+      query({ data: byGroup({ category: DAIRY }) })
+    );
+    expect(view?.rows?.categoryName).toBe('Dairy');
+    expect(view?.rows?.noCategory).toBe(false);
+  });
+
+  it('marks the share of lines without a category', () => {
+    const view = listSlice(groupFilters('none'), query({ data: byGroup() }));
+    expect(view?.rows?.categoryName).toBeNull();
+    expect(view?.rows?.noCategory).toBe(true);
+  });
+
+  it('keeps a placeholder of the same category of the same group', () => {
+    const view = listSlice(
+      groupFilters(DAIRY),
+      placeholder(byGroup({ category: DAIRY }))
+    );
+    expect(view?.data).not.toBeNull();
+    expect(view?.stale).toBe(true);
+  });
+
+  it('ignores a placeholder of another group, category or period', () => {
+    for (const [f, data] of [
+      [groupFilters(DAIRY), byGroup({ id: 'g-2', category: DAIRY })],
+      [groupFilters(DAIRY), byGroup({ category: 'c-meat' })],
+      [groupFilters(DAIRY), byGroup({ category: DAIRY, start: '2026-11-01' })],
+      // The whole group and its lines without a category both come with
+      // category null: neither can be told from the other.
+      [groupFilters('none'), byGroup()],
+      [groupFilters(null), byGroup()],
+      [groupFilters('none'), byGroup({ category: DAIRY })],
+    ] as const) {
+      expect(listSlice(f, placeholder(data))?.data).toBeNull();
+    }
+  });
+
+  it('is unavailable on a 404', () => {
+    const view = listSlice(
+      groupFilters(null),
+      query({ isError: true, error: new ApiError(404, 'not found') })
+    );
+    expect(view?.unavailable).toBe(true);
+    expect(view?.failed).toBe(false);
+  });
+});
+
 describe('shownList', () => {
-  const CATEGORY = filters({ category_id: CAT });
+  const CATEGORY = filters(category(CAT));
   const slice = (q: UseQueryResult<ConfirmedBillsResponse>): SliceView => {
     const view = listSlice(CATEGORY, q);
     if (!view) throw new Error('expected a slice');

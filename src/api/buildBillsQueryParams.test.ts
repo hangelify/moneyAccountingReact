@@ -10,8 +10,7 @@ const empty: ConfirmedBillsFilters = {
   amount_max: null,
   currency: null,
   include_duplicates: false,
-  category_id: null,
-  outside_limits: null,
+  slice: null,
 };
 
 describe('buildBillsQueryParams', () => {
@@ -109,50 +108,94 @@ describe('buildBillsQueryParams include_duplicates', () => {
   });
 });
 
-describe('buildBillsQueryParams category_id', () => {
-  it('emits category_id when set', () => {
-    const out = buildBillsQueryParams(
-      { ...empty, category_id: '11111111-2222-4333-8444-555555555555' },
-      1,
-      20
-    );
-    expect(out.category_id).toBe('11111111-2222-4333-8444-555555555555');
-  });
+describe('buildBillsQueryParams slice', () => {
+  const CAT = '11111111-2222-4333-8444-555555555555';
+  const GROUP = '99999999-2222-4333-8444-555555555555';
+  const month = { period_type: 'MONTHLY', date: '2026-12-01' } as const;
+  const SLICE_KEYS = [
+    'category_id',
+    'group_id',
+    'group_category',
+    'outside_limits',
+    'period_type',
+    'period',
+  ];
 
-  it('omits category_id when null', () => {
-    expect(buildBillsQueryParams(empty, 1, 20)).not.toHaveProperty(
-      'category_id'
-    );
-  });
-});
-
-describe('buildBillsQueryParams outside_limits', () => {
-  const outside = { period_type: 'MONTHLY', date: '2026-11-01' } as const;
-
-  it('emits outside_limits and period when set', () => {
-    const out = buildBillsQueryParams(
-      { ...empty, outside_limits: outside },
-      1,
-      20
-    );
-    expect(out.outside_limits).toBe('MONTHLY');
-    expect(out.period).toBe('2026-11-01');
-  });
-
-  it('omits both keys when null', () => {
+  it('emits no slice key without a slice', () => {
     const out = buildBillsQueryParams(empty, 1, 20);
-    expect(out).not.toHaveProperty('outside_limits');
+    for (const k of SLICE_KEYS) expect(out).not.toHaveProperty(k);
+  });
+
+  it('emits only category_id for a category without a period', () => {
+    const out = buildBillsQueryParams(
+      { ...empty, slice: { kind: 'category', id: CAT, period: null } },
+      1,
+      20
+    );
+    expect(out.category_id).toBe(CAT);
+    expect(out).not.toHaveProperty('period_type');
     expect(out).not.toHaveProperty('period');
   });
 
-  it('keeps both keys with include_duplicates', () => {
+  it('emits period_type and period for a category with a period', () => {
     const out = buildBillsQueryParams(
-      { ...empty, outside_limits: outside, include_duplicates: true },
+      { ...empty, slice: { kind: 'category', id: CAT, period: month } },
+      1,
+      20
+    );
+    expect(out).toMatchObject({
+      category_id: CAT,
+      period_type: 'MONTHLY',
+      period: '2026-12-01',
+    });
+  });
+
+  it('emits a group with its period and category', () => {
+    const out = buildBillsQueryParams(
+      {
+        ...empty,
+        slice: { kind: 'group', id: GROUP, category: 'none', period: month },
+      },
+      1,
+      20
+    );
+    expect(out).toMatchObject({
+      group_id: GROUP,
+      period_type: 'MONTHLY',
+      period: '2026-12-01',
+      group_category: 'none',
+    });
+    expect(out).not.toHaveProperty('category_id');
+  });
+
+  it('omits group_category for a whole group', () => {
+    const out = buildBillsQueryParams(
+      {
+        ...empty,
+        slice: { kind: 'group', id: GROUP, category: null, period: month },
+      },
+      1,
+      20
+    );
+    expect(out).not.toHaveProperty('group_category');
+  });
+
+  it('emits outside_limits and period, with include_duplicates', () => {
+    const out = buildBillsQueryParams(
+      {
+        ...empty,
+        include_duplicates: true,
+        slice: {
+          kind: 'outside_limits',
+          period: { period_type: 'MONTHLY', date: '2026-11-01' },
+        },
+      },
       1,
       20
     );
     expect(out.outside_limits).toBe('MONTHLY');
     expect(out.period).toBe('2026-11-01');
+    expect(out).not.toHaveProperty('period_type');
     expect(out.include_duplicates).toBe('true');
   });
 });

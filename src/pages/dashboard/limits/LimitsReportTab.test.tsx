@@ -199,11 +199,11 @@ describe('LimitsReportTab', () => {
     const food = await screen.findByRole('link', { name: 'Food' });
     expect(food).toHaveAttribute(
       'href',
-      '/bills/confirmed?category_id=c-food&date_from=2026-11-01&date_to=2026-11-30'
+      '/bills/confirmed?category_id=c-food&period_type=MONTHLY&period=2026-11-01&date_from=2026-11-01&date_to=2026-11-30'
     );
     expect(screen.getByRole('link', { name: 'Old' })).toHaveAttribute(
       'href',
-      '/bills/confirmed?category_id=c-old&date_from=2026-11-01&date_to=2026-11-30'
+      '/bills/confirmed?category_id=c-old&period_type=MONTHLY&period=2026-11-01&date_from=2026-11-01&date_to=2026-11-30'
     );
     const billLinks = screen
       .getAllByRole('link')
@@ -712,6 +712,27 @@ describe('LimitsReportTab', () => {
       expect(screen.queryByText(PAST_NOTE)).not.toBeInTheDocument();
       fireEvent.click(toggle);
       expect(screen.queryByText('Dairy')).not.toBeInTheDocument();
+    });
+
+    it("links the group and its breakdown lines to the group's bills", async () => {
+      mock.onGet(REPORT).reply(200, withGroup());
+      renderTab();
+      const base =
+        '/bills/confirmed?group_id=g-groc&period_type=MONTHLY&period=2026-11-01';
+      const dates = '&date_from=2026-11-01&date_to=2026-11-30';
+      expect(
+        await screen.findByRole('link', { name: 'Groceries' })
+      ).toHaveAttribute('href', `${base}${dates}`);
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Show categories of Groceries' })
+      );
+      expect(screen.getByRole('link', { name: 'Dairy' })).toHaveAttribute(
+        'href',
+        `${base}&group_category=c-dairy${dates}`
+      );
+      expect(
+        await screen.findByRole('link', { name: 'No category · manually' })
+      ).toHaveAttribute('href', `${base}&group_category=none${dates}`);
     });
 
     it('notes the group makeup only in a past period', async () => {

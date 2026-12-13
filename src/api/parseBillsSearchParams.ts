@@ -3,8 +3,9 @@ import { DEFAULT_LIMIT, DEFAULT_PAGE, MAX_LIMIT } from '@/types/pagination';
 import { parseIsoDate } from '@/lib/isoDate';
 import { LIMIT_PERIOD_TYPES, type LimitPeriodType } from '@/lib/limitPeriods';
 import type {
+  BillsSlice,
   ConfirmedBillsFilters,
-  OutsideLimitsFilter,
+  LimitPeriodRef,
 } from '@/api/buildBillsQueryParams';
 
 function parseAmountRange(v: string | null): {
@@ -35,15 +36,41 @@ function parseUuid(v: string | null): string | null {
   return v && UUID_RE.test(v) ? v : null;
 }
 
-function parseOutsideLimits(
+function parsePeriod(
   type: string | null,
   period: string | null
-): OutsideLimitsFilter | null {
+): LimitPeriodRef | null {
   const period_type = LIMIT_PERIOD_TYPES.find(
     (t): t is LimitPeriodType => t === type
   );
   const date = parseIsoDate(period);
   return period_type && date ? { period_type, date } : null;
+}
+
+// A group's category: a UUID or 'none'; undefined when malformed.
+function parseGroupCategory(v: string | null): string | null | undefined {
+  if (v === null) return null;
+  if (v === 'none') return 'none';
+  return parseUuid(v) ?? undefined;
+}
+
+// The slice of a link from the limits report. A category wins over a group,
+// a group over outside limits; an incomplete or malformed slice is dropped.
+function parseSlice(sp: URLSearchParams): BillsSlice | null {
+  const period = parsePeriod(sp.get('period_type'), sp.get('period'));
+  const categoryId = parseUuid(sp.get('category_id'));
+  if (categoryId) return { kind: 'category', id: categoryId, period };
+
+  if (sp.has('group_id')) {
+    const groupId = parseUuid(sp.get('group_id'));
+    const category = parseGroupCategory(sp.get('group_category'));
+    if (groupId && period && category !== undefined)
+      return { kind: 'group', id: groupId, category, period };
+    return null;
+  }
+
+  const outside = parsePeriod(sp.get('outside_limits'), sp.get('period'));
+  return outside ? { kind: 'outside_limits', period: outside } : null;
 }
 
 function parsePositiveInt(v: string | null, fallback: number): number {
@@ -64,8 +91,6 @@ export function parseBillsSearchParams(sp: URLSearchParams): ParsedBillsSearch {
 
   const { amount_min, amount_max } = parseAmountRange(sp.get('amount_range'));
 
-  const category_id = parseUuid(sp.get('category_id'));
-
   const filters: ConfirmedBillsFilters = {
     date_from: parseIsoDate(sp.get('date_from')),
     date_to: parseIsoDate(sp.get('date_to')),
@@ -74,11 +99,7 @@ export function parseBillsSearchParams(sp: URLSearchParams): ParsedBillsSearch {
     amount_max,
     currency: parseCurrency(sp.get('currency')),
     include_duplicates: sp.get('include_duplicates') === 'true',
-    category_id,
-    // The by-category slice wins when the URL carries both.
-    outside_limits: category_id
-      ? null
-      : parseOutsideLimits(sp.get('outside_limits'), sp.get('period')),
+    slice: parseSlice(sp),
   };
 
   const page = parsePositiveInt(sp.get('page'), DEFAULT_PAGE);
