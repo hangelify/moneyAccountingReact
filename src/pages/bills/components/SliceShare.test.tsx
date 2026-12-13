@@ -21,6 +21,7 @@ const bill: BillResponseDto = {
 
 const outsideRows = (amount: number | null): SliceRows => ({
   categoryName: null,
+  noCategory: false,
   currency: 'EUR',
   amount: () => amount,
 });
@@ -51,11 +52,32 @@ describe('BillSliceShare', () => {
     render(
       <BillSliceShare
         bill={bill}
-        slice={{ categoryName: 'Food', currency: 'EUR', amount: () => 30 }}
+        slice={{
+          categoryName: 'Food',
+          noCategory: false,
+          currency: 'EUR',
+          amount: () => 30,
+        }}
         className=""
       />
     );
     expect(screen.getByText('of which Food €30.00')).toBeVisible();
+  });
+
+  it("names the share of a group's lines without a category", () => {
+    render(
+      <BillSliceShare
+        bill={bill}
+        slice={{
+          categoryName: null,
+          noCategory: true,
+          currency: 'EUR',
+          amount: () => 30,
+        }}
+        className=""
+      />
+    );
+    expect(screen.getByText('of which No category €30.00')).toBeVisible();
   });
 
   it('renders nothing without an amount', () => {

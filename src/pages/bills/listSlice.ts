@@ -10,18 +10,24 @@ import { limitPeriodStart } from '@/lib/limitPeriods';
 import type { BillResponseDto } from '@/types/bills';
 import {
   isByCategory,
+  isByGroup,
   isOutsideLimits,
   type BillByCategoryItem,
+  type BillByGroupItem,
   type BillOutsideLimitsItem,
   type BillsByCategoryResponse,
+  type BillsByGroupResponse,
   type BillsOutsideLimitsResponse,
   type ConfirmedBillsResponse,
 } from '@/types/billsSlice';
 
 /** What each row of a sliced list needs for its "of which" line. */
 export interface SliceRows {
-  // null on the outside-limits list.
+  // The share's name: a category or a group; null on the outside-limits
+  // list and for a group's lines without a category.
   categoryName: string | null;
+  // The share is of a group's lines without a category.
+  noCategory: boolean;
   currency: Currency;
   // The bill's share of the slice, null when the bill has no rate.
   amount: (bill: BillResponseDto) => number | null;
@@ -31,7 +37,11 @@ export interface SliceView {
   // The slice from the URL.
   slice: BillsSlice;
   // The response for this very slice; null while another one is shown.
-  data: BillsByCategoryResponse | BillsOutsideLimitsResponse | null;
+  data:
+    | BillsByCategoryResponse
+    | BillsByGroupResponse
+    | BillsOutsideLimitsResponse
+    | null;
   // The category is not in this budget (404).
   unavailable: boolean;
   // Another error, with nothing of this slice to show.
@@ -47,6 +57,10 @@ function categoryShare(
   bill: BillResponseDto | BillByCategoryItem
 ): number | null {
   return 'category_amount' in bill ? bill.category_amount : null;
+}
+
+function groupShare(bill: BillResponseDto | BillByGroupItem): number | null {
+  return 'group_amount' in bill ? bill.group_amount : null;
 }
 
 function outsideShare(
@@ -69,8 +83,40 @@ function categorySlice(
     data,
     rows: {
       categoryName: data.category.name,
+      noCategory: false,
       currency: data.household_currency,
       amount: categoryShare,
+    },
+  };
+}
+
+// A group's placeholder is kept only for the same category of the same
+// group and period: the whole group and its lines without a category both
+// answer with category null, so neither can be told from the other.
+function groupSlice(
+  slice: Extract<BillsSlice, { kind: 'group' }>,
+  data: ConfirmedBillsResponse | undefined,
+  placeholder: boolean
+): Pick<SliceView, 'data' | 'rows'> {
+  if (
+    !data ||
+    !isByGroup(data) ||
+    (placeholder &&
+      (data.group.id !== slice.id ||
+        data.start !==
+          limitPeriodStart(slice.period.period_type, slice.period.date) ||
+        slice.category === null ||
+        slice.category !== data.category?.id))
+  )
+    return { data: null, rows: undefined };
+  const none = slice.category === 'none';
+  return {
+    data,
+    rows: {
+      categoryName: none ? null : (data.category?.name ?? data.group.name),
+      noCategory: none,
+      currency: data.household_currency,
+      amount: groupShare,
     },
   };
 }
@@ -92,6 +138,7 @@ function outsideSlice(
     data,
     rows: {
       categoryName: null,
+      noCategory: false,
       currency: data.household_currency,
       amount: outsideShare,
     },
@@ -103,9 +150,9 @@ function sliceView(
   { data, rows }: Pick<SliceView, 'data' | 'rows'>,
   q: UseQueryResult<ConfirmedBillsResponse>
 ): SliceView {
-  // Only a category can be missing from the budget.
+  // A category or a group can be missing from the budget.
   const unavailable =
-    slice.kind === 'category' &&
+    slice.kind !== 'outside_limits' &&
     q.isError &&
     q.error instanceof ApiError &&
     q.error.status === 404;
@@ -134,8 +181,11 @@ export function listSlice(
         q
       );
     case 'group':
-      // The group's list comes with its API (HAN-208, next step).
-      return sliceView(slice, { data: null, rows: undefined }, q);
+      return sliceView(
+        slice,
+        groupSlice(slice, q.data, q.isPlaceholderData),
+        q
+      );
     case 'outside_limits':
       return sliceView(
         slice,

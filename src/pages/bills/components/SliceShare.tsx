@@ -47,7 +47,10 @@ export function BillSliceShare({
   if (!slice) return null;
   return (
     <SliceShare
-      label={slice.categoryName ?? t('outsideLimits.label')}
+      label={
+        slice.categoryName ??
+        t(slice.noCategory ? 'group.noCategory' : 'outsideLimits.label')
+      }
       amount={slice.amount(bill)}
       currency={slice.currency}
       className={className}

@@ -22,7 +22,7 @@ export type BillsByCategoryResponse = Paginated<BillByCategoryItem> & {
 
 // A row of a group's list: group_amount is the bill's share in the group's
 // limit (in one category of it, when filtered), null when it has no rate.
-type BillByGroupItem = BillResponseDto & {
+export type BillByGroupItem = BillResponseDto & {
   group_amount: number | null;
 };
 
@@ -63,6 +63,12 @@ export function isByCategory(
   data: ConfirmedBillsResponse
 ): data is BillsByCategoryResponse {
   return 'category_total' in data;
+}
+
+export function isByGroup(
+  data: ConfirmedBillsResponse
+): data is BillsByGroupResponse {
+  return 'group_total' in data;
 }
 
 export function isOutsideLimits(
