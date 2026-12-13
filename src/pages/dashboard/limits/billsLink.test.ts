@@ -1,28 +1,55 @@
 import { describe, it, expect } from 'vitest';
-import { billsLinkForCategory, billsLinkForOutsideLimits } from './billsLink';
+import {
+  billsLinkForCategory,
+  billsLinkForGroup,
+  billsLinkForOutsideLimits,
+} from './billsLink';
 
 const parse = (href: string): { path: string; sp: URLSearchParams } => {
   const [path = '', qs = ''] = href.split('?');
   return { path, sp: new URLSearchParams(qs) };
 };
 
+const MONTH = {
+  period_type: 'MONTHLY',
+  start: '2026-10-01',
+  end: '2026-11-01',
+} as const;
+const QUARTER = {
+  period_type: 'QUARTERLY',
+  start: '2026-10-01',
+  end: '2027-01-01',
+} as const;
+
 describe('billsLinkForCategory', () => {
-  it('ends a month on its last day', () => {
-    const { path, sp } = parse(
-      billsLinkForCategory('c1', '2026-10-01', '2026-11-01')
+  it('opens the category by its limit period', () => {
+    expect(billsLinkForCategory('c1', MONTH)).toBe(
+      '/bills/confirmed?category_id=c1&period_type=MONTHLY&period=2026-10-01&date_from=2026-10-01&date_to=2026-10-31'
     );
-    expect(path).toBe('/bills/confirmed');
-    expect(sp.get('category_id')).toBe('c1');
-    expect(sp.get('date_from')).toBe('2026-10-01');
-    expect(sp.get('date_to')).toBe('2026-10-31');
-    expect(sp.has('include_duplicates')).toBe(false);
   });
 
   it('ends a quarter on the last day of the quarter', () => {
-    const { sp } = parse(
-      billsLinkForCategory('c1', '2026-10-01', '2027-01-01')
-    );
+    const { sp } = parse(billsLinkForCategory('c1', QUARTER));
     expect(sp.get('date_to')).toBe('2026-12-31');
+    expect(sp.get('period_type')).toBe('QUARTERLY');
+  });
+});
+
+describe('billsLinkForGroup', () => {
+  it('opens the whole group by its limit period', () => {
+    expect(billsLinkForGroup('g1', MONTH)).toBe(
+      '/bills/confirmed?group_id=g1&period_type=MONTHLY&period=2026-10-01&date_from=2026-10-01&date_to=2026-10-31'
+    );
+  });
+
+  it("opens one category of the group's lines, or those without one", () => {
+    const { path, sp } = parse(billsLinkForGroup('g1', QUARTER, 'c-dairy'));
+    expect(path).toBe('/bills/confirmed');
+    expect(sp.get('group_category')).toBe('c-dairy');
+    expect(sp.get('date_to')).toBe('2026-12-31');
+    expect(
+      parse(billsLinkForGroup('g1', MONTH, 'none')).sp.get('group_category')
+    ).toBe('none');
   });
 });
 
