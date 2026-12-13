@@ -1,4 +1,4 @@
-import type { CategoryRef, SubCategoryRef } from './bills';
+import type { CategoryRef } from './bills';
 
 export interface CategoryResponse {
   id: string;
@@ -21,7 +21,7 @@ export interface SubCategoryResponse {
 /** A category (with its sub-category, if the line had one) used lately. */
 export interface RecentCategory {
   category: CategoryRef;
-  sub_category: SubCategoryRef | null;
+  sub_category: CategoryRef | null;
   /** bill_date of the newest bill that used the pair. */
   last_used_at: string;
 }

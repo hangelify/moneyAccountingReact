@@ -240,3 +240,93 @@ describe('CategoryPicker', () => {
     expect(screen.getByRole('combobox', { name: 'Category' })).toBeDisabled();
   });
 });
+
+describe('CategoryPicker recent and keyboard', () => {
+  let mock: MockAdapter;
+  beforeEach(() => {
+    mock = new MockAdapter(apiClient);
+    mockLists(mock);
+  });
+  afterEach(() => {
+    mock.restore();
+  });
+
+  const recent = [
+    {
+      category: dairy,
+      sub_category: { id: 's1', name: 'Cheese' },
+      last_used_at: '2026-12-12',
+    },
+  ];
+
+  function renderWithRecent(
+    onChange: (next: CategoryValue) => void = vi.fn(),
+    withRecent = true
+  ): void {
+    render(
+      <CategoryPicker
+        value={EMPTY}
+        onChange={onChange}
+        aria-label="Category"
+        {...(withRecent ? { recent } : {})}
+      />,
+      { wrapper: Wrapper }
+    );
+  }
+
+  it('shows Recent first only with an empty search', async () => {
+    renderWithRecent();
+    await openPicker();
+    expect(await screen.findByText('Recent')).toBeInTheDocument();
+    const options = screen.getAllByRole('option').map((o) => o.textContent);
+    expect(options[0]).toBe('Dairy › Cheese');
+
+    await userEvent.type(
+      screen.getByPlaceholderText('Search categories…'),
+      'sn'
+    );
+    expect(screen.queryByText('Recent')).not.toBeInTheDocument();
+  });
+
+  it('shows no Recent group when recent is not passed', async () => {
+    renderWithRecent(vi.fn(), false);
+    await openPicker();
+    await screen.findByText('Snacks');
+    expect(screen.queryByText('Recent')).not.toBeInTheDocument();
+  });
+
+  it('picking a recent entry sends its category and sub-category', async () => {
+    const onChange = vi.fn();
+    renderWithRecent(onChange);
+    await openPicker();
+    await userEvent.click(
+      await screen.findByRole('option', { name: 'Dairy › Cheese' })
+    );
+    expect(onChange).toHaveBeenCalledWith({
+      category: dairy,
+      sub_category: cheese,
+    });
+  });
+
+  it('typing a letter on the focused trigger opens the list with that query', async () => {
+    renderWithRecent();
+    const trigger = screen.getByRole('combobox', { name: 'Category' });
+    await waitFor(() => expect(trigger).not.toBeDisabled());
+    trigger.focus();
+    await userEvent.keyboard('s');
+    const search = await screen.findByPlaceholderText('Search categories…');
+    expect(search).toHaveValue('s');
+    expect(screen.getByText('Snacks')).toBeInTheDocument();
+  });
+
+  it('ArrowDown on the focused trigger opens the list', async () => {
+    renderWithRecent();
+    const trigger = screen.getByRole('combobox', { name: 'Category' });
+    await waitFor(() => expect(trigger).not.toBeDisabled());
+    trigger.focus();
+    await userEvent.keyboard('{ArrowDown}');
+    expect(
+      await screen.findByPlaceholderText('Search categories…')
+    ).toHaveValue('');
+  });
+});

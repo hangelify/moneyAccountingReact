@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import type { ReactElement } from 'react';
+import type { KeyboardEvent, ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Check, ChevronsUpDown } from 'lucide-react';
 import { useCategoryTree } from '@/hooks/useCategoryTree';
@@ -20,6 +20,7 @@ import {
   PopoverTrigger,
 } from '@/components/ui/popover';
 import type { CategoryRef, SubCategoryRef } from '@/types/bills';
+import type { RecentCategory } from '@/types/categories';
 
 export interface CategoryValue {
   category: CategoryRef | null;
@@ -36,9 +37,26 @@ interface CategoryPickerProps {
   overflowTooltip?: boolean;
   // The trigger's text when there's no value; defaults to a placeholder.
   emptyLabel?: string;
+  // Listed first while the search is empty; bill lines don't pass it.
+  recent?: RecentCategory[] | undefined;
 }
 
 const NONE = 'none';
+
+function recentValue(r: RecentCategory): CategoryValue {
+  return {
+    category: r.category,
+    sub_category: r.sub_category && {
+      ...r.sub_category,
+      category_name: r.category.name,
+    },
+  };
+}
+
+// A printable key: one character, no shortcut modifier.
+function isPrintable(e: KeyboardEvent): boolean {
+  return e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey;
+}
 
 // The row a value sits on. A sub-category wins, so an old line without its
 // category still has its row checked.
@@ -61,6 +79,7 @@ export function CategoryPicker({
   'aria-label': ariaLabel,
   overflowTooltip,
   emptyLabel,
+  recent,
 }: CategoryPickerProps): ReactElement {
   const { t } = useTranslation('bills');
   const { status, tree, refetch } = useCategoryTree();
@@ -74,6 +93,19 @@ export function CategoryPicker({
   const handleOpenChange = (next: boolean): void => {
     setOpen(next);
     if (!next) setQuery('');
+  };
+
+  // The list opens from the keyboard too; a typed character starts the search.
+  const openFromKey = (e: KeyboardEvent<HTMLButtonElement>): void => {
+    if (open) return;
+    if (e.key === 'ArrowDown' || e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      setOpen(true);
+    } else if (isPrintable(e)) {
+      e.preventDefault();
+      setQuery(e.key);
+      setOpen(true);
+    }
   };
 
   const pick = (next: CategoryValue): void => {
@@ -112,6 +144,7 @@ export function CategoryPicker({
         role="combobox"
         aria-label={ariaLabel}
         aria-expanded={open}
+        onKeyDown={openFromKey}
         disabled={disabled === true || status === 'pending'}
         className="flex h-9 w-full items-center justify-between gap-2 rounded-md border border-input bg-transparent px-2 py-1 text-left text-sm disabled:cursor-not-allowed disabled:opacity-60"
       >
@@ -158,6 +191,22 @@ export function CategoryPicker({
             ) : (
               <>
                 <CommandEmpty>{t('review.items.categoryEmpty')}</CommandEmpty>
+                {!query && recent && recent.length > 0 && (
+                  <>
+                    <div className="px-2 py-1.5 text-xs font-medium text-muted-foreground">
+                      {t('review.items.categoryRecent')}
+                    </div>
+                    {recent.map((r) => {
+                      const next = recentValue(r);
+                      return row(
+                        `r:${rowKey(next)}`,
+                        formatLineCategory(next) ?? '',
+                        false,
+                        next
+                      );
+                    })}
+                  </>
+                )}
                 {!query.trim() &&
                   row(NONE, t('review.items.categoryNone'), false, {
                     category: null,

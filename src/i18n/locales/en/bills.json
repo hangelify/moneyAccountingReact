@@ -64,6 +64,7 @@
       "categoryRetry": "Retry",
       "categorySearch": "Search categories…",
       "categoryNone": "No category",
+      "categoryRecent": "Recent",
       "categoryEmpty": "Nothing found",
       "deleteAria": "Delete item",
       "deleteTitle": "Delete this item?",
