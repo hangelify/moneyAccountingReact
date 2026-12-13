@@ -91,6 +91,22 @@ describe('MarketCombobox', () => {
     ).not.toBeInTheDocument();
   });
 
+  it('typing on the focused trigger keeps every letter', async () => {
+    render(
+      <MarketCombobox value={null} onChange={vi.fn()} aria-label="Market" />,
+      {
+        wrapper: Wrapper,
+      }
+    );
+    const trigger = screen.getByRole('combobox', { name: 'Market' });
+    await waitFor(() => expect(trigger).not.toBeDisabled());
+    trigger.focus();
+    await userEvent.keyboard('ki');
+    expect(await screen.findByPlaceholderText('Search markets…')).toHaveValue(
+      'ki'
+    );
+  });
+
   it('None clears the value', async () => {
     const onChange = vi.fn();
     await open({ id: 'm1', name: 'Lidl' }, onChange);

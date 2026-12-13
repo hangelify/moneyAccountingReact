@@ -6,7 +6,7 @@ import { useCategoryTree } from '@/hooks/useCategoryTree';
 import { filterTree } from '@/hooks/categoryTree';
 import { formatLineCategory } from '@/lib/lineCategory';
 import { cn } from '@/lib/utils';
-import { openingQuery } from '@/lib/comboboxKeys';
+import { focusSearchAtEnd, openingQuery } from '@/lib/comboboxKeys';
 import { OverflowTooltip } from '@/components/common/OverflowTooltip';
 import {
   Command,
@@ -160,6 +160,7 @@ export function CategoryPicker({
       )}
       <PopoverContent
         inline
+        onOpenAutoFocus={focusSearchAtEnd}
         className="w-[var(--radix-popover-trigger-width)] min-w-64"
       >
         <Command shouldFilter={false} defaultValue={current}>

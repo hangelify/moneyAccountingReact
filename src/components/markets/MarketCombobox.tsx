@@ -3,7 +3,7 @@ import type { KeyboardEvent, ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Check, ChevronsUpDown, Plus } from 'lucide-react';
 import { useMarkets } from '@/hooks/useMarkets';
-import { openingQuery } from '@/lib/comboboxKeys';
+import { focusSearchAtEnd, openingQuery } from '@/lib/comboboxKeys';
 import { cn } from '@/lib/utils';
 import { MAX_MANUAL_TEXT } from '@/const/bills';
 import {
@@ -148,6 +148,7 @@ export function MarketCombobox({
       </PopoverTrigger>
       <PopoverContent
         inline
+        onOpenAutoFocus={focusSearchAtEnd}
         className="w-[var(--radix-popover-trigger-width)] min-w-56"
       >
         <Command shouldFilter={false} defaultValue={current}>

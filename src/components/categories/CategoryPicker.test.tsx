@@ -319,6 +319,17 @@ describe('CategoryPicker recent and keyboard', () => {
     expect(screen.getByText('Snacks')).toBeInTheDocument();
   });
 
+  it('keeps the first typed letter when typing goes on', async () => {
+    renderWithRecent();
+    const trigger = screen.getByRole('combobox', { name: 'Category' });
+    await waitFor(() => expect(trigger).not.toBeDisabled());
+    trigger.focus();
+    await userEvent.keyboard('sn');
+    expect(
+      await screen.findByPlaceholderText('Search categories…')
+    ).toHaveValue('sn');
+  });
+
   it('ArrowDown on the focused trigger opens the list', async () => {
     renderWithRecent();
     const trigger = screen.getByRole('combobox', { name: 'Category' });
