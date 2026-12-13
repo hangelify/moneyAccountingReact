@@ -9,6 +9,7 @@ const row: ManualRow = {
   note: 'latte',
   market: { id: null, name: 'Kiosk' },
   currency: null,
+  parts: [],
 };
 const sent = {
   client_batch_id: 'k1',
@@ -101,5 +102,46 @@ describe('manualDraft', () => {
       writeDraft('u1', 'hh-1', { client_batch_id: 'k1', rows: [row] })
     ).not.toThrow();
     expect(readDraft('u1', 'hh-1')).toBeNull();
+  });
+  it('reads a draft from before parts and groups as rows without parts', () => {
+    const { parts: _parts, ...old } = row;
+    localStorage.setItem(
+      draftKey('u1', 'hh-1'),
+      JSON.stringify({
+        version: 1,
+        client_batch_id: 'k1',
+        rows: [old],
+        savedAt: '2026-12-13T10:00:00.000Z',
+        pending: true,
+        sent,
+      })
+    );
+    expect(readDraft('u1', 'hh-1')).toMatchObject({
+      rows: [{ ...row, parts: [] }],
+      pending: true,
+      sent,
+    });
+  });
+
+  it('round-trips a split row with a group part', () => {
+    const split: ManualRow = {
+      ...row,
+      amount: 10,
+      category: { category: null, sub_category: null },
+      parts: [
+        {
+          category: {
+            group: { id: 'g1', name: 'Groceries' },
+            category: null,
+            sub_category: null,
+          },
+          amount: 4,
+          note: 'x',
+        },
+        { category: row.category, amount: 6, note: '' },
+      ],
+    };
+    writeDraft('u1', 'hh-1', { client_batch_id: 'k1', rows: [split] });
+    expect(readDraft('u1', 'hh-1')?.rows).toEqual([split]);
   });
 });

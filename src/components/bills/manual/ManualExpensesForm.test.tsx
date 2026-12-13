@@ -80,7 +80,7 @@ describe('ManualExpensesForm', () => {
     expect(
       await screen.findByText('Amount must be greater than 0')
     ).toBeInTheDocument();
-    expect(screen.getByText('Pick a category')).toBeInTheDocument();
+    expect(screen.getByText('Pick a category or group')).toBeInTheDocument();
     expect(screen.getAllByText(/must be|Pick a/)).toHaveLength(2);
     expect(mock.history.post).toHaveLength(0);
   });

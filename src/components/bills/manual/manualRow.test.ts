@@ -14,6 +14,7 @@ const filled: ManualRow = {
   note: '',
   market: null,
   currency: 'MDL',
+  parts: [],
 };
 
 describe('manualRow', () => {
@@ -29,6 +30,7 @@ describe('manualRow', () => {
       note: '',
       market: null,
       currency: 'MDL',
+      parts: [],
     });
   });
 
@@ -65,5 +67,20 @@ describe('manualRow', () => {
     expect(a.client_batch_id).not.toBe(b.client_batch_id);
     expect(a.rows).toHaveLength(1);
     expect(a.rows.every(isEmptyRow)).toBe(true);
+  });
+});
+
+describe('isEmptyRow with parts', () => {
+  it('is false for a split row, even with blank parts', () => {
+    const blank = {
+      category: { category: null, sub_category: null },
+      amount: null,
+      note: '',
+    };
+    expect(isEmptyRow({ ...emptyRow(), parts: [blank, blank] })).toBe(false);
+  });
+
+  it('a new row has no parts', () => {
+    expect(emptyRow().parts).toEqual([]);
   });
 });

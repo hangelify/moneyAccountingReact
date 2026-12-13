@@ -3,7 +3,14 @@ import type { MarketChoice } from '@/components/markets/MarketCombobox';
 import type { Currency } from '@/const/currency';
 import { todayIso } from '@/lib/isoDate';
 
-/** One typed expense: a confirmed bill with one line once saved. */
+/** A share of a split row: one line of the row's bill once saved. */
+export interface ManualPart {
+  category: CategoryValue;
+  amount: number | null;
+  note: string;
+}
+
+/** One typed expense: a confirmed bill, one line per part (or one line). */
 export interface ManualRow {
   bill_date: string;
   amount: number | null;
@@ -12,6 +19,8 @@ export interface ManualRow {
   market: MarketChoice | null;
   /** null = the household's currency. */
   currency: Currency | null;
+  /** [] = not split; otherwise 2–20 parts and no target of its own. */
+  parts: ManualPart[];
 }
 
 export interface ManualForm {
@@ -26,7 +35,12 @@ export type ManualField =
   | 'category'
   | 'note'
   | 'market'
-  | 'currency';
+  | 'currency'
+  /** The parts as a whole: their sum. */
+  | 'parts';
+
+/** A part field that can carry an error. */
+export type ManualPartField = 'category' | 'amount' | 'note';
 
 /** A blank row; date and currency carry over from `prev`. */
 export function emptyRow(prev?: ManualRow): ManualRow {
@@ -37,12 +51,14 @@ export function emptyRow(prev?: ManualRow): ManualRow {
     note: '',
     market: null,
     currency: prev?.currency ?? null,
+    parts: [],
   };
 }
 
 /** Nothing typed: date and currency alone don't count. */
 export function isEmptyRow(row: ManualRow): boolean {
   return (
+    row.parts.length === 0 &&
     row.amount === null &&
     !row.category.category &&
     !row.category.sub_category &&

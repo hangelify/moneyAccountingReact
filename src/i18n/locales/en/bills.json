@@ -407,12 +407,14 @@
       "amountPositive": "Amount must be greater than 0",
       "amountDecimals": "At most 2 decimal places",
       "amountTooLarge": "Amount is too large",
-      "categoryRequired": "Pick a category",
+      "targetRequired": "Pick a category or group",
       "dateInvalid": "Enter a valid date",
       "dateTooLate": "The date can't be after tomorrow",
       "noteTooLong": "At most 255 characters",
       "marketTooLong": "At most 255 characters",
-      "tooManyRows": "At most 50 rows"
+      "tooManyRows": "At most 50 rows",
+      "partsMismatch": "Parts don't add up to the amount",
+      "partsCount": "From 2 to 20 parts"
     },
     "saved_one": "Saved {{count}} expense",
     "saved_other": "Saved {{count}} expenses",

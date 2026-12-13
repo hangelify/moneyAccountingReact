@@ -9,6 +9,7 @@ const row = (patch: Partial<ManualRow> = {}): ManualRow => ({
   note: '',
   market: null,
   currency: null,
+  parts: [],
   ...patch,
 });
 
@@ -93,5 +94,80 @@ describe('sumByCurrency', () => {
       { currency: 'MDL', amount: 120 },
       { currency: 'EUR', amount: 6 },
     ]);
+  });
+});
+
+describe('toBatchRequest with groups and parts', () => {
+  const groceries = { id: 'g1', name: 'Groceries' };
+  const pets = { id: 'g2', name: 'Pets' };
+  const dairy = { id: 'c1', name: 'Dairy' };
+
+  it('sends a group alone for a group target', () => {
+    const req = toBatchRequest({
+      client_batch_id: 'k',
+      rows: [
+        row({
+          category: { group: groceries, category: null, sub_category: null },
+        }),
+      ],
+    });
+    expect(req.rows[0]).toEqual({
+      bill_date: '2026-12-13',
+      amount: 4.5,
+      group_id: 'g1',
+    });
+  });
+
+  it('sends no group for a category picked in a grouped list', () => {
+    const req = toBatchRequest({
+      client_batch_id: 'k',
+      rows: [
+        row({ category: { group: null, category: dairy, sub_category: null } }),
+      ],
+    });
+    expect(req.rows[0]).not.toHaveProperty('group_id');
+    expect(req.rows[0]?.category_id).toBe('c1');
+  });
+
+  it('sends the parts of a split row and no target of its own', () => {
+    const req = toBatchRequest({
+      client_batch_id: 'k',
+      rows: [
+        row({
+          amount: 100,
+          category: { category: null, sub_category: null },
+          parts: [
+            {
+              category: {
+                group: groceries,
+                category: null,
+                sub_category: null,
+              },
+              amount: 27,
+              note: '  ',
+            },
+            {
+              category: { group: null, category: dairy, sub_category: null },
+              amount: 30,
+              note: '',
+            },
+            {
+              category: { group: pets, category: null, sub_category: null },
+              amount: 43,
+              note: ' food ',
+            },
+          ],
+        }),
+      ],
+    });
+    expect(req.rows[0]).toEqual({
+      bill_date: '2026-12-13',
+      amount: 100,
+      parts: [
+        { group_id: 'g1', amount: 27 },
+        { category_id: 'c1', amount: 30 },
+        { group_id: 'g2', amount: 43, note: 'food' },
+      ],
+    });
   });
 });

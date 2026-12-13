@@ -5,7 +5,7 @@ export interface CategoryValue {
   category: CategoryRef | null;
   sub_category: SubCategoryRef | null;
   /** Set alone: the value is a whole group (`withGroups` pickers only). */
-  group?: CategoryRef | null;
+  group?: CategoryRef | null | undefined;
 }
 
 export const NONE = 'none';
