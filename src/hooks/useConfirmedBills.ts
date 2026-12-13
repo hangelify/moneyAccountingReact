@@ -33,8 +33,8 @@ export function useConfirmedBills(
             page,
             limit
           );
-        // The group's list comes with its API (HAN-208, next step).
         case 'group':
+          return billsApi.listByGroup(hid, { ...filters, slice }, page, limit);
         case undefined:
           return billsApi.list(hid, filters, page, limit);
       }

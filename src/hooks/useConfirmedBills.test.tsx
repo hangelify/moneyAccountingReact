@@ -17,6 +17,7 @@ vi.mock('@/api/bills', () => ({
     list: vi.fn(),
     listByCategory: vi.fn(),
     listOutsideLimits: vi.fn(),
+    listByGroup: vi.fn(),
   },
 }));
 
@@ -98,6 +99,40 @@ describe('useConfirmedBills', () => {
       TEST_HOUSEHOLDS[0]?.id,
       filters,
       2,
+      20
+    );
+    expect(billsApi.list).not.toHaveBeenCalled();
+  });
+
+  it('lists a group for a group slice', async () => {
+    vi.mocked(billsApi.listByGroup).mockResolvedValue({
+      ...EMPTY_PAGE,
+      group: { id: 'g1', name: 'Food' },
+      category: null,
+      period_type: 'MONTHLY',
+      start: '2026-12-01',
+      end: '2027-01-01',
+      group_total: 0,
+      household_currency: 'EUR',
+      unconverted_lines: 0,
+    });
+    const filters = {
+      ...FILTERS,
+      slice: {
+        kind: 'group',
+        id: 'g1',
+        category: null,
+        period: { period_type: 'MONTHLY', date: '2026-12-01' },
+      } as const,
+    };
+    const { result } = renderHook(() => useConfirmedBills(filters, 1, 20), {
+      wrapper,
+    });
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(billsApi.listByGroup).toHaveBeenCalledWith(
+      TEST_HOUSEHOLDS[0]?.id,
+      filters,
+      1,
       20
     );
     expect(billsApi.list).not.toHaveBeenCalled();

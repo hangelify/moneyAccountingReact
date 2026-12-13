@@ -17,6 +17,7 @@ import type {
 } from '@/types/bills';
 import type {
   BillsByCategoryResponse,
+  BillsByGroupResponse,
   BillsOutsideLimitsResponse,
 } from '@/types/billsSlice';
 import type { Paginated } from '@/types/pagination';
@@ -25,10 +26,17 @@ import {
   buildBillsQueryParams,
   type ConfirmedBillsFilters,
   type BillsSlice,
+  type LimitPeriodRef,
 } from './buildBillsQueryParams';
 
 type CategorySlice = Extract<BillsSlice, { kind: 'category' }>;
+type GroupSlice = Extract<BillsSlice, { kind: 'group' }>;
 type OutsideLimitsSlice = Extract<BillsSlice, { kind: 'outside_limits' }>;
+
+// A limit period as the API takes it.
+function periodParams(period: LimitPeriodRef): Record<string, string> {
+  return { period_type: period.period_type, date: period.date };
+}
 
 function billsParamsSerializer(params: Record<string, unknown>): string {
   const sp = new URLSearchParams();
@@ -137,7 +145,33 @@ export const billsApi = {
     const { data } = await apiClient.get<BillsByCategoryResponse>(
       householdPath(hid, BILLS_ENDPOINTS.BY_CATEGORY(slice.id)),
       {
-        params: buildBillsQueryParams({ ...filters, slice: null }, page, limit),
+        params: {
+          ...buildBillsQueryParams({ ...filters, slice: null }, page, limit),
+          ...(slice.period && periodParams(slice.period)),
+        },
+        paramsSerializer: billsParamsSerializer,
+      }
+    );
+    return data;
+  },
+
+  // The group goes in the path; the period and the category in period_type,
+  // date and category_id, never in the URL-only keys.
+  listByGroup: async (
+    hid: string,
+    filters: ConfirmedBillsFilters & { slice: GroupSlice },
+    page: number,
+    limit: number
+  ): Promise<BillsByGroupResponse> => {
+    const { slice } = filters;
+    const { data } = await apiClient.get<BillsByGroupResponse>(
+      householdPath(hid, BILLS_ENDPOINTS.BY_CATEGORY_GROUP(slice.id)),
+      {
+        params: {
+          ...buildBillsQueryParams({ ...filters, slice: null }, page, limit),
+          ...periodParams(slice.period),
+          ...(slice.category !== null && { category_id: slice.category }),
+        },
         paramsSerializer: billsParamsSerializer,
       }
     );
@@ -152,14 +186,12 @@ export const billsApi = {
     page: number,
     limit: number
   ): Promise<BillsOutsideLimitsResponse> => {
-    const { period_type, date } = filters.slice.period;
     const { data } = await apiClient.get<BillsOutsideLimitsResponse>(
       householdPath(hid, BILLS_ENDPOINTS.OUTSIDE_LIMITS),
       {
         params: {
           ...buildBillsQueryParams({ ...filters, slice: null }, page, limit),
-          period_type,
-          date,
+          ...periodParams(filters.slice.period),
         },
         paramsSerializer: billsParamsSerializer,
       }

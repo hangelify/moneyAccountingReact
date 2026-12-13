@@ -317,6 +317,140 @@ describe('billsApi.listByCategory', () => {
   });
 });
 
+describe('billsApi.listByCategory with a period', () => {
+  let mock: MockAdapter;
+  beforeEach(() => {
+    mock = new MockAdapter(apiClient);
+  });
+  afterEach(() => {
+    mock.restore();
+  });
+
+  const CAT = '11111111-2222-4333-8444-555555555555';
+  const filters: ConfirmedBillsFilters = {
+    date_from: '2026-12-01',
+    date_to: '2026-12-31',
+    market_names: [],
+    amount_min: null,
+    amount_max: null,
+    currency: null,
+    include_duplicates: false,
+    slice: null,
+  };
+
+  it('sends period_type and date, never the URL-only period key', async () => {
+    let url = '';
+    mock.onGet(`/households/h1/bills/by-category/${CAT}`).reply((config) => {
+      url = apiClient.getUri(config);
+      return [
+        200,
+        {
+          data: [],
+          meta: { total: 0, page: 1, limit: 20, total_pages: 0 },
+          category: { id: CAT, name: 'Food', archived: false },
+          category_total: 0,
+          household_currency: 'EUR',
+          unconverted_lines: 0,
+          period_type: 'MONTHLY',
+          start: '2026-12-01',
+          end: '2027-01-01',
+        },
+      ];
+    });
+    await billsApi.listByCategory(
+      'h1',
+      {
+        ...filters,
+        slice: {
+          kind: 'category',
+          id: CAT,
+          period: { period_type: 'MONTHLY', date: '2026-12-01' },
+        },
+      },
+      1,
+      20
+    );
+    expect(url).toContain(
+      `/households/h1/bills/by-category/${CAT}?date_from=2026-12-01&date_to=2026-12-31&page=1&limit=20&period_type=MONTHLY&date=2026-12-01`
+    );
+    expect(url).not.toContain('period=');
+    expect(url).not.toContain('category_id');
+  });
+});
+
+describe('billsApi.listByGroup', () => {
+  let mock: MockAdapter;
+  beforeEach(() => {
+    mock = new MockAdapter(apiClient);
+  });
+  afterEach(() => {
+    mock.restore();
+  });
+
+  const GROUP = '99999999-2222-4333-8444-555555555555';
+  const PATH = `/households/h1/bills/by-category-group/${GROUP}`;
+  const filters: ConfirmedBillsFilters = {
+    date_from: '2026-12-01',
+    date_to: '2026-12-31',
+    market_names: ['Lidl'],
+    amount_min: null,
+    amount_max: null,
+    currency: null,
+    include_duplicates: false,
+    slice: null,
+  };
+  const response = {
+    data: [],
+    meta: { total: 0, page: 1, limit: 20, total_pages: 0 },
+    group: { id: GROUP, name: 'Food' },
+    category: null,
+    period_type: 'MONTHLY',
+    start: '2026-12-01',
+    end: '2027-01-01',
+    group_total: 0,
+    household_currency: 'EUR',
+    unconverted_lines: 0,
+  };
+  const slice = (category: string | null) =>
+    ({
+      kind: 'group',
+      id: GROUP,
+      category,
+      period: { period_type: 'MONTHLY', date: '2026-12-01' },
+    }) as const;
+
+  it('sends the period and the category, never the URL-only keys', async () => {
+    let url = '';
+    mock.onGet(PATH).reply((config) => {
+      url = apiClient.getUri(config);
+      return [200, response];
+    });
+    const r = await billsApi.listByGroup(
+      'h1',
+      { ...filters, slice: slice('none') },
+      1,
+      20
+    );
+    expect(r.group_total).toBe(0);
+    expect(url).toContain(
+      `${PATH}?date_from=2026-12-01&date_to=2026-12-31&market_names=Lidl&page=1&limit=20&period_type=MONTHLY&date=2026-12-01&category_id=none`
+    );
+    for (const key of ['group_id', 'group_category', 'period=']) {
+      expect(url).not.toContain(key);
+    }
+  });
+
+  it('sends no category_id for the whole group', async () => {
+    let url = '';
+    mock.onGet(PATH).reply((config) => {
+      url = apiClient.getUri(config);
+      return [200, response];
+    });
+    await billsApi.listByGroup('h1', { ...filters, slice: slice(null) }, 1, 20);
+    expect(url).not.toContain('category_id');
+  });
+});
+
 describe('billsApi.listOutsideLimits', () => {
   let mock: MockAdapter;
   beforeEach(() => {
