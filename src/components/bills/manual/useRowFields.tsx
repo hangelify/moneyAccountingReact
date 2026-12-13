@@ -5,16 +5,17 @@ import { useTranslation } from 'react-i18next';
 import { Ellipsis, X } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
-import { DecimalInput } from '@/components/common/DecimalInput';
 import { CategoryPicker } from '@/components/categories/CategoryPicker';
 import { MarketCombobox } from '@/components/markets/MarketCombobox';
 import { CurrencySelect } from '@/components/currency/CurrencySelect';
 import { rowPath } from './manualFocus';
+import { ManualRowParts } from './ManualRowParts';
+import { ManualAmountInput } from './ManualAmountInput';
+import { ManualNoteInput } from './ManualNoteInput';
 import {
   aria,
   baseProps,
   ignorePlainEnter,
-  plainEnter,
   useFieldShell,
   type BaseProps,
   type Shell,
@@ -31,8 +32,10 @@ export interface RowFields {
   note: ReactElement;
   more: ReactElement;
   remove: ReactElement;
-  /** Market and currency, when "⋯" is open. */
+  /** Market, currency and "Split by groups", when "⋯" is open. */
   extra: ReactElement | null;
+  /** A split row's parts. */
+  parts: ReactElement | null;
 }
 
 // Date, amount and note: plain inputs.
@@ -41,7 +44,6 @@ function useInputFields(
   actions: RowActions,
   shell: Shell
 ): Pick<RowFields, 'date' | 'amount' | 'note'> {
-  const { t } = useTranslation('bills');
   const { control } = useFormContext<ManualForm>();
   const base = (field: ManualField): BaseProps & Record<string, unknown> => ({
     ...baseProps(index, actions, shell, field),
@@ -65,44 +67,59 @@ function useInputFields(
     ),
     amount: shell.shell(
       'amount',
-      <Controller
-        control={control}
+      <ManualAmountInput
         name={rowPath(index, 'amount')}
-        render={({ field }) => (
-          <DecimalInput
-            {...base('amount')}
-            onKeyDown={ignorePlainEnter}
-            ref={field.ref}
-            value={field.value}
-            onValueChange={field.onChange}
-            onBlur={field.onBlur}
-          />
-        )}
+        inputProps={base('amount')}
       />
     ),
     note: shell.shell(
       'note',
-      <Controller
-        control={control}
+      <ManualNoteInput
         name={rowPath(index, 'note')}
-        render={({ field }) => (
-          <Input
-            {...base('note')}
-            {...field}
-            placeholder={t('manual.notePlaceholder')}
-            onKeyDown={(e) => {
-              if (!plainEnter(e)) return;
-              e.preventDefault();
-              actions.onEnter(index);
-            }}
-          />
-        )}
+        inputProps={base('note')}
+        onEnter={() => actions.onEnter(index)}
       />
     ),
   };
 }
 
-// Category, and behind "⋯" market and currency: pickers.
+// The row's target; a split row shows its part count instead.
+function useTargetField(
+  index: number,
+  actions: RowActions,
+  shell: Shell,
+  partCount: number
+): ReactElement {
+  const { t } = useTranslation('bills');
+  const { control } = useFormContext<ManualForm>();
+  const base = (field: ManualField): BaseProps =>
+    baseProps(index, actions, shell, field);
+  if (partCount > 0)
+    return (
+      <p className="flex h-9 items-center text-sm text-muted-foreground">
+        {t('manual.splitInto', { count: partCount })}
+      </p>
+    );
+  return shell.shell(
+    'category',
+    <Controller
+      control={control}
+      name={rowPath(index, 'category')}
+      render={({ field }) => (
+        <CategoryPicker
+          {...base('category')}
+          withGroups
+          value={field.value}
+          onChange={field.onChange}
+          recent={actions.recent}
+        />
+      )}
+    />
+  );
+}
+
+// Category, and behind "⋯" market and currency: pickers. A split row has no
+// target of its own: its parts do.
 function usePickerFields(
   index: number,
   actions: RowActions,
@@ -111,23 +128,11 @@ function usePickerFields(
 ): Pick<RowFields, 'category' | 'extra'> {
   const { t } = useTranslation('bills');
   const { control } = useFormContext<ManualForm>();
+  const parts = useWatch({ control, name: rowPath(index, 'parts') });
+  const split = parts.length > 0;
   const base = (field: ManualField): BaseProps =>
     baseProps(index, actions, shell, field);
-  const category = shell.shell(
-    'category',
-    <Controller
-      control={control}
-      name={rowPath(index, 'category')}
-      render={({ field }) => (
-        <CategoryPicker
-          {...base('category')}
-          value={field.value}
-          onChange={field.onChange}
-          recent={actions.recent}
-        />
-      )}
-    />
-  );
+  const category = useTargetField(index, actions, shell, parts.length);
   if (!expanded) return { category, extra: null };
   const extra = (
     <div className="grid gap-2 sm:grid-cols-2">
@@ -162,6 +167,18 @@ function usePickerFields(
           )}
         />
       )}
+      {!split && (
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className="justify-self-start"
+          disabled={actions.locked}
+          onClick={() => actions.onSplit(index)}
+        >
+          {t('manual.split')}
+        </Button>
+      )}
     </div>
   );
   return { category, extra };
@@ -176,8 +193,13 @@ export function useRowFields(index: number, actions: RowActions): RowFields {
   const currency = useWatch({ control, name: rowPath(index, 'currency') });
   const [open, setOpen] = useState(() => market !== null || currency !== null);
   const expanded = open || shell.invalid('market') || shell.invalid('currency');
+  const parts = useWatch({ control, name: rowPath(index, 'parts') });
   const row = index + 1;
   return {
+    parts:
+      parts.length > 0 ? (
+        <ManualRowParts index={index} actions={actions} />
+      ) : null,
     ...useInputFields(index, actions, shell),
     ...usePickerFields(index, actions, shell, expanded),
     more: (

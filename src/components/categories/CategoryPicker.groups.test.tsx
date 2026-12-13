@@ -179,4 +179,19 @@ describe('CategoryPicker with groups', () => {
     await screen.findByRole('option', { name: 'Dairy' });
     expect(mock.history.get.some((r) => r.url === GROUPS)).toBe(false);
   });
+
+  it('a search matching only a category keeps its group as a heading, not an option', async () => {
+    mockLists(mock);
+    const onChange = vi.fn();
+    renderPicker(EMPTY, onChange);
+    await openPicker();
+    await screen.findByRole('option', { name: 'Groceries' });
+    await userEvent.keyboard('dai');
+    await waitFor(() => expect(optionNames()).toEqual(['Dairy', 'Cheese']));
+    expect(screen.getByText('Groceries')).toBeInTheDocument();
+    await userEvent.keyboard('{Enter}');
+    expect(onChange).toHaveBeenCalledWith(
+      expect.objectContaining({ category: { id: 'c1', name: 'Dairy' } })
+    );
+  });
 });

@@ -48,7 +48,7 @@ export function focusField(index: number, field: ManualField): void {
   document.getElementById(id)?.focus();
 }
 
-function focusPartField(
+export function focusPartField(
   index: number,
   part: number,
   field: ManualPartField
@@ -97,7 +97,7 @@ export function rowError(
 }
 
 /** A part field's error message, if it has one. */
-function partError(
+export function partError(
   errors: FieldErrors<ManualForm>,
   index: number,
   part: number,
@@ -164,4 +164,13 @@ export function focusError(e: FirstError): void {
   if (e.part !== undefined && e.field !== 'parts')
     focusPartField(e.index, e.part, e.field as ManualPartField);
   else focusField(e.index, e.field);
+}
+
+/** Focuses the first field with an error, if any. */
+export function focusFirstError(
+  errors: FieldErrors<ManualForm>,
+  count: number
+): void {
+  const first = firstError(errors, count);
+  if (first) focusError(first);
 }

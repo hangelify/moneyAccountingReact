@@ -1,7 +1,6 @@
 import type { ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
-  filterGroupedTree,
   filterTree,
   type CategoryNode,
   type GroupSection,
@@ -12,6 +11,7 @@ import type { RecentCategory } from '@/types/categories';
 import type { CategoryValue } from './categoryValue';
 import { CategoryOptionRow } from './CategoryOptionRow';
 import { CategoryTreeOptions } from './CategoryTreeOptions';
+import { GroupedOptions, OPTIONS_HEADING } from './GroupedOptions';
 import { NONE, recentValue, rowKey } from './categoryValue';
 
 interface CategoryOptionsProps {
@@ -23,8 +23,6 @@ interface CategoryOptionsProps {
   current: string;
   onPick: (next: CategoryValue) => void;
 }
-
-const HEADING = 'px-2 py-1.5 text-xs font-medium text-muted-foreground';
 
 /** The picker's options: recent, "no category", then the tree. */
 export function CategoryOptions({
@@ -44,7 +42,9 @@ export function CategoryOptions({
       <CommandEmpty>{t('review.items.categoryEmpty')}</CommandEmpty>
       {!query && recent && recent.length > 0 && (
         <>
-          <div className={HEADING}>{t('review.items.categoryRecent')}</div>
+          <div className={OPTIONS_HEADING}>
+            {t('review.items.categoryRecent')}
+          </div>
           {recent.map((r) => {
             const next = { ...extra, ...recentValue(r) };
             const key = `r:${rowKey(next)}`;
@@ -73,24 +73,12 @@ export function CategoryOptions({
         />
       )}
       {sections ? (
-        filterGroupedTree(sections, query).map(({ group, categories }) => (
-          <div key={group?.id ?? 'ungrouped'}>
-            {group ? (
-              <CategoryOptionRow
-                optionKey={`g:${group.id}`}
-                text={group.name}
-                className="font-semibold"
-                current={current}
-                onSelect={() =>
-                  onPick({ group, category: null, sub_category: null })
-                }
-              />
-            ) : (
-              <div className={HEADING}>{t('review.items.ungrouped')}</div>
-            )}
-            <CategoryTreeOptions nodes={categories} nested {...tail} />
-          </div>
-        ))
+        <GroupedOptions
+          sections={sections}
+          query={query}
+          current={current}
+          onPick={onPick}
+        />
       ) : (
         <CategoryTreeOptions
           nodes={filterTree(tree, query)}

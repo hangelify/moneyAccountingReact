@@ -27,6 +27,9 @@ interface CategoryPickerProps {
   disabled?: boolean;
   id?: string;
   'aria-label'?: string | undefined;
+  // Marks the trigger invalid and points it at its error text.
+  'aria-invalid'?: boolean | undefined;
+  'aria-describedby'?: string | undefined;
   // Show the full value in a tooltip when the trigger cuts it off.
   overflowTooltip?: boolean;
   // The trigger's text when there's no value; defaults to a placeholder.
@@ -48,6 +51,8 @@ export function CategoryPicker({
   disabled,
   id,
   'aria-label': ariaLabel,
+  'aria-invalid': ariaInvalid,
+  'aria-describedby': ariaDescribedBy,
   overflowTooltip,
   emptyLabel,
   recent,
@@ -88,6 +93,8 @@ export function CategoryPicker({
         id={id}
         role="combobox"
         aria-label={ariaLabel}
+        aria-invalid={ariaInvalid}
+        aria-describedby={ariaDescribedBy}
         aria-expanded={open}
         onKeyDown={openFromKey}
         disabled={disabled === true || status === 'pending'}

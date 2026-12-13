@@ -8,14 +8,15 @@ import { useMediaQuery } from '@/lib/useMediaQuery';
 import { removeDraft } from './manualDraft';
 import { ManualUnconfirmed } from './ManualUnconfirmed';
 import { useManualSave } from './useManualSave';
-import {
-  firstError,
-  focusAmountSoon,
-  focusError,
-  focusField,
-} from './manualFocus';
+import { focusAmountSoon, focusField, focusFirstError } from './manualFocus';
+import { unbalancedCount } from './manualParts';
 import { toBatchRequest } from './manualPayload';
-import { newManualForm, rowsToSave, type ManualForm } from './manualRow';
+import {
+  newManualForm,
+  rowsToSave,
+  type ManualForm,
+  type ManualRow,
+} from './manualRow';
 import { ManualFormFooter } from './ManualFormFooter';
 import { ManualRowCards } from './ManualRowCards';
 import { ManualRowsTable } from './ManualRowsTable';
@@ -46,6 +47,10 @@ function useReportSending(
   }, [sending, report]);
 }
 
+// Something to save, nothing in flight, and every split row adds up.
+const canSave = (busy: boolean, rows: ManualRow[]): boolean =>
+  !busy && unbalancedCount(rows) === 0 && rowsToSave(rows).length > 0;
+
 /** Typed cash expenses of one budget, saved as one batch. */
 export function ManualExpensesForm(
   props: ManualExpensesFormProps
@@ -75,13 +80,12 @@ export function ManualExpensesForm(
     locked,
     onEnter: moves.addAfter,
     onRemove: moves.remove,
+    onSplit: moves.split,
   };
   const save = (value: ManualForm): Promise<void> =>
     flow.send(toBatchRequest(value));
-  const onInvalid = (errors: FieldErrors<ManualForm>): void => {
-    const first = firstError(errors, count);
-    if (first) focusError(first);
-  };
+  const onInvalid = (errors: FieldErrors<ManualForm>): void =>
+    focusFirstError(errors, count);
   const submit = (): void => void form.handleSubmit(save, onInvalid)();
   const clear = (): void => {
     form.reset(newManualForm());
@@ -123,7 +127,8 @@ export function ManualExpensesForm(
           householdCurrency={householdCurrency}
           canAdd={count < MAX_MANUAL_BATCH_ROWS}
           canEdit={!locked}
-          canSave={!locked && !flow.sending && rowsToSave(values).length > 0}
+          canSave={canSave(locked || flow.sending, values)}
+          unbalanced={unbalancedCount(values)}
           onAdd={() => moves.addAfter(count - 1)}
           onClear={clear}
         />

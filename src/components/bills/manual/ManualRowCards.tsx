@@ -22,6 +22,7 @@ function RowCard({
         {f.amount}
       </div>
       {f.category}
+      {f.parts}
       {f.note}
       {f.extra}
       <div className="flex justify-end gap-1">

@@ -1,0 +1,249 @@
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import type MockAdapter from 'axios-mock-adapter';
+import { mockMatchMedia } from '@/test/matchMedia';
+import { writeDraft } from './manualDraft';
+import { emptyRow, type ManualPart, type ManualRow } from './manualRow';
+import {
+  BATCH_URL,
+  field,
+  makeProps,
+  newMock,
+  partField,
+  ready,
+  renderForm,
+  sentBody,
+} from './manualTestKit';
+
+const groceries = {
+  group: { id: 'g1', name: 'Groceries' },
+  category: null,
+  sub_category: null,
+};
+const pets = {
+  group: { id: 'g2', name: 'Pets' },
+  category: null,
+  sub_category: null,
+};
+const dairy = {
+  category: { id: 'c1', name: 'Dairy' },
+  sub_category: null,
+};
+const part = (
+  amount: number | null,
+  category: ManualPart['category'] = groceries
+): ManualPart => ({ category, amount, note: '' });
+const splitRow = (amount: number | null, parts: ManualPart[]): ManualRow => ({
+  ...emptyRow(),
+  amount,
+  category: { category: null, sub_category: null },
+  parts,
+});
+const seed = (rows: ManualRow[]): void =>
+  writeDraft('u1', 'hh-1', { client_batch_id: 'k1', rows });
+
+const save = async (): Promise<void> => {
+  await userEvent.keyboard('{Control>}{Enter}{/Control}');
+};
+const saveButton = (): HTMLElement =>
+  screen.getByRole('button', { name: 'Save' });
+
+/** Picks an option in the focused picker by typing its name. */
+async function pick(name: string): Promise<void> {
+  await userEvent.keyboard(name);
+  await screen.findByRole('option', { name });
+  await userEvent.keyboard('{Enter}');
+}
+
+describe('ManualExpensesForm split by groups', () => {
+  let mock: MockAdapter;
+  let media: ReturnType<typeof mockMatchMedia>;
+
+  beforeEach(() => {
+    localStorage.clear();
+    mock = newMock();
+    mock.onPost(BATCH_URL).reply(201, { client_batch_id: 'k', bills: [] });
+    media = mockMatchMedia(true);
+  });
+  afterEach(() => {
+    mock.restore();
+    media.restore();
+  });
+
+  it('a group picked with the keyboard is sent as group_id alone', async () => {
+    const props = makeProps();
+    renderForm(props);
+    await ready();
+    await userEvent.keyboard('5');
+    await userEvent.tab();
+    await pick('Groceries');
+    await save();
+
+    await waitFor(() => expect(props.onSaved).toHaveBeenCalled());
+    expect(sentBody(mock).rows).toEqual([
+      { bill_date: expect.any(String) as string, amount: 5, group_id: 'g1' },
+    ]);
+  });
+
+  it('typing a category under a group picks the category, not the group', async () => {
+    const props = makeProps();
+    renderForm(props);
+    await ready();
+    await userEvent.keyboard('5');
+    await userEvent.tab();
+    await pick('Dairy');
+    await save();
+
+    await waitFor(() => expect(props.onSaved).toHaveBeenCalled());
+    expect(sentBody(mock).rows[0]).toMatchObject({ category_id: 'c1' });
+    expect(sentBody(mock).rows[0]).not.toHaveProperty('group_id');
+  });
+
+  it('splits a row into three parts with the keyboard and saves them', async () => {
+    const props = makeProps();
+    renderForm(props);
+    await ready();
+    await userEvent.keyboard('100');
+    await userEvent.click(
+      screen.getByRole('button', { name: 'More fields, row 1' })
+    );
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Split by groups' })
+    );
+    await waitFor(() => expect(partField(0, 0, 'category')).toHaveFocus());
+    expect(screen.getByText('Split into 2 parts')).toBeInTheDocument();
+
+    await pick('Groceries');
+    await userEvent.tab();
+    await userEvent.keyboard('27');
+    await userEvent.tab();
+    await userEvent.keyboard('soap{Enter}');
+    await waitFor(() => expect(partField(0, 1, 'category')).toHaveFocus());
+    await pick('Pets');
+    await userEvent.tab();
+    await userEvent.keyboard('30');
+    await userEvent.tab();
+    await userEvent.keyboard('{Enter}');
+    await waitFor(() => expect(partField(0, 2, 'category')).toHaveFocus());
+    await pick('Dairy');
+    await userEvent.tab();
+    await userEvent.keyboard('43');
+    expect(
+      await screen.findByText(/Left to split: €0\.00/)
+    ).toBeInTheDocument();
+    await save();
+
+    await waitFor(() => expect(props.onSaved).toHaveBeenCalled());
+    expect(sentBody(mock).rows).toEqual([
+      {
+        bill_date: expect.any(String) as string,
+        amount: 100,
+        parts: [
+          { group_id: 'g1', amount: 27, note: 'soap' },
+          { group_id: 'g2', amount: 30 },
+          { category_id: 'c1', amount: 43 },
+        ],
+      },
+    ]);
+  });
+
+  it('blocks saving until the parts add up; the remainder goes to a part', async () => {
+    seed([splitRow(100, [part(27), part(30, pets)])]);
+    renderForm();
+    expect(
+      await screen.findByText(/Left to split: €43\.00/)
+    ).toBeInTheDocument();
+    expect(screen.getByText("1 row doesn't add up")).toBeInTheDocument();
+    expect(saveButton()).toBeDisabled();
+
+    await userEvent.click(
+      screen.getByRole('button', {
+        name: 'Give the remainder to part 2, row 1',
+      })
+    );
+    await waitFor(() => expect(partField(0, 1, 'amount')).toHaveValue('73'));
+    expect(saveButton()).toBeEnabled();
+    expect(screen.queryByText(/doesn't add up/)).not.toBeInTheDocument();
+  });
+
+  it('an overshoot is shown and taken off the part it is given to', async () => {
+    seed([splitRow(100, [part(60), part(50, pets)])]);
+    renderForm();
+    expect(
+      await screen.findByText(/Split too much by €10\.00/)
+    ).toBeInTheDocument();
+    await userEvent.click(
+      screen.getByRole('button', {
+        name: 'Give the remainder to part 1, row 1',
+      })
+    );
+    await waitFor(() => expect(partField(0, 0, 'amount')).toHaveValue('50'));
+  });
+
+  it('deleting down to one part gives the row back its target, amount and note', async () => {
+    seed([{ ...emptyRow(), amount: 100, category: dairy, note: 'x' }]);
+    renderForm();
+    await ready();
+    await userEvent.click(
+      screen.getByRole('button', { name: 'More fields, row 1' })
+    );
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Split by groups' })
+    );
+    expect(partField(0, 0, 'category')).toHaveTextContent('Dairy');
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Delete part 2, row 1' })
+    );
+
+    await waitFor(() =>
+      expect(document.getElementById('manual-0-p0-category')).toBeNull()
+    );
+    expect(field(0, 'category')).toHaveTextContent('Dairy');
+    expect(field(0, 'amount')).toHaveValue('100');
+    expect(field(0, 'note')).toHaveValue('x');
+  });
+
+  it('without a row amount there is no remainder and nothing is sent', async () => {
+    seed([splitRow(null, [part(27), part(30, pets)])]);
+    renderForm();
+    await waitFor(() => expect(partField(0, 0, 'amount')).toHaveValue('27'));
+    expect(screen.queryByText(/Left to split|Split too much/)).toBeNull();
+    expect(saveButton()).toBeDisabled();
+    field(0, 'amount').focus();
+    await save();
+    expect(await screen.findByText('Enter an amount')).toBeInTheDocument();
+    expect(mock.history.post).toHaveLength(0);
+  });
+
+  it("a server error on a part's group marks and focuses that part", async () => {
+    seed([
+      { ...emptyRow(), amount: 5, category: dairy },
+      splitRow(10, [part(4), part(6, pets)]),
+    ]);
+    mock.onPost(BATCH_URL).reply(400, {
+      message: 'Some rows are invalid',
+      errors: [
+        { index: 1, field: 'parts.1.group_id', message: 'Group not found' },
+      ],
+    });
+    renderForm();
+    await ready();
+    await userEvent.click(saveButton());
+
+    await waitFor(() => expect(partField(1, 1, 'category')).toHaveFocus());
+    expect(partField(1, 1, 'category')).toHaveAttribute('aria-invalid', 'true');
+    expect(partField(1, 0, 'category')).not.toHaveAttribute('aria-invalid');
+    expect(screen.getByText('Group not found')).toBeInTheDocument();
+  });
+
+  it('on a phone the parts sit inside the card', async () => {
+    media.setMatches(false);
+    seed([splitRow(10, [part(4), part(6, pets)])]);
+    renderForm();
+    const card = await screen.findByRole('group', { name: 'Expense 1' });
+    expect(
+      within(card).getByRole('group', { name: 'Part 1, row 1' })
+    ).toBeInTheDocument();
+  });
+});
