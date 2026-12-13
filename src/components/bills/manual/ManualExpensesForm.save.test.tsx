@@ -236,3 +236,82 @@ describe('ManualExpensesForm saving', () => {
     expect(posts(mock)).toBe(1);
   });
 });
+
+describe('ManualExpensesForm saving: the key stays safe', () => {
+  let mock: MockAdapter;
+  let media: ReturnType<typeof mockMatchMedia>;
+
+  beforeEach(() => {
+    localStorage.clear();
+    mock = newMock();
+    media = mockMatchMedia(true);
+    vi.spyOn(tokenStorage, 'getAccessToken').mockReturnValue('t');
+  });
+  afterEach(() => {
+    mock.restore();
+    media.restore();
+    vi.restoreAllMocks();
+  });
+
+  async function lockByNetworkError(): Promise<void> {
+    seed();
+    mock.onPost(BATCH_URL).networkErrorOnce();
+    renderForm();
+    render(<Toaster />);
+    await ready();
+    await save();
+    await screen.findByRole('button', { name: 'Retry' });
+  }
+
+  it('rows are locked and the draft is pending while the save is in flight', async () => {
+    seed();
+    let answer: ((v: [number, unknown]) => void) | undefined;
+    mock.onPost(BATCH_URL).reply(
+      () =>
+        new Promise((resolve) => {
+          answer = resolve;
+        })
+    );
+    renderForm();
+    await ready();
+    await save();
+    await waitFor(() => expect(field(0, 'amount')).toBeDisabled());
+    expect(screen.getByRole('button', { name: 'Add row' })).toBeDisabled();
+    expect(readDraft('u1', 'hh-1')?.pending).toBe(true);
+    expect(readDraft('u1', 'hh-1')?.sent?.client_batch_id).toBe('key-hh-1');
+    answer?.([201, { client_batch_id: 'key-hh-1', bills: [{}, {}, {}] }]);
+    await waitFor(() => expect(readDraft('u1', 'hh-1')).toBeNull());
+  });
+
+  it('a 429 on retry keeps the rows locked', async () => {
+    await lockByNetworkError();
+    mock.onPost(BATCH_URL).replyOnce(429, { message: 'slow down' });
+    await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    await waitFor(() => expect(posts(mock)).toBe(2));
+    expect(await screen.findByRole('button', { name: 'Retry' })).toBeEnabled();
+    expect(field(0, 'amount')).toBeDisabled();
+    expect(readDraft('u1', 'hh-1')?.pending).toBe(true);
+  });
+
+  it('a 401 on retry ends the session but keeps the lock in the draft', async () => {
+    await lockByNetworkError();
+    vi.mocked(tokenStorage.getAccessToken).mockReturnValue(null);
+    mock.onPost(BATCH_URL).replyOnce(401, { message: 'Unauthorized' });
+    await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    await waitFor(() => expect(posts(mock)).toBe(2));
+    expect(readDraft('u1', 'hh-1')?.pending).toBe(true);
+  });
+
+  it('plain Enter in an amount does not save', async () => {
+    seed();
+    mock
+      .onPost(BATCH_URL)
+      .reply(201, { client_batch_id: 'key-hh-1', bills: [{}, {}, {}] });
+    renderForm();
+    await ready();
+    await userEvent.type(field(0, 'amount'), '{Enter}');
+    await userEvent.type(field(0, 'bill_date'), '{Enter}');
+    await new Promise((r) => setTimeout(r, 50));
+    expect(posts(mock)).toBe(0);
+  });
+});

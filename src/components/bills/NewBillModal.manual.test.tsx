@@ -15,7 +15,7 @@ import { mockMatchMedia } from '@/test/matchMedia';
 import { NewBillModal, __resetNewBillModalState } from './NewBillModal';
 import { writeDraft } from './manual/manualDraft';
 import { emptyRow } from './manual/manualRow';
-import { newMock } from './manual/manualTestKit';
+import { BATCH_URL, newMock } from './manual/manualTestKit';
 
 vi.mock('@/contexts/AuthContext', () => ({
   useAuth: () => ({ user: { id: 'u1' }, isAuthenticated: true }),
@@ -123,5 +123,29 @@ describe('NewBillModal manual tab', () => {
       makeHouseholdValue({ activeHousehold: TEST_HOUSEHOLDS[1] ?? null })
     );
     await waitFor(() => expect(amount()).toHaveValue('9'));
+  });
+
+  it('the budget and Photo tab are locked while a manual save is out', async () => {
+    writeDraft('u1', 'hh-1', {
+      client_batch_id: 'a',
+      rows: [
+        {
+          ...emptyRow(),
+          amount: 7,
+          category: {
+            category: { id: 'c1', name: 'Dairy' },
+            sub_category: null,
+          },
+        },
+      ],
+    });
+    mock.onPost(BATCH_URL).reply(() => new Promise(() => undefined));
+    setup('manual');
+    await waitFor(() => expect(amount()).toHaveValue('7'));
+    const budget = document.getElementById('household');
+    expect(budget).not.toBeDisabled();
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(budget).toBeDisabled());
+    expect(screen.getByRole('tab', { name: 'Photo' })).toBeDisabled();
   });
 });

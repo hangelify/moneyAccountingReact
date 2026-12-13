@@ -24,10 +24,22 @@ export interface ManualExpensesFormProps {
   onSaved: () => void;
   onSessionEnded: () => void;
   onForbidden: (err: unknown) => void;
+  /** Told when a save request goes out and when its reply is handled. */
+  onSendingChange?: (sending: boolean) => void;
 }
 
 const isSaveKey = (e: KeyboardEvent): boolean =>
   e.key === 'Enter' && (e.ctrlKey || e.metaKey);
+
+function useReportSending(
+  sending: boolean,
+  report: ((sending: boolean) => void) | undefined
+): void {
+  useEffect(() => {
+    report?.(sending);
+    return () => report?.(false);
+  }, [sending, report]);
+}
 
 /** Typed cash expenses of one budget, saved as one batch. */
 export function ManualExpensesForm(
@@ -38,7 +50,8 @@ export function ManualExpensesForm(
   const { form, rows } = state;
   const moves = useRowMoves(state);
   const flow = useManualSave(state, props);
-  const locked = flow.pending !== null;
+  // Rows are locked while a request is out too: the reply resets the form.
+  const locked = flow.pending !== null || flow.sending;
   const wide = useMediaQuery('(min-width: 768px)');
   const recent = useRecentCategories(true).data;
   const values = useWatch({ control: form.control, name: 'rows' });
@@ -48,6 +61,8 @@ export function ManualExpensesForm(
   useEffect(() => {
     focusField(0, 'amount');
   }, []);
+
+  useReportSending(flow.sending, props.onSendingChange);
 
   const actions: RowActions = {
     recent,

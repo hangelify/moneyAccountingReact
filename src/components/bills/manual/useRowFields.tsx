@@ -13,6 +13,7 @@ import { rowPath } from './manualFocus';
 import {
   aria,
   baseProps,
+  ignorePlainEnter,
   plainEnter,
   useFieldShell,
   type BaseProps,
@@ -53,7 +54,12 @@ function useInputFields(
         control={control}
         name={rowPath(index, 'bill_date')}
         render={({ field }) => (
-          <Input type="date" {...base('bill_date')} {...field} />
+          <Input
+            type="date"
+            {...base('bill_date')}
+            {...field}
+            onKeyDown={ignorePlainEnter}
+          />
         )}
       />
     ),
@@ -65,6 +71,7 @@ function useInputFields(
         render={({ field }) => (
           <DecimalInput
             {...base('amount')}
+            onKeyDown={ignorePlainEnter}
             ref={field.ref}
             value={field.value}
             onValueChange={field.onChange}

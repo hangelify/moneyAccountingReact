@@ -24,6 +24,11 @@ export const plainEnter = (e: KeyboardEvent): boolean =>
   !e.shiftKey &&
   !e.nativeEvent.isComposing;
 
+/** onKeyDown for a field where plain Enter does nothing (Ctrl/Cmd+Enter saves). */
+export const ignorePlainEnter = (e: KeyboardEvent): void => {
+  if (plainEnter(e)) e.preventDefault();
+};
+
 export function useFieldShell(index: number): {
   label: (field: ManualField) => string;
   shell: (field: ManualField, control: ReactNode) => ReactElement;

@@ -87,6 +87,9 @@ export function NewBillModal({
   const userId = useAuth().user?.id ?? null;
 
   const [tab, setTab] = useState<NewBillTab>(() => initialTab ?? lastTab);
+  // A manual save in flight holds the budget and the tab: its reply closes
+  // the dialog and must not land in another budget's form.
+  const [manualSending, setManualSending] = useState(false);
   const [shownOpen, setShownOpen] = useState(open);
   if (shownOpen !== open) {
     setShownOpen(open);
@@ -422,7 +425,7 @@ export function NewBillModal({
               households={households}
               value={activeHousehold.id}
               onChange={setActiveHouseholdId}
-              disabled={busy}
+              disabled={busy || manualSending}
             />
           )}
           {status === 'empty' && (
@@ -452,7 +455,11 @@ export function NewBillModal({
             value={tab}
             onValueChange={setTab}
             items={[
-              { value: 'photo', label: t('bills:newBillModal.tabs.photo') },
+              {
+                value: 'photo',
+                label: t('bills:newBillModal.tabs.photo'),
+                disabled: manualSending,
+              },
               {
                 value: 'manual',
                 label: t('bills:newBillModal.tabs.manual'),
@@ -476,6 +483,7 @@ export function NewBillModal({
                   onSaved={() => onOpenChange(false)}
                   onSessionEnded={() => onOpenChange(false)}
                   onForbidden={(err) => void handleForbidden(err)}
+                  onSendingChange={setManualSending}
                 />
               )}
             </div>

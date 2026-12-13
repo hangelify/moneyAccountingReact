@@ -92,6 +92,29 @@ function showRejected(
   if (first) setTimeout(() => focusField(first.index, first.field), 0);
 }
 
+// The server replays a known key before it checks rows, so a 400 proves the
+// key unused; a 401, 403, 429 or other refusal says nothing about an earlier
+// send.
+
+// Locks the key before the request leaves: a reload, a close or a budget
+// switch while it is out must not reopen the rows under the same key.
+function lockKey(
+  state: ManualFormState,
+  cb: Pick<SaveCallbacks, 'userId' | 'hid'>,
+  request: ManualBatchRequest
+): void {
+  state.pendingRef.current = request;
+  writeDraft(cb.userId, cb.hid, {
+    ...state.form.getValues(),
+    pending: true,
+    sent: request,
+  });
+}
+
+const toastError = (title: string): void => {
+  toast({ variant: 'destructive', title });
+};
+
 /** Sends a batch and handles the reply; an unconfirmed save locks the rows. */
 export function useManualSave(
   state: ManualFormState,
@@ -112,9 +135,6 @@ export function useManualSave(
       ...(request ? { pending: true, sent: request } : {}),
     });
   };
-  const fail = (title: string): void => {
-    toast({ variant: 'destructive', title });
-  };
 
   const done = (): void => {
     state.pendingRef.current = null;
@@ -125,7 +145,11 @@ export function useManualSave(
       void queryClient.invalidateQueries({ queryKey });
   };
 
-  const apply = (outcome: SaveOutcome, request: ManualBatchRequest): void => {
+  const apply = (
+    outcome: SaveOutcome,
+    request: ManualBatchRequest,
+    wasPending: boolean
+  ): void => {
     if (outcome.kind === 'unconfirmed') {
       setPending(request);
       return;
@@ -136,7 +160,7 @@ export function useManualSave(
       cb.onSaved();
       return;
     }
-    setPending(null);
+    setPending(outcome.kind === 'rejected' || !wasPending ? null : request);
     switch (outcome.kind) {
       case 'rejected':
         setFormErrors(outcome.errors.form);
@@ -149,14 +173,14 @@ export function useManualSave(
         cb.onForbidden(outcome.error);
         break;
       case 'retryLater':
-        fail(
+        toastError(
           outcome.seconds === null
             ? t('manual.retryLaterSoon')
             : t('manual.retryLater', { seconds: outcome.seconds })
         );
         break;
       case 'failed':
-        fail(outcome.message ?? t('manual.saveFailed'));
+        toastError(outcome.message ?? t('manual.saveFailed'));
     }
   };
 
@@ -165,8 +189,10 @@ export function useManualSave(
     busy.current = true;
     setSending(true);
     setFormErrors([]);
+    const wasPending = state.pendingRef.current !== null;
+    lockKey(state, cb, request);
     try {
-      apply(await sendBatch(cb.hid, request), request);
+      apply(await sendBatch(cb.hid, request), request, wasPending);
     } finally {
       busy.current = false;
       setSending(false);
