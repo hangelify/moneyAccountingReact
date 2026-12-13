@@ -6,7 +6,7 @@ import type {
 import { rowsToSave, type ManualForm, type ManualRow } from './manualRow';
 
 /** What a row is spent on, as the API takes it. HAN-176 adds groups here. */
-export function rowTarget(
+function rowTarget(
   row: ManualRow
 ): Pick<ManualBatchRowRequest, 'category_id' | 'sub_category_id'> {
   const { category, sub_category } = row.category;

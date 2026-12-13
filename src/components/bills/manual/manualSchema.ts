@@ -43,7 +43,7 @@ function dateProblem(date: string, today: string): string | null {
 }
 
 /** Each field's problem, as an i18n key under `bills`. */
-export function rowProblems(
+function rowProblems(
   row: ManualRow,
   today: string
 ): Partial<Record<ManualField, string>> {
@@ -63,7 +63,7 @@ export function rowProblems(
 /** The form's rules; blank rows at the end are never an error. */
 export function manualFormSchema(
   today: string = todayIso()
-): z.ZodType<ManualForm> {
+): z.ZodType<ManualForm, ManualForm> {
   return z
     .object({
       client_batch_id: z.string(),

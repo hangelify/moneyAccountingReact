@@ -369,6 +369,43 @@
       "empty": "Nothing found",
       "none": "No market",
       "create": "Create «{{name}}»"
+    },
+    "columns": {
+      "bill_date": "Date",
+      "amount": "Amount",
+      "category": "Category",
+      "note": "Note",
+      "market": "Market",
+      "currency": "Currency",
+      "actions": "Actions"
+    },
+    "field": "{{field}}, row {{row}}",
+    "card": "Expense {{row}}",
+    "more": "More fields, row {{row}}",
+    "remove": "Delete row {{row}}",
+    "notePlaceholder": "Note",
+    "householdCurrency": "{{currency}} (budget)",
+    "addRow": "Add row",
+    "total": "Total: {{amounts}}",
+    "clear": "Clear",
+    "clearConfirm": {
+      "title": "Clear all rows?",
+      "description": "The expenses you typed here will be removed.",
+      "confirm": "Clear"
+    },
+    "save": "Save",
+    "saveHint": "Save (Ctrl+Enter)",
+    "errors": {
+      "amountRequired": "Enter an amount",
+      "amountPositive": "Amount must be greater than 0",
+      "amountDecimals": "At most 2 decimal places",
+      "amountTooLarge": "Amount is too large",
+      "categoryRequired": "Pick a category",
+      "dateInvalid": "Enter a valid date",
+      "dateTooLate": "The date can't be after tomorrow",
+      "noteTooLong": "At most 255 characters",
+      "marketTooLong": "At most 255 characters",
+      "tooManyRows": "At most 50 rows"
     }
   }
 }
