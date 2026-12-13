@@ -1,12 +1,12 @@
-import { useState } from 'react';
-import type { KeyboardEvent, ReactElement } from 'react';
+import type { ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Check, ChevronsUpDown } from 'lucide-react';
 import { useCategoryTree } from '@/hooks/useCategoryTree';
 import { filterTree } from '@/hooks/categoryTree';
 import { formatLineCategory } from '@/lib/lineCategory';
 import { cn } from '@/lib/utils';
-import { focusSearchAtEnd, openingQuery } from '@/lib/comboboxKeys';
+import { focusSearchAtEnd } from '@/lib/comboboxKeys';
+import { useCombobox } from '@/hooks/useCombobox';
 import { OverflowTooltip } from '@/components/common/OverflowTooltip';
 import {
   Command,
@@ -79,35 +79,23 @@ export function CategoryPicker({
 }: CategoryPickerProps): ReactElement {
   const { t } = useTranslation('bills');
   const { status, tree, refetch } = useCategoryTree();
-  const [open, setOpen] = useState(false);
-  const [query, setQuery] = useState('');
-  // Picking returns focus to the trigger at once: Radix does it a tick later,
-  // and a Tab pressed in between would be lost.
-  const [triggerEl, setTrigger] = useState<HTMLButtonElement | null>(null);
+  const {
+    open,
+    query,
+    setQuery,
+    onOpenChange,
+    openFromKey,
+    close,
+    setTrigger,
+  } = useCombobox();
 
   const current = rowKey(value);
   const label = formatLineCategory(value);
   const visible = filterTree(tree, query);
 
-  const handleOpenChange = (next: boolean): void => {
-    setOpen(next);
-    if (!next) setQuery('');
-  };
-
-  // The list opens from the keyboard too; a typed character starts the search.
-  const openFromKey = (e: KeyboardEvent<HTMLButtonElement>): void => {
-    if (open) return;
-    const start = openingQuery(e);
-    if (start === null) return;
-    e.preventDefault();
-    setQuery(start);
-    setOpen(true);
-  };
-
   const pick = (next: CategoryValue): void => {
-    triggerEl?.focus();
+    close();
     onChange(next);
-    handleOpenChange(false);
   };
 
   const row = (
@@ -157,7 +145,7 @@ export function CategoryPicker({
   );
 
   return (
-    <Popover open={open} onOpenChange={handleOpenChange}>
+    <Popover open={open} onOpenChange={onOpenChange}>
       {overflowTooltip ? (
         <OverflowTooltip text={label ?? ''}>{trigger}</OverflowTooltip>
       ) : (

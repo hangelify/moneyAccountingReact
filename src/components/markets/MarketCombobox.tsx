@@ -1,9 +1,9 @@
-import { useState } from 'react';
-import type { KeyboardEvent, ReactElement } from 'react';
+import type { ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Check, ChevronsUpDown, Plus } from 'lucide-react';
 import { useMarkets } from '@/hooks/useMarkets';
-import { focusSearchAtEnd, openingQuery } from '@/lib/comboboxKeys';
+import { focusSearchAtEnd } from '@/lib/comboboxKeys';
+import { useCombobox } from '@/hooks/useCombobox';
 import { cn } from '@/lib/utils';
 import { MAX_MANUAL_TEXT } from '@/const/bills';
 import {
@@ -104,35 +104,26 @@ export function MarketCombobox({
 }: MarketComboboxProps): ReactElement {
   const { t } = useTranslation('bills');
   const { isPending } = useMarkets();
-  const [open, setOpen] = useState(false);
-  const [query, setQuery] = useState('');
-  // Picking returns focus to the trigger at once: Radix does it a tick later,
-  // and a Tab pressed in between would be lost.
-  const [triggerEl, setTrigger] = useState<HTMLButtonElement | null>(null);
+  const {
+    open,
+    query,
+    setQuery,
+    onOpenChange,
+    openFromKey,
+    close,
+    setTrigger,
+  } = useCombobox();
 
   const typed = query.trim().slice(0, MAX_MANUAL_TEXT);
   const current = value ? (value.id ?? `new:${value.name}`) : NONE;
 
-  const handleOpenChange = (next: boolean): void => {
-    setOpen(next);
-    if (!next) setQuery('');
-  };
   const pick = (next: MarketChoice | null): void => {
-    triggerEl?.focus();
+    close();
     onChange(next);
-    handleOpenChange(false);
-  };
-  const openFromKey = (e: KeyboardEvent<HTMLButtonElement>): void => {
-    if (open) return;
-    const start = openingQuery(e);
-    if (start === null) return;
-    e.preventDefault();
-    setQuery(start);
-    setOpen(true);
   };
 
   return (
-    <Popover open={open} onOpenChange={handleOpenChange}>
+    <Popover open={open} onOpenChange={onOpenChange}>
       <PopoverTrigger asChild>
         <button
           ref={setTrigger}
