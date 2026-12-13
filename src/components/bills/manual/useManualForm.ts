@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState, type RefObject } from 'react';
 import {
   useFieldArray,
   useForm,
@@ -6,6 +6,7 @@ import {
   type UseFormReturn,
 } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
+import type { ManualBatchRequest } from '@/types/manualBatch';
 import { readDraft, writeDraft, type ManualDraft } from './manualDraft';
 import { MAX_MANUAL_BATCH_ROWS } from '@/const/bills';
 import { focusAmountSoon } from './manualFocus';
@@ -17,6 +18,8 @@ export interface ManualFormState {
   rows: UseFieldArrayReturn<ManualForm, 'rows'>;
   /** The draft the form started from, if any. */
   draft: ManualDraft | null;
+  /** What an unconfirmed save sent; kept in the draft with the rows. */
+  pendingRef: RefObject<ManualBatchRequest | null>;
 }
 
 const DEBOUNCE_MS = 300;
@@ -24,6 +27,7 @@ const DEBOUNCE_MS = 300;
 // Mirrors the form into the draft; an unmount writes what's still waiting.
 function useDraftMirror(
   form: UseFormReturn<ManualForm>,
+  pendingRef: RefObject<ManualBatchRequest | null>,
   userId: string,
   hid: string
 ): void {
@@ -31,7 +35,11 @@ function useDraftMirror(
     let timer: ReturnType<typeof setTimeout> | undefined;
     const flush = (): void => {
       timer = undefined;
-      writeDraft(userId, hid, form.getValues());
+      const sent = pendingRef.current;
+      writeDraft(userId, hid, {
+        ...form.getValues(),
+        ...(sent ? { pending: true, sent } : {}),
+      });
     };
     const sub = form.watch(() => {
       clearTimeout(timer);
@@ -44,7 +52,7 @@ function useDraftMirror(
         flush();
       }
     };
-  }, [form, userId, hid]);
+  }, [form, pendingRef, userId, hid]);
 }
 
 /** The rows form of one budget, started from its draft. */
@@ -59,8 +67,9 @@ export function useManualForm(userId: string, hid: string): ManualFormState {
       : newManualForm(),
   });
   const rows = useFieldArray({ control: form.control, name: 'rows' });
-  useDraftMirror(form, userId, hid);
-  return { form, rows, draft };
+  const pendingRef = useRef(draft?.pending ? (draft.sent ?? null) : null);
+  useDraftMirror(form, pendingRef, userId, hid);
+  return { form, rows, draft, pendingRef };
 }
 
 /** Enter in a note moves to the next row, adding it after the last one. */

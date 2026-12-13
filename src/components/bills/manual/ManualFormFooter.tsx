@@ -8,6 +8,8 @@ import { ManualTotals } from './ManualTotals';
 import type { ManualRow } from './manualRow';
 
 interface ManualFormFooterProps {
+  /** The server's errors for the whole batch. */
+  errors: string[];
   rows: ManualRow[];
   householdCurrency: Currency;
   canAdd: boolean;
@@ -20,6 +22,7 @@ interface ManualFormFooterProps {
 
 /** Add row and totals, then Clear and Save. */
 export function ManualFormFooter({
+  errors,
   rows,
   householdCurrency,
   canAdd,
@@ -32,6 +35,11 @@ export function ManualFormFooter({
   const [confirming, setConfirming] = useState(false);
   return (
     <>
+      {errors.map((m) => (
+        <p key={m} role="alert" className="text-sm text-destructive">
+          {m}
+        </p>
+      ))}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <Button
           type="button"

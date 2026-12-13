@@ -1,12 +1,13 @@
 import { useEffect } from 'react';
 import type { KeyboardEvent, ReactElement } from 'react';
 import { FormProvider, useWatch, type FieldErrors } from 'react-hook-form';
-import { manualBatchApi } from '@/api/manualBatch';
 import { MAX_MANUAL_BATCH_ROWS } from '@/const/bills';
 import type { Currency } from '@/const/currency';
 import { useRecentCategories } from '@/hooks/useRecentCategories';
 import { useMediaQuery } from '@/lib/useMediaQuery';
 import { removeDraft } from './manualDraft';
+import { ManualUnconfirmed } from './ManualUnconfirmed';
+import { useManualSave } from './useManualSave';
 import { firstError, focusAmountSoon, focusField } from './manualFocus';
 import { toBatchRequest } from './manualPayload';
 import { newManualForm, rowsToSave, type ManualForm } from './manualRow';
@@ -32,10 +33,12 @@ const isSaveKey = (e: KeyboardEvent): boolean =>
 export function ManualExpensesForm(
   props: ManualExpensesFormProps
 ): ReactElement {
-  const { hid, userId, householdCurrency, onSaved } = props;
+  const { hid, userId, householdCurrency } = props;
   const state = useManualForm(userId, hid);
   const { form, rows } = state;
   const moves = useRowMoves(state);
+  const flow = useManualSave(state, props);
+  const locked = flow.pending !== null;
   const wide = useMediaQuery('(min-width: 768px)');
   const recent = useRecentCategories(true).data;
   const values = useWatch({ control: form.control, name: 'rows' });
@@ -49,16 +52,12 @@ export function ManualExpensesForm(
   const actions: RowActions = {
     recent,
     householdCurrency,
-    locked: false,
+    locked,
     onEnter: moves.addAfter,
     onRemove: moves.remove,
   };
-  const save = async (value: ManualForm): Promise<void> => {
-    await manualBatchApi.create(hid, toBatchRequest(value));
-    form.reset(newManualForm());
-    removeDraft(userId, hid);
-    onSaved();
-  };
+  const save = (value: ManualForm): Promise<void> =>
+    flow.send(toBatchRequest(value));
   const onInvalid = (errors: FieldErrors<ManualForm>): void => {
     const first = firstError(errors, count);
     if (first) focusField(first.index, first.field);
@@ -85,19 +84,26 @@ export function ManualExpensesForm(
           submit();
         }}
       >
+        {flow.pending && (
+          <ManualUnconfirmed
+            sending={flow.sending}
+            onRetry={() =>
+              void flow.send(flow.pending ?? toBatchRequest(form.getValues()))
+            }
+          />
+        )}
         {wide ? (
           <ManualRowsTable ids={ids} actions={actions} />
         ) : (
           <ManualRowCards ids={ids} actions={actions} />
         )}
         <ManualFormFooter
+          errors={flow.formErrors}
           rows={values}
           householdCurrency={householdCurrency}
           canAdd={count < MAX_MANUAL_BATCH_ROWS}
-          canEdit
-          canSave={
-            rowsToSave(values).length > 0 && !form.formState.isSubmitting
-          }
+          canEdit={!locked}
+          canSave={!locked && !flow.sending && rowsToSave(values).length > 0}
           onAdd={() => moves.addAfter(count - 1)}
           onClear={clear}
         />

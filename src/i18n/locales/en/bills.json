@@ -406,6 +406,16 @@
       "noteTooLong": "At most 255 characters",
       "marketTooLong": "At most 255 characters",
       "tooManyRows": "At most 50 rows"
-    }
+    },
+    "saved_one": "Saved {{count}} expense",
+    "saved_other": "Saved {{count}} expenses",
+    "unconfirmed": {
+      "title": "Saving was not confirmed",
+      "description": "We didn't get a reply, so these expenses may already be saved. Retry to find out; nothing will be saved twice.",
+      "retry": "Retry"
+    },
+    "retryLater": "Too many requests. Try again in {{seconds}} s.",
+    "retryLaterSoon": "Too many requests. Try again shortly.",
+    "saveFailed": "Couldn't save the expenses"
   }
 }
