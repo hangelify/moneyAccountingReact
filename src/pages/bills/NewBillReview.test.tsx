@@ -12,7 +12,8 @@ import { NewBillReview } from './NewBillReview';
 import { useBillDraftStore } from '@/stores/billDraftStore';
 import { Toaster } from '@/components/ui/toaster';
 import { HouseholdTestProvider, makeHouseholdValue } from '@/test/household';
-import { buildConfirmPayload, todayIso } from './buildConfirmPayload';
+import { buildConfirmPayload } from './buildConfirmPayload';
+import { todayIso } from '@/lib/isoDate';
 import type { ParsedBillItem, PossibleDuplicate } from '@/types/bills';
 
 function LocationProbe(): null {

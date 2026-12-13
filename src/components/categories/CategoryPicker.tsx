@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import type { ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Check, ChevronsUpDown } from 'lucide-react';
@@ -6,6 +5,8 @@ import { useCategoryTree } from '@/hooks/useCategoryTree';
 import { filterTree } from '@/hooks/categoryTree';
 import { formatLineCategory } from '@/lib/lineCategory';
 import { cn } from '@/lib/utils';
+import { focusSearchAtEnd } from '@/lib/comboboxKeys';
+import { useCombobox } from '@/hooks/useCombobox';
 import { OverflowTooltip } from '@/components/common/OverflowTooltip';
 import {
   Command,
@@ -20,6 +21,7 @@ import {
   PopoverTrigger,
 } from '@/components/ui/popover';
 import type { CategoryRef, SubCategoryRef } from '@/types/bills';
+import type { RecentCategory } from '@/types/categories';
 
 export interface CategoryValue {
   category: CategoryRef | null;
@@ -36,9 +38,21 @@ interface CategoryPickerProps {
   overflowTooltip?: boolean;
   // The trigger's text when there's no value; defaults to a placeholder.
   emptyLabel?: string;
+  // Listed first while the search is empty; bill lines don't pass it.
+  recent?: RecentCategory[] | undefined;
 }
 
 const NONE = 'none';
+
+function recentValue(r: RecentCategory): CategoryValue {
+  return {
+    category: r.category,
+    sub_category: r.sub_category && {
+      ...r.sub_category,
+      category_name: r.category.name,
+    },
+  };
+}
 
 // The row a value sits on. A sub-category wins, so an old line without its
 // category still has its row checked.
@@ -61,24 +75,27 @@ export function CategoryPicker({
   'aria-label': ariaLabel,
   overflowTooltip,
   emptyLabel,
+  recent,
 }: CategoryPickerProps): ReactElement {
   const { t } = useTranslation('bills');
   const { status, tree, refetch } = useCategoryTree();
-  const [open, setOpen] = useState(false);
-  const [query, setQuery] = useState('');
+  const {
+    open,
+    query,
+    setQuery,
+    onOpenChange,
+    openFromKey,
+    close,
+    setTrigger,
+  } = useCombobox();
 
   const current = rowKey(value);
   const label = formatLineCategory(value);
   const visible = filterTree(tree, query);
 
-  const handleOpenChange = (next: boolean): void => {
-    setOpen(next);
-    if (!next) setQuery('');
-  };
-
   const pick = (next: CategoryValue): void => {
+    close();
     onChange(next);
-    handleOpenChange(false);
   };
 
   const row = (
@@ -107,11 +124,13 @@ export function CategoryPicker({
   const trigger = (
     <PopoverTrigger asChild>
       <button
+        ref={setTrigger}
         type="button"
         id={id}
         role="combobox"
         aria-label={ariaLabel}
         aria-expanded={open}
+        onKeyDown={openFromKey}
         disabled={disabled === true || status === 'pending'}
         className="flex h-9 w-full items-center justify-between gap-2 rounded-md border border-input bg-transparent px-2 py-1 text-left text-sm disabled:cursor-not-allowed disabled:opacity-60"
       >
@@ -126,7 +145,7 @@ export function CategoryPicker({
   );
 
   return (
-    <Popover open={open} onOpenChange={handleOpenChange}>
+    <Popover open={open} onOpenChange={onOpenChange}>
       {overflowTooltip ? (
         <OverflowTooltip text={label ?? ''}>{trigger}</OverflowTooltip>
       ) : (
@@ -134,6 +153,7 @@ export function CategoryPicker({
       )}
       <PopoverContent
         inline
+        onOpenAutoFocus={focusSearchAtEnd}
         className="w-[var(--radix-popover-trigger-width)] min-w-64"
       >
         <Command shouldFilter={false} defaultValue={current}>
@@ -158,6 +178,22 @@ export function CategoryPicker({
             ) : (
               <>
                 <CommandEmpty>{t('review.items.categoryEmpty')}</CommandEmpty>
+                {!query && recent && recent.length > 0 && (
+                  <>
+                    <div className="px-2 py-1.5 text-xs font-medium text-muted-foreground">
+                      {t('review.items.categoryRecent')}
+                    </div>
+                    {recent.map((r) => {
+                      const next = recentValue(r);
+                      return row(
+                        `r:${rowKey(next)}`,
+                        formatLineCategory(next) ?? '',
+                        false,
+                        next
+                      );
+                    })}
+                  </>
+                )}
                 {!query.trim() &&
                   row(NONE, t('review.items.categoryNone'), false, {
                     category: null,

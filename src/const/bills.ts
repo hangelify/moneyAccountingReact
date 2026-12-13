@@ -17,7 +17,15 @@ export const BILLS_ENDPOINTS = {
   DISMISS_DUPLICATE: (id: string): string => `/bills/${id}/dismiss-duplicate`,
   DUPLICATE_SUGGESTIONS: '/bills/duplicate-suggestions',
   MOVE: '/bills/move',
+  MANUAL_BATCH: '/bills/manual-batch',
 } as const;
+
+/** Rows in one manual batch, same as the server's `MAX_MANUAL_BATCH_ROWS`. */
+export const MAX_MANUAL_BATCH_ROWS = 50;
+/** Length of a manual row's note and market name, as the server allows. */
+export const MAX_MANUAL_TEXT = 255;
+/** Upper bound of a money amount, same as the server's `MAX_MONEY_AMOUNT`. */
+export const MAX_MONEY_AMOUNT = 1e12;
 
 export const BILL_IMAGE_MIME_TYPES = [
   'image/jpeg',

@@ -17,7 +17,12 @@
     "duplicate": "You already scanned this receipt. Continuing the existing draft.",
     "saveFailedFallback": "The receipt was read, but the draft could not be saved. Check it and save it manually.",
     "retryIn": "Try again in {{seconds}} s",
-    "cancelUpload": "Cancel"
+    "cancelUpload": "Cancel",
+    "tabs": {
+      "label": "How to add",
+      "photo": "Photo",
+      "manual": "Manual"
+    }
   },
   "validation": {
     "unsupportedFormat": "Unsupported format. Use JPEG, PNG, or WEBP.",
@@ -64,6 +69,7 @@
       "categoryRetry": "Retry",
       "categorySearch": "Search categories…",
       "categoryNone": "No category",
+      "categoryRecent": "Recent",
       "categoryEmpty": "Nothing found",
       "deleteAria": "Delete item",
       "deleteTitle": "Delete this item?",
@@ -360,5 +366,63 @@
     "remove": "Remove outside-limits filter",
     "total": "Outside limits: {{amount}}",
     "label": "outside limits"
+  },
+  "manual": {
+    "market": {
+      "placeholder": "—",
+      "search": "Search markets…",
+      "empty": "Nothing found",
+      "none": "No market",
+      "create": "Create «{{name}}»"
+    },
+    "columns": {
+      "bill_date": "Date",
+      "amount": "Amount",
+      "category": "Category",
+      "note": "Note",
+      "market": "Market",
+      "currency": "Currency",
+      "actions": "Actions"
+    },
+    "field": "{{field}}, row {{row}}",
+    "card": "Expense {{row}}",
+    "more": "More fields, row {{row}}",
+    "remove": "Delete row {{row}}",
+    "notePlaceholder": "Note",
+    "householdCurrency": "{{currency}} (budget)",
+    "addRow": "Add row",
+    "total": "Total: {{amounts}}",
+    "clear": "Clear",
+    "clearConfirm": {
+      "title": "Clear all rows?",
+      "description": "The expenses you typed here will be removed.",
+      "confirm": "Clear"
+    },
+    "save": "Save",
+    "saveHint": "Save (Ctrl+Enter)",
+    "errors": {
+      "amountRequired": "Enter an amount",
+      "amountPositive": "Amount must be greater than 0",
+      "amountDecimals": "At most 2 decimal places",
+      "amountTooLarge": "Amount is too large",
+      "categoryRequired": "Pick a category",
+      "dateInvalid": "Enter a valid date",
+      "dateTooLate": "The date can't be after tomorrow",
+      "noteTooLong": "At most 255 characters",
+      "marketTooLong": "At most 255 characters",
+      "tooManyRows": "At most 50 rows"
+    },
+    "saved_one": "Saved {{count}} expense",
+    "saved_other": "Saved {{count}} expenses",
+    "unconfirmed": {
+      "title": "Saving was not confirmed",
+      "description": "We didn't get a reply, so these expenses may already be saved. Retry to find out; nothing will be saved twice.",
+      "retry": "Retry"
+    },
+    "retryLater": "Too many requests. Try again in {{seconds}} s.",
+    "retryLaterSoon": "Too many requests. Try again shortly.",
+    "saveFailed": "Couldn't save the expenses",
+    "title": "Add expenses",
+    "description": "Type cash and small expenses; each row is saved as its own bill."
   }
 }
