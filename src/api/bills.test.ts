@@ -181,8 +181,7 @@ describe('billsApi.list', () => {
     amount_max: null,
     currency: null,
     include_duplicates: false,
-    category_id: null,
-    outside_limits: null,
+    slice: null,
   };
 
   it('GETs /bills with default page=1 and limit=20', async () => {
@@ -223,8 +222,7 @@ describe('billsApi.list', () => {
         amount_max: 500,
         currency: 'EUR',
         include_duplicates: false,
-        category_id: null,
-        outside_limits: null,
+        slice: null,
       },
       2,
       20
@@ -270,7 +268,7 @@ describe('billsApi.listByCategory', () => {
     mock.restore();
   });
 
-  const filters: ConfirmedBillsFilters & { category_id: string } = {
+  const filters: ConfirmedBillsFilters = {
     date_from: '2026-10-01',
     date_to: '2026-10-31',
     market_names: [],
@@ -278,9 +276,13 @@ describe('billsApi.listByCategory', () => {
     amount_max: null,
     currency: null,
     include_duplicates: false,
-    category_id: '11111111-2222-4333-8444-555555555555',
-    outside_limits: null,
+    slice: null,
   };
+  const slice = {
+    kind: 'category',
+    id: '11111111-2222-4333-8444-555555555555',
+    period: null,
+  } as const;
 
   it('puts the category in the path and keeps it out of the query', async () => {
     let url = '';
@@ -306,7 +308,7 @@ describe('billsApi.listByCategory', () => {
           },
         ];
       });
-    const r = await billsApi.listByCategory('h1', filters, 1, 20);
+    const r = await billsApi.listByCategory('h1', { ...filters, slice }, 1, 20);
     expect(r.category.name).toBe('Еда');
     expect(url).toContain(
       '/households/h1/bills/by-category/11111111-2222-4333-8444-555555555555?date_from=2026-10-01&date_to=2026-10-31&page=1&limit=20'
@@ -324,9 +326,7 @@ describe('billsApi.listOutsideLimits', () => {
     mock.restore();
   });
 
-  const filters: ConfirmedBillsFilters & {
-    outside_limits: { period_type: 'MONTHLY'; date: string };
-  } = {
+  const filters: ConfirmedBillsFilters = {
     date_from: '2026-11-01',
     date_to: '2026-11-30',
     market_names: [],
@@ -334,9 +334,12 @@ describe('billsApi.listOutsideLimits', () => {
     amount_max: null,
     currency: null,
     include_duplicates: false,
-    category_id: null,
-    outside_limits: { period_type: 'MONTHLY', date: '2026-11-01' },
+    slice: null,
   };
+  const slice = {
+    kind: 'outside_limits',
+    period: { period_type: 'MONTHLY', date: '2026-11-01' },
+  } as const;
 
   it('sends period_type and date, never the URL-only keys', async () => {
     let url = '';
@@ -356,7 +359,12 @@ describe('billsApi.listOutsideLimits', () => {
         },
       ];
     });
-    const r = await billsApi.listOutsideLimits('h1', filters, 1, 20);
+    const r = await billsApi.listOutsideLimits(
+      'h1',
+      { ...filters, slice },
+      1,
+      20
+    );
     expect(r.other_total).toBe(0);
     expect(url).toContain(
       '/households/h1/bills/outside-limits?date_from=2026-11-01&date_to=2026-11-30&page=1&limit=20&period_type=MONTHLY&date=2026-11-01'

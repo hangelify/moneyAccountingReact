@@ -6,7 +6,7 @@ import type {
   BillsByCategoryResponse,
   BillsOutsideLimitsResponse,
 } from '@/types/billsSlice';
-import type { OutsideLimitsFilter } from '@/api/buildBillsQueryParams';
+import type { LimitPeriodRef } from '@/api/buildBillsQueryParams';
 import type { SliceView } from '../listSlice';
 import { SliceHeader } from './SliceHeader';
 
@@ -33,8 +33,7 @@ const outsideData: BillsOutsideLimitsResponse = {
 };
 
 const categoryView = (over: Partial<SliceView> = {}): SliceView => ({
-  kind: 'category',
-  outsideLimits: null,
+  slice: { kind: 'category', id: 'cat-1', period: null },
   data: null,
   unavailable: false,
   failed: false,
@@ -44,15 +43,14 @@ const categoryView = (over: Partial<SliceView> = {}): SliceView => ({
 });
 
 const outsideView = (
-  outsideLimits: OutsideLimitsFilter,
+  period: LimitPeriodRef,
   over: Partial<SliceView> = {}
 ): SliceView => ({
   ...categoryView(over),
-  kind: 'outside_limits',
-  outsideLimits,
+  slice: { kind: 'outside_limits', period },
 });
 
-const MONTH: OutsideLimitsFilter = {
+const MONTH: LimitPeriodRef = {
   period_type: 'MONTHLY',
   date: '2026-11-01',
 };

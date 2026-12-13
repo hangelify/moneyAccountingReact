@@ -66,13 +66,13 @@ describe('useConfirmedBillsFilters', () => {
     expect(sp.get('page')).toBe('1');
   });
 
-  it('clearFilters removes outside_limits and period', () => {
+  it('clearFilters removes the slice keys', () => {
     const { result } = renderHook(useHookAndLocation, {
       wrapper: makeWrapper(
         '/bills/confirmed?outside_limits=MONTHLY&period=2026-11-01'
       ),
     });
-    expect(result.current.hook.filters.outside_limits).not.toBeNull();
+    expect(result.current.hook.filters.slice).not.toBeNull();
     act(() => result.current.hook.clearFilters());
     const sp = new URLSearchParams(result.current.loc.search);
     expect(sp.get('outside_limits')).toBeNull();

@@ -33,8 +33,7 @@ const FILTERS: ConfirmedBillsFilters = {
   amount_max: null,
   currency: null,
   include_duplicates: false,
-  category_id: null,
-  outside_limits: null,
+  slice: null,
 };
 
 function makeWrapper(
@@ -81,7 +80,7 @@ describe('useConfirmedBills', () => {
     expect(billsApi.listByCategory).not.toHaveBeenCalled();
   });
 
-  it('lists by category when category_id is set', async () => {
+  it('lists by category for a category slice', async () => {
     vi.mocked(billsApi.listByCategory).mockResolvedValue({
       ...EMPTY_PAGE,
       category: { id: CAT, name: 'Еда', archived: false },
@@ -89,7 +88,8 @@ describe('useConfirmedBills', () => {
       household_currency: 'EUR',
       unconverted_lines: 0,
     });
-    const filters = { ...FILTERS, category_id: CAT };
+    const slice = { kind: 'category', id: CAT, period: null } as const;
+    const filters = { ...FILTERS, slice };
     const { result } = renderHook(() => useConfirmedBills(filters, 2, 20), {
       wrapper,
     });
@@ -103,28 +103,7 @@ describe('useConfirmedBills', () => {
     expect(billsApi.list).not.toHaveBeenCalled();
   });
 
-  it('prefers by-category when both slices are set', async () => {
-    vi.mocked(billsApi.listByCategory).mockResolvedValue({
-      ...EMPTY_PAGE,
-      category: { id: CAT, name: 'Еда', archived: false },
-      category_total: 0,
-      household_currency: 'EUR',
-      unconverted_lines: 0,
-    });
-    const filters = {
-      ...FILTERS,
-      category_id: CAT,
-      outside_limits: { period_type: 'MONTHLY' as const, date: '2026-10-01' },
-    };
-    const { result } = renderHook(() => useConfirmedBills(filters, 1, 20), {
-      wrapper,
-    });
-    await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    expect(billsApi.listByCategory).toHaveBeenCalledTimes(1);
-    expect(billsApi.listOutsideLimits).not.toHaveBeenCalled();
-  });
-
-  it('lists outside limits when outside_limits is set', async () => {
+  it('lists outside limits for an outside-limits slice', async () => {
     vi.mocked(billsApi.listOutsideLimits).mockResolvedValue({
       ...EMPTY_PAGE,
       period_type: 'MONTHLY',
@@ -134,10 +113,11 @@ describe('useConfirmedBills', () => {
       household_currency: 'EUR',
       unconverted_lines: 0,
     });
-    const filters = {
-      ...FILTERS,
-      outside_limits: { period_type: 'MONTHLY' as const, date: '2026-10-01' },
-    };
+    const slice = {
+      kind: 'outside_limits',
+      period: { period_type: 'MONTHLY', date: '2026-10-01' },
+    } as const;
+    const filters = { ...FILTERS, slice };
     const { result } = renderHook(() => useConfirmedBills(filters, 1, 20), {
       wrapper,
     });

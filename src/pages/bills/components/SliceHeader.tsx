@@ -50,7 +50,7 @@ function outsideTexts(
 ): HeaderTexts {
   const data = view.data && isOutsideLimits(view.data) ? view.data : null;
   // The period is known from the URL at once.
-  const f = view.outsideLimits;
+  const f = view.slice.kind === 'outside_limits' ? view.slice.period : null;
   const period = f
     ? formatPeriod(f.period_type, limitPeriodStart(f.period_type, f.date), lang)
     : '';
@@ -74,7 +74,7 @@ export function SliceHeader({
   onRemove: () => void;
 }): ReactElement {
   const { t, i18n } = useTranslation('bills');
-  const texts = (view.kind === 'category' ? categoryTexts : outsideTexts)(
+  const texts = (view.slice.kind === 'category' ? categoryTexts : outsideTexts)(
     view,
     t,
     i18n.language

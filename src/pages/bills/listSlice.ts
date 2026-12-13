@@ -1,8 +1,9 @@
 import type { UseQueryResult } from '@tanstack/react-query';
 import { ApiError } from '@/auth/apiError';
 import type {
+  BillsSlice,
   ConfirmedBillsFilters,
-  OutsideLimitsFilter,
+  LimitPeriodRef,
 } from '@/api/buildBillsQueryParams';
 import type { Currency } from '@/const/currency';
 import { limitPeriodStart } from '@/lib/limitPeriods';
@@ -17,8 +18,6 @@ import {
   type ConfirmedBillsResponse,
 } from '@/types/billsSlice';
 
-type SliceKind = 'category' | 'outside_limits';
-
 /** What each row of a sliced list needs for its "of which" line. */
 export interface SliceRows {
   // null on the outside-limits list.
@@ -29,9 +28,8 @@ export interface SliceRows {
 }
 
 export interface SliceView {
-  kind: SliceKind;
-  // Set when kind is 'outside_limits'.
-  outsideLimits: OutsideLimitsFilter | null;
+  // The slice from the URL.
+  slice: BillsSlice;
   // The response for this very slice; null while another one is shown.
   data: BillsByCategoryResponse | BillsOutsideLimitsResponse | null;
   // The category is not in this budget (404).
@@ -78,7 +76,7 @@ function categorySlice(
 }
 
 function outsideSlice(
-  f: OutsideLimitsFilter,
+  f: LimitPeriodRef,
   data: ConfirmedBillsResponse | undefined,
   placeholder: boolean
 ): Pick<SliceView, 'data' | 'rows'> {
@@ -101,20 +99,18 @@ function outsideSlice(
 }
 
 function sliceView(
-  kind: SliceKind,
-  outsideLimits: OutsideLimitsFilter | null,
+  slice: BillsSlice,
   { data, rows }: Pick<SliceView, 'data' | 'rows'>,
   q: UseQueryResult<ConfirmedBillsResponse>
 ): SliceView {
   // Only a category can be missing from the budget.
   const unavailable =
-    kind === 'category' &&
+    slice.kind === 'category' &&
     q.isError &&
     q.error instanceof ApiError &&
     q.error.status === 404;
   return {
-    kind,
-    outsideLimits,
+    slice,
     data,
     unavailable,
     failed: q.isError && !unavailable && data === null,
@@ -128,22 +124,25 @@ export function listSlice(
   filters: ConfirmedBillsFilters,
   q: UseQueryResult<ConfirmedBillsResponse>
 ): SliceView | null {
-  // The category wins when both are set.
-  if (filters.category_id)
-    return sliceView(
-      'category',
-      null,
-      categorySlice(filters.category_id, q.data, q.isPlaceholderData),
-      q
-    );
-  const f = filters.outside_limits;
-  if (!f) return null;
-  return sliceView(
-    'outside_limits',
-    f,
-    outsideSlice(f, q.data, q.isPlaceholderData),
-    q
-  );
+  const { slice } = filters;
+  if (!slice) return null;
+  switch (slice.kind) {
+    case 'category':
+      return sliceView(
+        slice,
+        categorySlice(slice.id, q.data, q.isPlaceholderData),
+        q
+      );
+    case 'group':
+      // The group's list comes with its API (HAN-208, next step).
+      return sliceView(slice, { data: null, rows: undefined }, q);
+    case 'outside_limits':
+      return sliceView(
+        slice,
+        outsideSlice(slice.period, q.data, q.isPlaceholderData),
+        q
+      );
+  }
 }
 
 /**

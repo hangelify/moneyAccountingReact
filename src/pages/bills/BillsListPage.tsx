@@ -114,8 +114,7 @@ function BillsListPageBody({
     filters.market_names.length > 0 ||
     filters.amount_min != null ||
     filters.amount_max != null ||
-    !!filters.category_id ||
-    !!filters.outside_limits;
+    filters.slice !== null;
 
   const { outlet, pageMode, openBill } = useDetailOutlet();
 
@@ -180,13 +179,9 @@ function BillsListPageBody({
         {slice && (
           <SliceHeader
             view={slice}
-            onRemove={() =>
-              setFilters({
-                ...filters,
-                [slice.kind === 'category' ? 'category_id' : 'outside_limits']:
-                  null,
-              })
-            }
+            onRemove={() => {
+              setFilters({ ...filters, slice: null });
+            }}
           />
         )}
 

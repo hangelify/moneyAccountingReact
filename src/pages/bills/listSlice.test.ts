@@ -19,8 +19,7 @@ const filters = (
   amount_max: null,
   currency: null,
   include_duplicates: false,
-  category_id: null,
-  outside_limits: null,
+  slice: null,
   ...over,
 });
 
@@ -75,7 +74,13 @@ const outside = (
 const plain: ConfirmedBillsResponse = { data: [bill], meta: META };
 
 const OUTSIDE = filters({
-  outside_limits: { period_type: 'MONTHLY', date: '2026-11-15' },
+  slice: {
+    kind: 'outside_limits',
+    period: { period_type: 'MONTHLY', date: '2026-11-15' },
+  },
+});
+const category = (id: string): Partial<ConfirmedBillsFilters> => ({
+  slice: { kind: 'category', id, period: null },
 });
 
 describe('listSlice', () => {
@@ -83,20 +88,9 @@ describe('listSlice', () => {
     expect(listSlice(filters(), query({ data: plain }))).toBeNull();
   });
 
-  it('prefers the category when both are set', () => {
-    const view = listSlice(
-      { ...OUTSIDE, category_id: CAT },
-      query({ data: byCategory() })
-    );
-    expect(view?.kind).toBe('category');
-    expect(view?.outsideLimits).toBeNull();
-    expect(view?.data).not.toBeNull();
-  });
-
   it('takes an outside response whose start is the period of the date', () => {
     const view = listSlice(OUTSIDE, query({ data: outside() }));
-    expect(view?.kind).toBe('outside_limits');
-    expect(view?.outsideLimits).toEqual(OUTSIDE.outside_limits);
+    expect(view?.slice).toEqual(OUTSIDE.slice);
     expect(view?.data).not.toBeNull();
   });
 
@@ -115,13 +109,13 @@ describe('listSlice', () => {
   it('ignores the plain list while a slice is active', () => {
     expect(listSlice(OUTSIDE, query({ data: plain }))?.data).toBeNull();
     expect(
-      listSlice(filters({ category_id: CAT }), query({ data: plain }))?.data
+      listSlice(filters(category(CAT)), query({ data: plain }))?.data
     ).toBeNull();
   });
 
   it('marks a missing category as unavailable', () => {
     const view = listSlice(
-      filters({ category_id: CAT }),
+      filters(category(CAT)),
       query({ isError: true, error: new ApiError(404, 'not found') })
     );
     expect(view?.unavailable).toBe(true);
@@ -130,7 +124,7 @@ describe('listSlice', () => {
 
   it('marks another error without data as failed', () => {
     const view = listSlice(
-      filters({ category_id: CAT }),
+      filters(category(CAT)),
       query({ isError: true, error: new ApiError(500, 'boom') })
     );
     expect(view?.unavailable).toBe(false);
@@ -167,7 +161,7 @@ describe('listSlice', () => {
 
   it('reads the category share of a row', () => {
     const view = listSlice(
-      filters({ category_id: CAT }),
+      filters(category(CAT)),
       query({ data: byCategory() })
     );
     expect(view?.rows?.categoryName).toBe('Food');
@@ -180,7 +174,7 @@ describe('listSlice', () => {
 
   it('trusts a current response of its kind whose id differs in case', () => {
     const view = listSlice(
-      filters({ category_id: CAT.toUpperCase() }),
+      filters(category(CAT.toUpperCase())),
       query({ data: byCategory(CAT) })
     );
     expect(view?.data).not.toBeNull();
@@ -189,7 +183,7 @@ describe('listSlice', () => {
 
   it('ignores a placeholder of another category', () => {
     const view = listSlice(
-      filters({ category_id: CAT }),
+      filters(category(CAT)),
       query({ data: byCategory('cat-2'), isPlaceholderData: true })
     );
     expect(view?.data).toBeNull();
@@ -205,7 +199,7 @@ describe('listSlice', () => {
 });
 
 describe('shownList', () => {
-  const CATEGORY = filters({ category_id: CAT });
+  const CATEGORY = filters(category(CAT));
   const slice = (q: UseQueryResult<ConfirmedBillsResponse>): SliceView => {
     const view = listSlice(CATEGORY, q);
     if (!view) throw new Error('expected a slice');
