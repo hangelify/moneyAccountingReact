@@ -16,6 +16,9 @@ import {
   typeRow,
 } from './manualTestKit';
 
+// A whole keyboard flow; under a full parallel run it can pass 5 s.
+const LONG_FLOW = { timeout: 15_000 };
+
 describe('ManualExpensesForm', () => {
   let mock: MockAdapter;
   let media: ReturnType<typeof mockMatchMedia>;
@@ -143,7 +146,7 @@ describe('ManualExpensesForm', () => {
     ).toBeInTheDocument();
   });
 
-  it('five rows typed and saved without the mouse', async () => {
+  it('five rows typed and saved without the mouse', LONG_FLOW, async () => {
     const props = makeProps();
     renderForm(props);
     await ready();

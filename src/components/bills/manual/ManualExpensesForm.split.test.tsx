@@ -56,6 +56,9 @@ async function pick(name: string): Promise<void> {
   await userEvent.keyboard('{Enter}');
 }
 
+// A whole keyboard flow; under a full parallel run it can pass 5 s.
+const LONG_FLOW = { timeout: 15_000 };
+
 describe('ManualExpensesForm split by groups', () => {
   let mock: MockAdapter;
   let media: ReturnType<typeof mockMatchMedia>;
@@ -100,60 +103,64 @@ describe('ManualExpensesForm split by groups', () => {
     expect(sentBody(mock).rows[0]).not.toHaveProperty('group_id');
   });
 
-  it('splits a row into three parts with the keyboard and saves them', async () => {
-    const props = makeProps();
-    renderForm(props);
-    await ready();
-    await userEvent.keyboard('100');
-    await userEvent.click(
-      screen.getByRole('button', { name: 'More fields, row 1' })
-    );
-    await userEvent.click(
-      screen.getByRole('button', { name: 'Split by groups' })
-    );
-    await waitFor(() => expect(partField(0, 0, 'category')).toHaveFocus());
-    expect(screen.getByText('Split into 2 parts')).toBeInTheDocument();
+  it(
+    'splits a row into three parts with the keyboard and saves them',
+    LONG_FLOW,
+    async () => {
+      const props = makeProps();
+      renderForm(props);
+      await ready();
+      await userEvent.keyboard('100');
+      await userEvent.click(
+        screen.getByRole('button', { name: 'More fields, row 1' })
+      );
+      await userEvent.click(
+        screen.getByRole('button', { name: 'Split by groups' })
+      );
+      await waitFor(() => expect(partField(0, 0, 'category')).toHaveFocus());
+      expect(screen.getByText('Split into 2 parts')).toBeInTheDocument();
 
-    await pick('Groceries');
-    await userEvent.tab();
-    await userEvent.keyboard('27');
-    await userEvent.tab();
-    await userEvent.keyboard('soap{Enter}');
-    await waitFor(() => expect(partField(0, 1, 'category')).toHaveFocus());
-    await pick('Pets');
-    await userEvent.tab();
-    await userEvent.keyboard('30');
-    await userEvent.tab();
-    await userEvent.keyboard('{Enter}');
-    await waitFor(() => expect(partField(0, 2, 'category')).toHaveFocus());
-    await pick('Dairy');
-    await userEvent.tab();
-    await userEvent.keyboard('43');
-    expect(
-      await screen.findByText(/Left to split: €0\.00/)
-    ).toBeInTheDocument();
-    // Errors from when a part was added go away once it's filled in.
-    await waitFor(() =>
+      await pick('Groceries');
+      await userEvent.tab();
+      await userEvent.keyboard('27');
+      await userEvent.tab();
+      await userEvent.keyboard('soap{Enter}');
+      await waitFor(() => expect(partField(0, 1, 'category')).toHaveFocus());
+      await pick('Pets');
+      await userEvent.tab();
+      await userEvent.keyboard('30');
+      await userEvent.tab();
+      await userEvent.keyboard('{Enter}');
+      await waitFor(() => expect(partField(0, 2, 'category')).toHaveFocus());
+      await pick('Dairy');
+      await userEvent.tab();
+      await userEvent.keyboard('43');
       expect(
-        screen.queryByText(/Pick a category|Enter an amount|don't add up/)
-      ).toBeNull()
-    );
-    expect(saveButton()).toBeEnabled();
-    await save();
+        await screen.findByText(/Left to split: €0\.00/)
+      ).toBeInTheDocument();
+      // Errors from when a part was added go away once it's filled in.
+      await waitFor(() =>
+        expect(
+          screen.queryByText(/Pick a category|Enter an amount|don't add up/)
+        ).toBeNull()
+      );
+      expect(saveButton()).toBeEnabled();
+      await save();
 
-    await waitFor(() => expect(props.onSaved).toHaveBeenCalled());
-    expect(sentBody(mock).rows).toEqual([
-      {
-        bill_date: expect.any(String) as string,
-        amount: 100,
-        parts: [
-          { group_id: 'g1', amount: 27, note: 'soap' },
-          { group_id: 'g2', amount: 30 },
-          { category_id: 'c1', amount: 43 },
-        ],
-      },
-    ]);
-  });
+      await waitFor(() => expect(props.onSaved).toHaveBeenCalled());
+      expect(sentBody(mock).rows).toEqual([
+        {
+          bill_date: expect.any(String) as string,
+          amount: 100,
+          parts: [
+            { group_id: 'g1', amount: 27, note: 'soap' },
+            { group_id: 'g2', amount: 30 },
+            { category_id: 'c1', amount: 43 },
+          ],
+        },
+      ]);
+    }
+  );
 
   it('blocks saving until the parts add up; the remainder goes to a part', async () => {
     seed([splitRow(100, [part(27), part(30, pets)])]);
