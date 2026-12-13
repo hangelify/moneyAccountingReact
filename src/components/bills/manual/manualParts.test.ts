@@ -103,9 +103,12 @@ describe('unbalancedCount', () => {
       unbalancedCount([
         split(100, [part(27), part(73)]),
         split(100, [part(27), part(30)]),
-        split(null, [part(1), part(2)]),
         { ...emptyRow(), amount: 5, category: groceries },
       ])
-    ).toBe(2);
+    ).toBe(1);
+  });
+
+  it('leaves out a split row without an amount: its amount error says why', () => {
+    expect(unbalancedCount([split(null, [part(1), part(2)])])).toBe(0);
   });
 });

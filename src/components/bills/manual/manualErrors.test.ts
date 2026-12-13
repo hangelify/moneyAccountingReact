@@ -88,4 +88,14 @@ describe('mapServerErrors', () => {
       form: [],
     });
   });
+
+  it("maps a row's group error to its target", () => {
+    const err = new ApiError(400, {
+      message: 'Some rows are invalid',
+      errors: [{ index: 0, field: 'group_id', message: 'Group not found' }],
+    });
+    expect(mapServerErrors(err).rows).toEqual([
+      { index: 0, field: 'category', message: 'Group not found' },
+    ]);
+  });
 });

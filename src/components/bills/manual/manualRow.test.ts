@@ -83,4 +83,17 @@ describe('isEmptyRow with parts', () => {
   it('a new row has no parts', () => {
     expect(emptyRow().parts).toEqual([]);
   });
+
+  it('is false for a row with only a group picked', () => {
+    expect(
+      isEmptyRow({
+        ...emptyRow(),
+        category: {
+          group: { id: 'g1', name: 'Groceries' },
+          category: null,
+          sub_category: null,
+        },
+      })
+    ).toBe(false);
+  });
 });

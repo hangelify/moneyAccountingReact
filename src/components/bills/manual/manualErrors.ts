@@ -20,6 +20,7 @@ const FIELDS: Record<string, ManualField> = {
   amount: 'amount',
   category_id: 'category',
   sub_category_id: 'category',
+  group_id: 'category',
   note: 'note',
   market_id: 'market',
   market_name: 'market',

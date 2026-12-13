@@ -57,9 +57,13 @@ export function giveRemainder(row: ManualRow, index: number): ManualRow {
   };
 }
 
-/** Split rows (among those to save) whose parts don't add up. */
+/**
+ * Split rows (among those to save) whose parts don't add up. A row without
+ * an amount isn't counted: saving says the amount is missing instead.
+ */
 export function unbalancedCount(rows: ManualRow[]): number {
-  return rowsToSave(rows).filter(
-    (row) => row.parts.length > 0 && remainderCents(row) !== 0
-  ).length;
+  return rowsToSave(rows).filter((row) => {
+    const left = remainderCents(row);
+    return row.parts.length > 0 && left !== null && left !== 0;
+  }).length;
 }

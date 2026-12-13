@@ -60,6 +60,7 @@ export function isEmptyRow(row: ManualRow): boolean {
   return (
     row.parts.length === 0 &&
     row.amount === null &&
+    !row.category.group &&
     !row.category.category &&
     !row.category.sub_category &&
     row.note.trim() === '' &&

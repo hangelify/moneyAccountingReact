@@ -216,10 +216,10 @@ describe('ManualExpensesForm split by groups', () => {
     renderForm();
     await waitFor(() => expect(partField(0, 0, 'amount')).toHaveValue('27'));
     expect(screen.queryByText(/Left to split|Split too much/)).toBeNull();
-    expect(saveButton()).toBeDisabled();
-    field(0, 'amount').focus();
-    await save();
+    expect(screen.queryByText(/doesn't add up/)).toBeNull();
+    await userEvent.click(saveButton());
     expect(await screen.findByText('Enter an amount')).toBeInTheDocument();
+    await waitFor(() => expect(field(0, 'amount')).toHaveFocus());
     expect(mock.history.post).toHaveLength(0);
   });
 
