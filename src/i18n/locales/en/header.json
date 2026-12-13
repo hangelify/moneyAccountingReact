@@ -5,7 +5,8 @@
     "dashboard": "Dashboard",
     "newBill": "New Bill",
     "bills": "Bills",
-    "confirmedBills": "Confirmed bills"
+    "confirmedBills": "Confirmed bills",
+    "quickEntry": "Quick entry"
   },
   "menu": {
     "openMenu": "Open menu",

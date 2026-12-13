@@ -11,7 +11,7 @@ describe('MobileNav', () => {
     render(
       <HouseholdTestProvider>
         <MemoryRouter>
-          <MobileNav onOpenNewBill={vi.fn()} />
+          <MobileNav onOpenNewBill={vi.fn()} onOpenQuickEntry={vi.fn()} />
         </MemoryRouter>
       </HouseholdTestProvider>
     );
@@ -19,5 +19,26 @@ describe('MobileNav', () => {
     expect(
       await screen.findByRole('link', { name: 'Budget: Personal' })
     ).toHaveAttribute('href', '/households');
+  });
+});
+
+describe('MobileNav quick entry', () => {
+  it('closes the menu and opens quick entry', async () => {
+    const onOpenQuickEntry = vi.fn();
+    render(
+      <HouseholdTestProvider>
+        <MemoryRouter>
+          <MobileNav
+            onOpenNewBill={vi.fn()}
+            onOpenQuickEntry={onOpenQuickEntry}
+          />
+        </MemoryRouter>
+      </HouseholdTestProvider>
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Open menu' }));
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Quick entry' })
+    );
+    expect(onOpenQuickEntry).toHaveBeenCalled();
   });
 });

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactElement } from 'react';
+import { cn } from '@/lib/utils';
 import { useMutation } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import { Loader2 } from 'lucide-react';
@@ -26,17 +27,24 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useHouseholds } from '@/contexts/HouseholdContext';
 import { toParsePhotoFailure } from '@/api/parsePhotoError';
 import { HouseholdSelect } from './HouseholdSelect';
+import { SegmentedTabs } from '@/components/ui/segmented-tabs';
+import { ManualExpensesForm } from './manual/ManualExpensesForm';
+
+export type NewBillTab = 'photo' | 'manual';
 
 // Module-level so they survive closing and reopening the modal. A rate limit
 // keeps counting down, and "not available" lasts until a page reload.
 let retryUntil: number | null = null;
 let scanDisabled = false;
 let batchDisabled = false;
+// The tab the modal opens on when the caller doesn't pick one.
+let lastTab: NewBillTab = 'photo';
 
 export function __resetNewBillModalState(): void {
   retryUntil = null;
   scanDisabled = false;
   batchDisabled = false;
+  lastTab = 'photo';
 }
 
 function secondsUntil(deadline: number | null): number {
@@ -55,11 +63,14 @@ interface SendVars {
 interface NewBillModalProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  /** The tab to open on; the last used one when omitted. */
+  initialTab?: NewBillTab | undefined;
 }
 
 export function NewBillModal({
   open,
   onOpenChange,
+  initialTab,
 }: NewBillModalProps): ReactElement {
   const { t } = useTranslation(['bills', 'common', 'errors', 'households']);
   const navigate = useNavigate();
@@ -75,6 +86,15 @@ export function NewBillModal({
   const setDraft = useBillDraftStore((s) => s.setDraft);
   const userId = useAuth().user?.id ?? null;
 
+  const [tab, setTab] = useState<NewBillTab>(() => initialTab ?? lastTab);
+  const [shownOpen, setShownOpen] = useState(open);
+  if (shownOpen !== open) {
+    setShownOpen(open);
+    if (open) setTab(initialTab ?? lastTab);
+  }
+  useEffect(() => {
+    lastTab = tab;
+  }, [tab]);
   const [photos, setPhotos] = useState<SelectedPhoto[]>([]);
   const [preparing, setPreparing] = useState(false);
   const [clientError, setClientError] = useState<string | null>(null);
@@ -375,7 +395,7 @@ export function NewBillModal({
     <>
       <Dialog open={open} onOpenChange={handleDialogOpenChange}>
         <DialogContent
-          className="relative"
+          className={cn('relative', tab === 'manual' && 'max-w-4xl')}
           onInteractOutside={(e) => {
             if (busy) e.preventDefault();
           }}
@@ -385,9 +405,15 @@ export function NewBillModal({
           hideCloseButton={busy}
         >
           <DialogHeader>
-            <DialogTitle>{t('bills:newBillModal.title')}</DialogTitle>
+            <DialogTitle>
+              {tab === 'manual'
+                ? t('bills:manual.title')
+                : t('bills:newBillModal.title')}
+            </DialogTitle>
             <DialogDescription>
-              {t('bills:newBillModal.description')}
+              {tab === 'manual'
+                ? t('bills:manual.description')
+                : t('bills:newBillModal.description')}
             </DialogDescription>
           </DialogHeader>
 
@@ -420,42 +446,86 @@ export function NewBillModal({
             </div>
           )}
 
-          <div className="space-y-2">
-            <BillPhotoDropzone
-              photos={photos}
-              multiple={!singleOnly}
-              clientError={clientError}
-              disabled={busy}
-              onAdd={handleAdd}
-              onRemove={handleRemove}
-            />
-            {serverError && (
-              <p className="text-sm font-medium text-destructive">
-                {serverError}
-              </p>
-            )}
-          </div>
+          <SegmentedTabs
+            aria-label={t('bills:newBillModal.tabs.label')}
+            idPrefix="new-bill"
+            value={tab}
+            onValueChange={setTab}
+            items={[
+              { value: 'photo', label: t('bills:newBillModal.tabs.photo') },
+              {
+                value: 'manual',
+                label: t('bills:newBillModal.tabs.manual'),
+                disabled: busy,
+              },
+            ]}
+          />
 
-          <DialogFooter>
-            <Button
-              type="button"
-              variant="outline"
-              onClick={attemptClose}
-              disabled={busy}
+          {tab === 'manual' && (
+            <div
+              role="tabpanel"
+              id="new-bill-panel"
+              aria-labelledby="new-bill-tab-manual"
             >
-              {t('common:actions.cancel')}
-            </Button>
-            <Button
-              type="button"
-              onClick={() => void handleSend()}
-              disabled={!canSend}
-            >
-              {busy && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-              {secondsLeft > 0
-                ? t('bills:newBillModal.retryIn', { seconds: secondsLeft })
-                : t('common:actions.send')}
-            </Button>
-          </DialogFooter>
+              {hid && userId && activeHousehold && (
+                <ManualExpensesForm
+                  key={hid}
+                  hid={hid}
+                  userId={userId}
+                  householdCurrency={activeHousehold.currency}
+                  onSaved={() => onOpenChange(false)}
+                  onSessionEnded={() => onOpenChange(false)}
+                  onForbidden={(err) => void handleForbidden(err)}
+                />
+              )}
+            </div>
+          )}
+
+          {tab === 'photo' && (
+            <>
+              <div
+                role="tabpanel"
+                id="new-bill-panel"
+                aria-labelledby="new-bill-tab-photo"
+                className="space-y-2"
+              >
+                <BillPhotoDropzone
+                  photos={photos}
+                  multiple={!singleOnly}
+                  clientError={clientError}
+                  disabled={busy}
+                  onAdd={handleAdd}
+                  onRemove={handleRemove}
+                />
+                {serverError && (
+                  <p className="text-sm font-medium text-destructive">
+                    {serverError}
+                  </p>
+                )}
+              </div>
+
+              <DialogFooter>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={attemptClose}
+                  disabled={busy}
+                >
+                  {t('common:actions.cancel')}
+                </Button>
+                <Button
+                  type="button"
+                  onClick={() => void handleSend()}
+                  disabled={!canSend}
+                >
+                  {busy && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                  {secondsLeft > 0
+                    ? t('bills:newBillModal.retryIn', { seconds: secondsLeft })
+                    : t('common:actions.send')}
+                </Button>
+              </DialogFooter>
+            </>
+          )}
 
           {busy && (
             <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 rounded-lg bg-background/70 backdrop-blur-sm">

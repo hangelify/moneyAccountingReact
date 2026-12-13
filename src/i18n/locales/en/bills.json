@@ -17,7 +17,12 @@
     "duplicate": "You already scanned this receipt. Continuing the existing draft.",
     "saveFailedFallback": "The receipt was read, but the draft could not be saved. Check it and save it manually.",
     "retryIn": "Try again in {{seconds}} s",
-    "cancelUpload": "Cancel"
+    "cancelUpload": "Cancel",
+    "tabs": {
+      "label": "How to add",
+      "photo": "Photo",
+      "manual": "Manual"
+    }
   },
   "validation": {
     "unsupportedFormat": "Unsupported format. Use JPEG, PNG, or WEBP.",
@@ -416,6 +421,8 @@
     },
     "retryLater": "Too many requests. Try again in {{seconds}} s.",
     "retryLaterSoon": "Too many requests. Try again shortly.",
-    "saveFailed": "Couldn't save the expenses"
+    "saveFailed": "Couldn't save the expenses",
+    "title": "Add expenses",
+    "description": "Type cash and small expenses; each row is saved as its own bill."
   }
 }
