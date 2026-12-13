@@ -1,3 +1,4 @@
+import { todayIso } from '@/lib/isoDate';
 import type {
   BillEditItem,
   BillEdits,
@@ -9,14 +10,6 @@ import type {
 
 const round2 = (x: number): number => Math.round(x * 100) / 100;
 const round3 = (x: number): number => Math.round(x * 1000) / 1000;
-
-/** Local-time `YYYY-MM-DD`. */
-export function todayIso(): string {
-  const d = new Date();
-  const mm = String(d.getMonth() + 1).padStart(2, '0');
-  const dd = String(d.getDate()).padStart(2, '0');
-  return `${d.getFullYear()}-${mm}-${dd}`;
-}
 
 // Callers check hasMissingAmounts first; an empty field is never sent as 0.
 export function requireAmount(value: number | null): number {

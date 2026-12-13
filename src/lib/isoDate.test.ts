@@ -1,6 +1,7 @@
-import { describe, it, expect } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   addDays,
+  todayIso,
   addMonths,
   addYears,
   diffDays,
@@ -39,5 +40,17 @@ describe('date arithmetic', () => {
   it('counts days from a to b', () => {
     expect(diffDays('2026-03-05', '2026-03-20')).toBe(15);
     expect(diffDays('2026-03-20', '2026-03-05')).toBe(-15);
+  });
+});
+
+describe('todayIso', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('returns the local YYYY-MM-DD', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 11, 13, 23, 30));
+    expect(todayIso()).toBe('2026-12-13');
   });
 });

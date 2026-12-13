@@ -69,3 +69,28 @@ describe('categoriesApi.list', () => {
     expect(result[0]!.name).toBe('Dairy');
   });
 });
+
+describe('categoriesApi.recent', () => {
+  let mock: MockAdapter;
+  beforeEach(() => {
+    mock = new MockAdapter(apiClient);
+  });
+  afterEach(() => {
+    mock.restore();
+  });
+
+  it('GETs /households/hh-1/categories/recent with limit=10', async () => {
+    const recent = [
+      {
+        category: { id: 'c1', name: 'Food' },
+        sub_category: null,
+        last_used_at: '2026-12-12',
+      },
+    ];
+    mock.onGet('/households/hh-1/categories/recent').reply((config) => {
+      expect(config.params).toEqual({ limit: 10 });
+      return [200, recent];
+    });
+    await expect(categoriesApi.recent('hh-1')).resolves.toEqual(recent);
+  });
+});

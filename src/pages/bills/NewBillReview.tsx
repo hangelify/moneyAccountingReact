@@ -19,8 +19,8 @@ import {
   buildCreatePayload,
   hasMissingAmounts,
   receiptFieldErrors,
-  todayIso,
 } from './buildConfirmPayload';
+import { todayIso } from '@/lib/isoDate';
 
 export function NewBillReview(): ReactElement | null {
   const { t } = useTranslation(['bills', 'common', 'errors', 'households']);

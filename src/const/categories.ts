@@ -4,4 +4,5 @@ export const SUB_CATEGORIES_ENDPOINTS = {
 
 export const CATEGORIES_ENDPOINTS = {
   LIST: '/categories',
+  RECENT: '/categories/recent',
 } as const;
