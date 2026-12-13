@@ -81,6 +81,9 @@ export function CategoryPicker({
   const { status, tree, refetch } = useCategoryTree();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
+  // Picking returns focus to the trigger at once: Radix does it a tick later,
+  // and a Tab pressed in between would be lost.
+  const [triggerEl, setTrigger] = useState<HTMLButtonElement | null>(null);
 
   const current = rowKey(value);
   const label = formatLineCategory(value);
@@ -102,6 +105,7 @@ export function CategoryPicker({
   };
 
   const pick = (next: CategoryValue): void => {
+    triggerEl?.focus();
     onChange(next);
     handleOpenChange(false);
   };
@@ -132,6 +136,7 @@ export function CategoryPicker({
   const trigger = (
     <PopoverTrigger asChild>
       <button
+        ref={setTrigger}
         type="button"
         id={id}
         role="combobox"

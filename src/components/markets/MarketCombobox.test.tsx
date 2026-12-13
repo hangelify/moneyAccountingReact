@@ -91,6 +91,24 @@ describe('MarketCombobox', () => {
     ).not.toBeInTheDocument();
   });
 
+  it('a Tab right after picking moves past the trigger', async () => {
+    const user = userEvent.setup({ delay: null });
+    render(
+      <>
+        <MarketCombobox value={null} onChange={vi.fn()} aria-label="Market" />
+        <button type="button">after</button>
+      </>,
+      { wrapper: Wrapper }
+    );
+    const trigger = screen.getByRole('combobox', { name: 'Market' });
+    await waitFor(() => expect(trigger).not.toBeDisabled());
+    trigger.focus();
+    await user.keyboard('{Enter}');
+    await screen.findByPlaceholderText('Search markets…');
+    await user.keyboard('{Enter}{Tab}');
+    expect(screen.getByRole('button', { name: 'after' })).toHaveFocus();
+  });
+
   it('typing on the focused trigger keeps every letter', async () => {
     render(
       <MarketCombobox value={null} onChange={vi.fn()} aria-label="Market" />,

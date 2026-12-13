@@ -319,6 +319,28 @@ describe('CategoryPicker recent and keyboard', () => {
     expect(screen.getByText('Snacks')).toBeInTheDocument();
   });
 
+  it('a Tab right after picking moves past the trigger', async () => {
+    const user = userEvent.setup({ delay: null });
+    render(
+      <>
+        <CategoryPicker
+          value={EMPTY}
+          onChange={vi.fn()}
+          aria-label="Category"
+        />
+        <button type="button">after</button>
+      </>,
+      { wrapper: Wrapper }
+    );
+    const trigger = screen.getByRole('combobox', { name: 'Category' });
+    await waitFor(() => expect(trigger).not.toBeDisabled());
+    trigger.focus();
+    await user.keyboard('sn');
+    await screen.findByPlaceholderText('Search categories…');
+    await user.keyboard('{Enter}{Tab}');
+    expect(screen.getByRole('button', { name: 'after' })).toHaveFocus();
+  });
+
   it('keeps the first typed letter when typing goes on', async () => {
     renderWithRecent();
     const trigger = screen.getByRole('combobox', { name: 'Category' });

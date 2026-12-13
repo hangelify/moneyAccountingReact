@@ -106,6 +106,9 @@ export function MarketCombobox({
   const { isPending } = useMarkets();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
+  // Picking returns focus to the trigger at once: Radix does it a tick later,
+  // and a Tab pressed in between would be lost.
+  const [triggerEl, setTrigger] = useState<HTMLButtonElement | null>(null);
 
   const typed = query.trim().slice(0, MAX_MANUAL_TEXT);
   const current = value ? (value.id ?? `new:${value.name}`) : NONE;
@@ -115,6 +118,7 @@ export function MarketCombobox({
     if (!next) setQuery('');
   };
   const pick = (next: MarketChoice | null): void => {
+    triggerEl?.focus();
     onChange(next);
     handleOpenChange(false);
   };
@@ -131,6 +135,7 @@ export function MarketCombobox({
     <Popover open={open} onOpenChange={handleOpenChange}>
       <PopoverTrigger asChild>
         <button
+          ref={setTrigger}
           type="button"
           id={id}
           role="combobox"
