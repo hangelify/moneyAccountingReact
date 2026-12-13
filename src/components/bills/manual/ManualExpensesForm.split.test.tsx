@@ -132,6 +132,13 @@ describe('ManualExpensesForm split by groups', () => {
     expect(
       await screen.findByText(/Left to split: €0\.00/)
     ).toBeInTheDocument();
+    // Errors from when a part was added go away once it's filled in.
+    await waitFor(() =>
+      expect(
+        screen.queryByText(/Pick a category|Enter an amount|don't add up/)
+      ).toBeNull()
+    );
+    expect(saveButton()).toBeEnabled();
     await save();
 
     await waitFor(() => expect(props.onSaved).toHaveBeenCalled());

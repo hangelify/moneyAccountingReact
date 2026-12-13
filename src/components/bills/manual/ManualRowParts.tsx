@@ -1,5 +1,5 @@
-import type { ReactElement } from 'react';
-import { useFieldArray, useFormContext } from 'react-hook-form';
+import { useEffect, type ReactElement } from 'react';
+import { useFieldArray, useFormContext, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { Plus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -39,6 +39,20 @@ function PartLine({
   );
 }
 
+// Adding a part checks the whole array, before the new part is filled in;
+// in onTouched mode its fields aren't checked again until they blur (a
+// picker never does). Re-check the parts with errors as their values change.
+function useRecheckParts(index: number): void {
+  const { control, getFieldState, trigger } = useFormContext<ManualForm>();
+  const parts = useWatch({ control, name: rowPath(index, 'parts') });
+  const amount = useWatch({ control, name: rowPath(index, 'amount') });
+  // Only on a change of the values: a server's error must stay until then.
+  useEffect(() => {
+    const path = rowPath(index, 'parts');
+    if (getFieldState(path).invalid) void trigger(path);
+  }, [parts, amount, index, getFieldState, trigger]);
+}
+
 /** A split row's parts, "Add part" and what is left to split. */
 export function ManualRowParts({
   index,
@@ -50,6 +64,7 @@ export function ManualRowParts({
   const { t } = useTranslation('bills');
   const { control, getValues, setValue } = useFormContext<ManualForm>();
   const parts = useFieldArray({ control, name: rowPath(index, 'parts') });
+  useRecheckParts(index);
   const count = parts.fields.length;
   const row = (): ManualForm['rows'][number] =>
     getValues(`rows.${String(index)}` as `rows.${number}`);
