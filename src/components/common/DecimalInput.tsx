@@ -19,8 +19,14 @@ export interface DecimalInputProps extends Omit<
   hint?: string | undefined;
 }
 
+// Never an exponent, which can't be typed or edited here.
 const format = (value: number | null): string =>
-  value === null ? '' : String(value);
+  value === null
+    ? ''
+    : value.toLocaleString('en-US', {
+        useGrouping: false,
+        maximumFractionDigits: 20,
+      });
 
 // A number field that keeps the text as typed, so it can be emptied and
 // hold `12.` or `12,5` mid-entry; a native number input reports both as
@@ -43,7 +49,9 @@ export const DecimalInput = forwardRef<HTMLInputElement, DecimalInputProps>(
     const messageId = useId();
     // A value set from outside (a loaded bill, a cleared unit) replaces the
     // text; the user's own typing parses back to the same value and stays.
-    if (parseDecimal(text) !== value) setText(format(value));
+    // The second check ends the loop for a value that doesn't parse back.
+    const shown = format(value);
+    if (parseDecimal(text) !== value && text !== shown) setText(shown);
     const error =
       value === null ? (missingMessage ?? errorMessage) : errorMessage;
     const message = error ?? hint;

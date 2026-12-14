@@ -46,6 +46,7 @@ export function BillItemRow({
       </TableCell>
       <TableCell>
         <DecimalInput
+          {...field('weight_kg')}
           aria-label={cols.weightKg}
           disabled={item.unit !== 'kg'}
           value={item.weight_kg}

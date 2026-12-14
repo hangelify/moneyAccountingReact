@@ -92,8 +92,26 @@ describe('billEditErrors', () => {
       'items.0.name',
       'lineName',
     ],
+    [
+      'a negative weight',
+      { items: [line({ unit: 'kg', weight_kg: -0.5 })] },
+      'items.0.weight_kg',
+      'weight',
+    ],
+    [
+      'a weight that rounds to 0',
+      { items: [line({ unit: 'kg', weight_kg: 0.0004 })] },
+      'items.0.weight_kg',
+      'weight',
+    ],
   ])('reports %s', (_, patch, field, code) => {
     expect(billEditErrors(edits(patch))).toEqual([{ field, code }]);
+  });
+
+  // It is left out of the request.
+  it('accepts a weight of 0', () => {
+    const items = [line({ unit: 'kg', weight_kg: 0 })];
+    expect(billEditErrors(edits({ items }))).toEqual([]);
   });
 
   it.each([0, -2])('accepts a line price of %d', (final_price) => {

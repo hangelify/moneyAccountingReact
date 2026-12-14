@@ -91,6 +91,7 @@ export function BillItemCard({
           <div className="space-y-1">
             <Label htmlFor={`item-${index}-weight`}>{cols.weightKg}</Label>
             <DecimalInput
+              {...field('weight_kg')}
               id={`item-${index}-weight`}
               value={item.weight_kg}
               onValueChange={(weight_kg) => onChange({ weight_kg })}

@@ -1,7 +1,7 @@
 import type { BillEditItem, BillEdits } from '@/types/bills';
 import { receiptFieldErrors } from './buildConfirmPayload';
 
-type LineField = 'name' | 'quantity' | 'final_price';
+type LineField = 'name' | 'quantity' | 'weight_kg' | 'final_price';
 
 export type BillField =
   | 'bill_date'
@@ -20,7 +20,8 @@ export type BillErrorCode =
   | 'time'
   | 'noItems'
   | 'lineName'
-  | 'quantity';
+  | 'quantity'
+  | 'weight';
 
 export interface BillEditError {
   field: BillField;
@@ -69,6 +70,10 @@ function lineErrors(item: BillEditItem, index: number): BillEditError[] {
   }
   if (item.quantity === null) {
     errors.push({ field: lineField(index, 'quantity'), code: 'quantity' });
+  }
+  // Zero is left out of the request; anything else is sent rounded.
+  if (item.weight_kg && Math.round(item.weight_kg * 1000) <= 0) {
+    errors.push({ field: lineField(index, 'weight_kg'), code: 'weight' });
   }
   // Zero is a part of a set, a negative price a discount line.
   if (item.final_price === null) {

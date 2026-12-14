@@ -142,6 +142,45 @@ describe('DecimalInput', () => {
     expect(onValueChange).toHaveBeenLastCalledWith(-3.5);
   });
 
+  it.each([
+    [1e-7, '0.0000001'],
+    [-1e-7, '-0.0000001'],
+    [1e21, '1000000000000000000000'],
+  ])('shows %d without an exponent', (initial, text) => {
+    render(<Controlled initial={initial} />);
+    expect(field()).toHaveValue(text);
+  });
+
+  it('survives a value it cannot write as a decimal', () => {
+    render(<Controlled initial={NaN} />);
+    expect(field()).toBeInTheDocument();
+  });
+
+  // A bill line is on the page twice, as a table row and as a phone card.
+  it('keeps a twin field in step while a tiny number is typed', async () => {
+    function Twins(): React.ReactElement {
+      const [value, setValue] = useState<number | null>(null);
+      return (
+        <>
+          <DecimalInput
+            aria-label="amount"
+            value={value}
+            onValueChange={setValue}
+          />
+          <DecimalInput
+            aria-label="twin"
+            value={value}
+            onValueChange={setValue}
+          />
+        </>
+      );
+    }
+    render(<Twins />);
+    await userEvent.type(field(), '0.0000001');
+    expect(field()).toHaveValue('0.0000001');
+    expect(screen.getByLabelText('twin')).toHaveValue('0.0000001');
+  });
+
   it('shows an error passed from outside', () => {
     render(<Controlled initial={0} errorMessage="Too low" hint="Check it" />);
     expect(field()).toHaveAttribute('aria-invalid', 'true');

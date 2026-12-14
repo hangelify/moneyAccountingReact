@@ -204,6 +204,28 @@ describe('BillDetailPage', () => {
     });
   });
 
+  it('explains a negative weight on a discount line', async () => {
+    const [milk, apples] = draftBill.items;
+    mock.onGet(DETAIL).reply(200, {
+      ...draftBill,
+      items: [milk, { ...apples, amount: -2.8, product_weight: -0.5 }],
+    });
+    renderAt('/bills/drafts/d1');
+    await userEvent.click(
+      await screen.findByRole('button', { name: /^confirm$/i })
+    );
+    // The table row and the phone card.
+    const weights = screen.getAllByDisplayValue('-0.5');
+    expect(weights).toHaveLength(2);
+    for (const weight of weights) {
+      expect(weight).toHaveAccessibleDescription(
+        'The weight must be more than 0'
+      );
+    }
+    expect(weights).toContain(document.activeElement);
+    expect(mock.history.post).toHaveLength(0);
+  });
+
   it('shows an error until its field is fixed, then confirms', async () => {
     mock.onGet(DETAIL).reply(200, draftBill);
     mock.onPost(CONFIRM).reply(200, { ...draftBill, status: 'confirmed' });
