@@ -6,6 +6,7 @@ import { useCategoryTree } from '@/hooks/useCategoryTree';
 import { useCategoryGroupsQuery } from '@/hooks/useCategoryGroups';
 import { buildGroupedTree } from '@/hooks/categoryTree';
 import { formatTarget } from '@/lib/lineCategory';
+import { cn } from '@/lib/utils';
 import { focusSearchAtEnd } from '@/lib/comboboxKeys';
 import { useCombobox } from '@/hooks/useCombobox';
 import { OverflowTooltip } from '@/components/common/OverflowTooltip';
@@ -38,6 +39,8 @@ interface CategoryPickerProps {
   recent?: RecentCategory[] | undefined;
   // List the budget's groups (pickable) above their categories.
   withGroups?: boolean;
+  // Below 768px show a long name in full, on more lines, instead of cutting it.
+  wrapOnPhone?: boolean;
 }
 
 /**
@@ -57,6 +60,7 @@ export function CategoryPicker({
   emptyLabel,
   recent,
   withGroups = false,
+  wrapOnPhone = false,
 }: CategoryPickerProps): ReactElement {
   const { t } = useTranslation('bills');
   const { status, tree, refetch } = useCategoryTree();
@@ -98,9 +102,16 @@ export function CategoryPicker({
         aria-expanded={open}
         onKeyDown={openFromKey}
         disabled={disabled === true || status === 'pending'}
-        className="flex h-9 w-full items-center justify-between gap-2 rounded-md border border-input bg-transparent px-2 py-1 text-left text-sm disabled:cursor-not-allowed disabled:opacity-60"
+        className={cn(
+          'flex w-full items-center justify-between gap-2 rounded-md border border-input bg-transparent px-2 py-1 text-left text-sm disabled:cursor-not-allowed disabled:opacity-60',
+          wrapOnPhone ? 'min-h-9 md:h-9' : 'h-9'
+        )}
       >
-        <span className="truncate">
+        <span
+          className={
+            wrapOnPhone ? 'min-w-0 break-words md:truncate' : 'truncate'
+          }
+        >
           {status === 'pending' && !label
             ? t('review.items.categoryLoading')
             : (label ?? emptyLabel ?? t('review.items.categoryPlaceholder'))}

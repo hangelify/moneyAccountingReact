@@ -1,14 +1,14 @@
 import type { ReactElement, ReactNode } from 'react';
-import { Controller, useFormContext } from 'react-hook-form';
+import { useFormContext } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { CategoryPicker } from '@/components/categories/CategoryPicker';
 import type { RecentCategory } from '@/types/categories';
 import { partError, partFieldId, partPath } from './manualFocus';
 import type { ManualForm, ManualPartField } from './manualRow';
 import { ManualAmountInput } from './ManualAmountInput';
 import { ManualNoteInput } from './ManualNoteInput';
+import { ManualTargetPicker } from './ManualTargetPicker';
 
 /** What every part needs from its row. */
 export interface PartActions {
@@ -87,23 +87,14 @@ function usePartInputs(
   part: number,
   actions: PartActions
 ): Pick<PartFields, 'category' | 'amount' | 'note'> {
-  const { control } = useFormContext<ManualForm>();
   const { base, shell } = usePartShell(index, part, actions.locked);
   return {
     category: shell(
       'category',
-      <Controller
-        control={control}
+      <ManualTargetPicker
         name={partPath(index, part, 'category')}
-        render={({ field }) => (
-          <CategoryPicker
-            {...base('category')}
-            withGroups
-            value={field.value}
-            onChange={field.onChange}
-            recent={actions.recent}
-          />
-        )}
+        pickerProps={base('category')}
+        recent={actions.recent}
       />
     ),
     amount: shell(
