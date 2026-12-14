@@ -1,47 +1,27 @@
 import type { ReactElement } from 'react';
-import { AlertTriangle, Info, Trash2 } from 'lucide-react';
-import { useTranslation } from 'react-i18next';
+import { AlertTriangle, Trash2 } from 'lucide-react';
 import { DecimalInput } from '@/components/common/DecimalInput';
 import { TableCell, TableRow } from '@/components/ui/table';
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from '@/components/ui/tooltip';
-import type { BillEditItem } from '@/types/bills';
-import { lineField, type BillEditError } from '../billEditErrors';
+import { CategoryReasoning } from './CategoryReasoning';
 import { FieldInput } from './FieldInput';
 import { LinePriceInput } from './LinePriceInput';
 import { UnitSelect } from './UnitSelect';
-import { useBillFields } from './useBillFields';
+import { useBillItem, type BillItemProps } from './useBillItem';
 import { LineCategoryField } from './LineCategoryField';
-
-interface BillItemRowProps {
-  item: BillEditItem;
-  index: number;
-  onChange: (patch: Partial<BillEditItem>) => void;
-  onDelete?: () => void;
-  errors?: BillEditError[];
-}
 
 export function BillItemRow({
   item,
   index,
   onChange,
   onDelete,
-  errors = [],
-}: BillItemRowProps): ReactElement {
-  const { t } = useTranslation('bills');
-  const field = useBillFields(errors);
-  const cols = t('review.items.columns', { returnObjects: true }) as Record<
-    string,
-    string
-  >;
+  errors,
+}: BillItemProps): ReactElement {
+  const { t, cols, field } = useBillItem(index, errors);
   return (
     <TableRow>
       <TableCell>
         <FieldInput
-          {...field(lineField(index, 'name'))}
+          {...field('name')}
           overflowText={item.name}
           data-row-name={index}
           value={item.name}
@@ -50,7 +30,7 @@ export function BillItemRow({
       </TableCell>
       <TableCell>
         <DecimalInput
-          {...field(lineField(index, 'quantity'))}
+          {...field('quantity')}
           aria-label={cols.quantity}
           value={item.quantity}
           onValueChange={(quantity) => onChange({ quantity })}
@@ -82,7 +62,7 @@ export function BillItemRow({
       </TableCell>
       <TableCell>
         <LinePriceInput
-          {...field(lineField(index, 'final_price'))}
+          {...field('final_price')}
           aria-label={cols.finalPrice}
           data-testid={`item-final-price-${index}`}
           value={item.final_price}
@@ -106,20 +86,7 @@ export function BillItemRow({
               onChange={onChange}
             />
           </div>
-          {item.category_reasoning && (
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <button
-                  type="button"
-                  className="text-muted-foreground"
-                  aria-label={t('review.items.categoryReasoningHeading')}
-                >
-                  <Info className="h-4 w-4" />
-                </button>
-              </TooltipTrigger>
-              <TooltipContent>{item.category_reasoning}</TooltipContent>
-            </Tooltip>
-          )}
+          <CategoryReasoning text={item.category_reasoning} />
         </div>
       </TableCell>
       {onDelete && (

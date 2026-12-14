@@ -409,11 +409,18 @@ describe('BillDetailDrawer', () => {
       expect(postedBody()).not.toHaveProperty('market_id');
     });
 
-    it('disables Confirm while the edited form is invalid', async () => {
+    it('Confirm says what is wrong with the edited form', async () => {
       mock.onGet(DETAIL).reply(200, draftBill);
       renderAt('/bills/drafts/d1');
-      await userEvent.clear(await screen.findByLabelText('Total amount'));
-      expect(confirmButton()).toBeDisabled();
+      const total = await screen.findByLabelText('Total amount');
+      await userEvent.clear(total);
+      await userEvent.type(total, '0');
+      await userEvent.click(confirmButton());
+      expect(total).toHaveAccessibleDescription(
+        'The total must be more than 0'
+      );
+      expect(total).toHaveFocus();
+      expect(mock.history.post).toHaveLength(0);
     });
 
     it('disables Confirm while the request runs', async () => {
@@ -755,13 +762,20 @@ describe('BillDetailDrawer failed bill', () => {
     );
   });
 
-  it('Confirm is disabled until a line with a name and price is added', async () => {
+  it('Confirm asks for a total and a line until both are there', async () => {
     mock.onGet(DETAIL).reply(200, failedBill);
     renderAt('/bills/drafts/d1');
     await screen.findByLabelText('Market name');
-    expect(confirmButton()).toBeDisabled();
+    await userEvent.click(confirmButton());
+    expect(
+      screen.getByText('The total must be more than 0')
+    ).toBeInTheDocument();
+    expect(screen.getByText('Add at least one item')).toBeInTheDocument();
+    expect(screen.getByLabelText('Total amount')).toHaveFocus();
+    expect(mock.history.post).toHaveLength(0);
     await addBread();
-    await waitFor(() => expect(confirmButton()).toBeEnabled());
+    expect(screen.queryByText('Add at least one item')).toBeNull();
+    expect(document.querySelector('[aria-invalid="true"]')).toBeNull();
   });
 
   it('adding a line and confirming posts raw_name, product_count and amount', async () => {

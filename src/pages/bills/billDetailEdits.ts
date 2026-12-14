@@ -7,8 +7,6 @@ import type {
 } from '@/types/bills';
 import {
   buildConfirmPayload,
-  hasMissingAmounts,
-  receiptFieldErrors,
   requireAmount,
   toConfirmItem,
 } from './buildConfirmPayload';
@@ -53,27 +51,6 @@ export function billToEdits(bill: BillDetailResponseDto): BillEdits {
   };
 }
 
-/** Whether the edits satisfy the confirm and update endpoints. */
-export function isEditsValid(edits: BillEdits): boolean {
-  return (
-    /^\d{4}-\d{2}-\d{2}$/.test(edits.bill_date) &&
-    !hasMissingAmounts(edits) &&
-    (edits.total_amount ?? 0) > 0 &&
-    edits.items.length > 0 &&
-    edits.items.every((item) => (item.final_price ?? 0) > 0) &&
-    // The server needs a name, a category or a manual group to create a line.
-    edits.items.every(
-      (item) =>
-        Boolean(item.id) ||
-        item.name.trim() !== '' ||
-        item.sub_category !== null ||
-        item.category !== null ||
-        item.group?.manual === true
-    ) &&
-    receiptFieldErrors(edits).length === 0
-  );
-}
-
 function marketFields(
   bill: BillDetailResponseDto,
   name: string
@@ -108,7 +85,7 @@ export function buildDetailConfirmPayload(
  * compared as sent so 2.490 vs 2.49 is no change. Lines go as the full list
  * when any of them changed, was added or was removed. A cleared market or
  * receipt field is left out: the endpoint cannot clear them. Throws on an
- * empty amount, so callers check isEditsValid first.
+ * empty amount, so callers check billEditErrors first.
  */
 export function buildDetailUpdatePayload(
   bill: BillDetailResponseDto,
@@ -137,4 +114,18 @@ export function buildDetailUpdatePayload(
     body.items = items;
   }
   return body;
+}
+
+/**
+ * Whether there is anything to save. Edits with errors have no update body
+ * (null), so they are compared with the loaded bill themselves.
+ */
+export function hasDetailChanges(
+  bill: BillDetailResponseDto | undefined,
+  edits: BillEdits | null,
+  body: UpdateBillRequest | null
+): boolean {
+  if (body) return Object.keys(body).length > 0;
+  if (!bill || !edits) return false;
+  return JSON.stringify(edits) !== JSON.stringify(billToEdits(bill));
 }

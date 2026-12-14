@@ -1,43 +1,23 @@
 import type { ReactElement } from 'react';
-import { AlertTriangle, Info, Trash2 } from 'lucide-react';
-import { useTranslation } from 'react-i18next';
+import { AlertTriangle, Trash2 } from 'lucide-react';
 import { DecimalInput } from '@/components/common/DecimalInput';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from '@/components/ui/tooltip';
-import type { BillEditItem } from '@/types/bills';
-import { lineField, type BillEditError } from '../billEditErrors';
+import { CategoryReasoning } from './CategoryReasoning';
 import { FieldInput } from './FieldInput';
 import { LinePriceInput } from './LinePriceInput';
 import { UnitSelect } from './UnitSelect';
-import { useBillFields } from './useBillFields';
+import { useBillItem, type BillItemProps } from './useBillItem';
 import { LineCategoryField } from './LineCategoryField';
-
-interface BillItemCardProps {
-  item: BillEditItem;
-  index: number;
-  onChange: (patch: Partial<BillEditItem>) => void;
-  onDelete?: () => void;
-  errors?: BillEditError[];
-}
 
 export function BillItemCard({
   item,
   index,
   onChange,
   onDelete,
-  errors = [],
-}: BillItemCardProps): ReactElement {
-  const { t } = useTranslation('bills');
-  const field = useBillFields(errors);
-  const cols = t('review.items.columns', { returnObjects: true }) as Record<
-    string,
-    string
-  >;
+  errors,
+}: BillItemProps): ReactElement {
+  const { t, cols, field } = useBillItem(index, errors);
 
   return (
     <div className="relative rounded-md border p-3 space-y-2">
@@ -54,7 +34,7 @@ export function BillItemCard({
       <div className="space-y-1">
         <Label htmlFor={`item-${index}-name`}>{cols.name}</Label>
         <FieldInput
-          {...field(lineField(index, 'name'))}
+          {...field('name')}
           id={`item-${index}-name`}
           data-row-name={index}
           value={item.name}
@@ -65,7 +45,7 @@ export function BillItemCard({
         <div className="space-y-1">
           <Label htmlFor={`item-${index}-qty`}>{cols.quantity}</Label>
           <DecimalInput
-            {...field(lineField(index, 'quantity'))}
+            {...field('quantity')}
             id={`item-${index}-qty`}
             value={item.quantity}
             onValueChange={(quantity) => onChange({ quantity })}
@@ -86,7 +66,7 @@ export function BillItemCard({
         <div className="flex items-start gap-2">
           <div className="min-w-0 flex-1">
             <LinePriceInput
-              {...field(lineField(index, 'final_price'))}
+              {...field('final_price')}
               id={`item-${index}-price`}
               data-testid={`item-final-price-${index}`}
               value={item.final_price}
@@ -143,20 +123,7 @@ export function BillItemCard({
             onChange={onChange}
           />
         </div>
-        {item.category_reasoning && (
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <button
-                type="button"
-                className="mt-7 text-muted-foreground"
-                aria-label={t('review.items.categoryReasoningHeading')}
-              >
-                <Info className="h-4 w-4" />
-              </button>
-            </TooltipTrigger>
-            <TooltipContent>{item.category_reasoning}</TooltipContent>
-          </Tooltip>
-        )}
+        <CategoryReasoning text={item.category_reasoning} className="mt-7" />
       </div>
     </div>
   );

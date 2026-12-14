@@ -28,6 +28,7 @@ export function BillDetailDrawer(): ReactElement | null {
     edits,
     setEdits,
     isEdited,
+    shownErrors,
     isFailed,
     toggleEdit,
     confirm,
@@ -105,7 +106,12 @@ export function BillDetailDrawer(): ReactElement | null {
         {bill && !isFailed && (
           <BillDuplicateSection bill={bill} actions={actions} />
         )}
-        <BillDetailContent id={id} edits={edits} onEditsChange={setEdits} />
+        <BillDetailContent
+          id={id}
+          edits={edits}
+          onEditsChange={setEdits}
+          errors={shownErrors}
+        />
         {bill && (
           <div className="mt-auto flex flex-col gap-2">
             {moveVisible && (

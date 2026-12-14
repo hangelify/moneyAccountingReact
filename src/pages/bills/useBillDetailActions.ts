@@ -28,8 +28,10 @@ import {
   billToEdits,
   buildDetailConfirmPayload,
   buildDetailUpdatePayload,
-  isEditsValid,
+  hasDetailChanges,
 } from './billDetailEdits';
+import type { BillEditError } from './billEditErrors';
+import { useShownBillErrors } from './useShownBillErrors';
 
 export interface BillDetailActions {
   bill: BillDetailResponseDto | undefined;
@@ -40,6 +42,8 @@ export interface BillDetailActions {
   // Whether the form holds changes of the user's; a draft resets to the
   // loaded values only then.
   isEdited: boolean;
+  // What stopped the last Confirm or Save; a fixed field drops out.
+  shownErrors: BillEditError[];
   // A receipt that could not be read: a draft with no lines and an error.
   isFailed: boolean;
   // Confirmed bill: Edit / Cancel. Draft: Reset.
@@ -102,6 +106,11 @@ export function useBillDetailActions(
     : bill && isDraft
       ? billToEdits(bill)
       : null;
+  const formErrors = useShownBillErrors(id, edits);
+  const closeEdit = (): void => {
+    setEdit(null);
+    formErrors.reset();
+  };
   // Keyed by bill id too, so a link never carries over to another draft.
   const [pending, setPending] = useState<{
     id: string;
@@ -142,7 +151,7 @@ export function useBillDetailActions(
         queryKey: ['households', hid, 'markets'],
       });
       void queryClient.invalidateQueries({ queryKey: batchesPrefix(hid) });
-      setEdit(null);
+      closeEdit();
       setPending(null);
       toast({ title: t('confirmed.detail.confirmed') });
     },
@@ -152,7 +161,7 @@ export function useBillDetailActions(
       const status = err instanceof ApiError ? err.status : undefined;
       if (status === 409) {
         // Confirmed elsewhere: show the saved bill rather than an error.
-        setEdit(null);
+        closeEdit();
         void queryClient.invalidateQueries({
           queryKey: ['households', hid, 'bill', id],
         });
@@ -210,7 +219,7 @@ export function useBillDetailActions(
       void queryClient.invalidateQueries({
         queryKey: ['households', hid, 'markets'],
       });
-      setEdit(null);
+      closeEdit();
       toast({ title: t('confirmed.detail.saved') });
     },
     onError: (err) => {
@@ -282,9 +291,10 @@ export function useBillDetailActions(
 
   // Built only from valid edits: an emptied amount has nothing to send.
   const updateBody =
-    bill && edits && isEditsValid(edits)
+    bill && edits && formErrors.errors.length === 0
       ? buildDetailUpdatePayload(bill, edits)
       : null;
+  const hasChanges = hasDetailChanges(bill, edits, updateBody);
 
   const setEdits = (next: BillEdits): void => {
     if (id) setEdit({ id, edits: next });
@@ -292,7 +302,7 @@ export function useBillDetailActions(
 
   const toggleEdit = (): void => {
     if (!id || !bill) return;
-    if (isDraft || edits) setEdit(null);
+    if (isDraft || edits) closeEdit();
     else setEdit({ id, edits: billToEdits(bill) });
   };
 
@@ -331,18 +341,14 @@ export function useBillDetailActions(
     hid !== null &&
     !confirmMutation.isPending &&
     !saveMutation.isPending &&
-    !removeMutation.isPending &&
-    (edits === null || isEditsValid(edits));
+    !removeMutation.isPending;
 
   const canSave =
     hid !== null &&
     !confirmMutation.isPending &&
     !saveMutation.isPending &&
     !removeMutation.isPending &&
-    edits !== null &&
-    isEditsValid(edits) &&
-    updateBody !== null &&
-    Object.keys(updateBody).length > 0;
+    hasChanges;
 
   const canRemove =
     hid !== null &&
@@ -363,13 +369,16 @@ export function useBillDetailActions(
     edits,
     setEdits,
     isEdited,
+    shownErrors: formErrors.shown,
     isFailed,
     toggleEdit,
-    confirm: () => confirmMutation.mutate(),
+    confirm: () => {
+      if (formErrors.check()) confirmMutation.mutate();
+    },
     isConfirming: confirmMutation.isPending,
     canConfirm,
     save: () => {
-      if (updateBody) saveMutation.mutate(updateBody);
+      if (formErrors.check() && updateBody) saveMutation.mutate(updateBody);
     },
     isSaving: saveMutation.isPending,
     canSave,

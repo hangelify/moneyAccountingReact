@@ -5,7 +5,6 @@ import {
   billToEdits,
   buildDetailConfirmPayload,
   buildDetailUpdatePayload,
-  isEditsValid,
 } from './billDetailEdits';
 
 function makeBill(
@@ -148,110 +147,6 @@ describe('billToEdits', () => {
     ).toBe('N-1');
     expect(billToEdits(makeBill({ market: null })).market_name).toBe('');
     expect(billToEdits(makeBill({ currency: null })).currency).toBe('');
-  });
-});
-
-describe('isEditsValid', () => {
-  it('accepts the loaded bill', () => {
-    expect(isEditsValid(billToEdits(makeBill()))).toBe(true);
-  });
-
-  it.each<[string, Partial<BillEdits>]>([
-    ['no items', { items: [] }],
-    ['a zero total', { total_amount: 0 }],
-    ['an empty total', { total_amount: null }],
-    ['no date', { bill_date: '' }],
-    ['a bad purchase time', { purchase_time: '25:00' }],
-  ])('rejects %s', (_, patch) => {
-    expect(isEditsValid(edited(patch))).toBe(false);
-  });
-
-  it('rejects a new line with neither a name nor a category', () => {
-    const edits = billToEdits(makeBill());
-    edits.items = [
-      ...edits.items,
-      {
-        name: '  ',
-        quantity: 1,
-        unit: 'piece',
-        weight_kg: null,
-        price_per_kg: null,
-        final_price: 1.5,
-        sub_category: null,
-        category: null,
-        group: null,
-        category_confidence: 1,
-      },
-    ];
-    expect(isEditsValid(edits)).toBe(false);
-    edits.items[2] = { ...edits.items[2]!, name: 'BREAD' };
-    expect(isEditsValid(edits)).toBe(true);
-  });
-
-  it('accepts a new line with only a group', () => {
-    const edits = billToEdits(makeBill());
-    const line = {
-      name: '',
-      quantity: 1,
-      unit: 'piece' as const,
-      weight_kg: null,
-      price_per_kg: null,
-      final_price: 1.5,
-      sub_category: null,
-      category: null,
-      group: { id: 'g2', name: 'Pets', manual: true },
-      category_confidence: 1,
-    };
-    expect(isEditsValid({ ...edits, items: [...edits.items, line] })).toBe(
-      true
-    );
-    expect(
-      isEditsValid({
-        ...edits,
-        items: [...edits.items, { ...line, group: null }],
-      })
-    ).toBe(false);
-    // Only a manual group reaches the server, so a non-manual one is no help.
-    expect(
-      isEditsValid({
-        ...edits,
-        items: [
-          ...edits.items,
-          { ...line, group: { id: 'g1', name: 'Food', manual: false } },
-        ],
-      })
-    ).toBe(false);
-  });
-
-  it('accepts a new line with only a category', () => {
-    const edits = billToEdits(makeBill());
-    edits.items = [
-      ...edits.items,
-      {
-        name: '',
-        quantity: 1,
-        unit: 'piece',
-        weight_kg: null,
-        price_per_kg: null,
-        final_price: 1.5,
-        sub_category: null,
-        category: { id: 'c1', name: 'Dairy' },
-        group: null,
-        category_confidence: 1,
-      },
-    ];
-    expect(isEditsValid(edits)).toBe(true);
-  });
-
-  it('rejects a line with a non-positive price, like a fresh empty row', () => {
-    expect(isEditsValid(withItemPrice(1, 0))).toBe(false);
-  });
-
-  it('rejects a line with an empty price or quantity', () => {
-    expect(isEditsValid(withItemPrice(1, null))).toBe(false);
-    const edits = billToEdits(makeBill());
-    edits.items[0] = { ...edits.items[0]!, quantity: null };
-    expect(isEditsValid(edits)).toBe(false);
   });
 });
 

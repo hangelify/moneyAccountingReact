@@ -28,6 +28,7 @@ export function BillDetailPage(): ReactElement | null {
     edits,
     setEdits,
     isEdited,
+    shownErrors,
     isFailed,
     toggleEdit,
     confirm,
@@ -94,7 +95,11 @@ export function BillDetailPage(): ReactElement | null {
           {edits ? (
             <div className="flex flex-col gap-4">
               <BillDescription bill={q.data} />
-              <BillEditForm edits={edits} onChange={setEdits} />
+              <BillEditForm
+                edits={edits}
+                onChange={setEdits}
+                errors={shownErrors}
+              />
             </div>
           ) : (
             <BillDetailTable bill={q.data} />

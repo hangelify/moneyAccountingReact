@@ -165,14 +165,92 @@ describe('BillDetailPage', () => {
     ]);
   });
 
-  it('disables Confirm and Save when every item was removed', async () => {
+  it('asks for an item when every one was removed', async () => {
     mock.onGet(DETAIL).reply(200, draftBill);
     renderAt('/bills/drafts/d1');
     await screen.findByLabelText('Market name');
     await deleteItem(0);
     await deleteItem(0);
-    expect(confirmButton()).toBeDisabled();
-    expect(screen.getByRole('button', { name: /^save$/i })).toBeDisabled();
+    expect(screen.queryByText('Add at least one item')).toBeNull();
+    for (const name of [/^confirm$/i, /^save$/i]) {
+      await userEvent.click(screen.getByRole('button', { name }));
+      expect(screen.getByText('Add at least one item')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /add item/i })).toHaveFocus();
+    }
+    expect(mock.history.post).toHaveLength(0);
+    expect(mock.history.put).toHaveLength(0);
+  });
+
+  it.each([
+    [7.2, 0],
+    [10, -2.8],
+  ])('confirms a draft with lines %d and %d', async (first, second) => {
+    const [milk, apples] = draftBill.items;
+    mock.onGet(DETAIL).reply(200, {
+      ...draftBill,
+      items: [
+        { ...milk, amount: first },
+        { ...apples, amount: second, product_weight: null },
+      ],
+    });
+    mock.onPost(CONFIRM).reply(200, { ...draftBill, status: 'confirmed' });
+    renderAt('/bills/drafts/d1');
+    await userEvent.click(
+      await screen.findByRole('button', { name: /^confirm$/i })
+    );
+    await waitFor(() => expect(mock.history.post).toHaveLength(1));
+    expect(postedBody()).toMatchObject({
+      items: [{ amount: first }, { amount: second }],
+    });
+  });
+
+  it('shows an error until its field is fixed, then confirms', async () => {
+    mock.onGet(DETAIL).reply(200, draftBill);
+    mock.onPost(CONFIRM).reply(200, { ...draftBill, status: 'confirmed' });
+    renderAt('/bills/drafts/d1');
+    const total = await screen.findByLabelText('Total amount');
+    await userEvent.clear(total);
+    await userEvent.type(total, '0');
+    expect(total).not.toHaveAttribute('aria-invalid');
+    await userEvent.click(confirmButton());
+    expect(total).toHaveAccessibleDescription('The total must be more than 0');
+    expect(total).toHaveFocus();
+    expect(mock.history.post).toHaveLength(0);
+    await userEvent.clear(total);
+    await userEvent.type(total, '5');
+    expect(total).not.toHaveAttribute('aria-invalid');
+    await userEvent.click(confirmButton());
+    await waitFor(() => expect(mock.history.post).toHaveLength(1));
+  });
+
+  it('keeps an error on its line when one above is removed', async () => {
+    mock.onGet(DETAIL).reply(200, draftBill);
+    renderAt('/bills/drafts/d1');
+    await screen.findByLabelText('Market name');
+    const add = screen.getByRole('button', { name: /add item/i });
+    await userEvent.click(add);
+    await userEvent.type(priceInput(2), '1');
+    await userEvent.click(confirmButton());
+    const name = (index: number): HTMLElement | null =>
+      document.querySelector(`[data-row-name="${String(index)}"]`);
+    expect(name(2)).toHaveFocus();
+    await deleteItem(0);
+    expect(name(1)).toHaveAccessibleDescription(
+      'Enter a name or pick a category'
+    );
+    expect(name(0)).not.toHaveAttribute('aria-invalid');
+  });
+
+  it('Reset hides the errors', async () => {
+    mock.onGet(DETAIL).reply(200, draftBill);
+    renderAt('/bills/drafts/d1');
+    const date = await screen.findByLabelText('Date');
+    await userEvent.clear(date);
+    await userEvent.click(confirmButton());
+    expect(screen.getByText('Enter a date')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: /^reset$/i }));
+    await userEvent.clear(screen.getByLabelText('Date'));
+    expect(screen.queryByText('Enter a date')).toBeNull();
   });
 
   it('warns on a saved bill whose items do not match its total', async () => {
@@ -527,6 +605,26 @@ describe('BillDetailPage duplicates', () => {
     );
   });
 
+  it('errors of one draft do not show on another', async () => {
+    const noTotal = { ...draftBill, total_amount: 0 };
+    mock.onGet(DETAIL).reply(200, noTotal);
+    mock
+      .onGet('/households/hh-1/bills/d2')
+      .reply(200, { ...noTotal, id: 'd2', market: null });
+    renderWithNav('/bills/drafts/d1');
+    await userEvent.click(
+      await screen.findByRole('button', { name: /^confirm$/i })
+    );
+    expect(
+      screen.getByText('The total must be more than 0')
+    ).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('link', { name: 'go d2' }));
+    await waitFor(() =>
+      expect(screen.getByLabelText('Market name')).toHaveValue('')
+    );
+    expect(screen.queryByText('The total must be more than 0')).toBeNull();
+  });
+
   it('receipt fields show when set', async () => {
     mock.onGet(C1).reply(200, {
       ...confirmedBill,
@@ -643,6 +741,24 @@ describe('BillDetailPage save', () => {
     mock.onGet(DETAIL).reply(200, confirmed);
     renderAt('/bills/confirmed/d1');
     await userEvent.click(await screen.findByRole('button', { name: /edit/i }));
+    expect(saveButton()).toBeDisabled();
+  });
+
+  it('Save says what is wrong instead of sending', async () => {
+    mock.onGet(DETAIL).reply(200, confirmed);
+    renderAt('/bills/confirmed/d1');
+    await userEvent.click(await screen.findByRole('button', { name: /edit/i }));
+    await userEvent.clear(priceInput(1));
+    await userEvent.click(saveButton());
+    expect(priceInput(1)).toHaveFocus();
+    expect(priceInput(1)).toHaveAccessibleDescription('Enter an amount');
+    expect(mock.history.put).toHaveLength(0);
+  });
+
+  it('keeps Save disabled on an untouched draft with errors', async () => {
+    mock.onGet(DETAIL).reply(200, { ...draftBill, total_amount: 0 });
+    renderAt('/bills/drafts/d1');
+    await screen.findByLabelText('Market name');
     expect(saveButton()).toBeDisabled();
   });
 
@@ -916,13 +1032,20 @@ describe('BillDetailPage delete', () => {
       ).toHaveAttribute('role', 'status');
     });
 
-    it('Confirm is disabled until a line with a name and price is added', async () => {
+    it('Confirm asks for a total and a line until both are there', async () => {
       mock.onGet(DETAIL).reply(200, failedBill);
       renderAt('/bills/drafts/d1');
       await screen.findByLabelText('Market name');
-      expect(confirmButton()).toBeDisabled();
+      await userEvent.click(confirmButton());
+      expect(
+        screen.getByText('The total must be more than 0')
+      ).toBeInTheDocument();
+      expect(screen.getByText('Add at least one item')).toBeInTheDocument();
+      expect(screen.getByLabelText('Total amount')).toHaveFocus();
+      expect(mock.history.post).toHaveLength(0);
       await addBread();
-      await waitFor(() => expect(confirmButton()).toBeEnabled());
+      expect(screen.queryByText('Add at least one item')).toBeNull();
+      expect(document.querySelector('[aria-invalid="true"]')).toBeNull();
     });
 
     it('adding a line and confirming posts raw_name, product_count and amount', async () => {
