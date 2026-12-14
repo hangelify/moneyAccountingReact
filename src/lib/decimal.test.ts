@@ -22,10 +22,15 @@ describe('parseDecimal', () => {
     expect(parseDecimal('.')).toBeNull();
   });
 
+  it('reads a leading minus', () => {
+    expect(parseDecimal('-1')).toBe(-1);
+    expect(parseDecimal('-12,5')).toBe(-12.5);
+    expect(parseDecimal('-')).toBeNull();
+  });
+
   it('returns null for anything that is not a plain decimal', () => {
     expect(parseDecimal('abc')).toBeNull();
     expect(parseDecimal('1.2.3')).toBeNull();
-    expect(parseDecimal('-1')).toBeNull();
     expect(parseDecimal('1e3')).toBeNull();
   });
 });
@@ -44,5 +49,12 @@ describe('isDecimalDraft', () => {
     expect(isDecimalDraft('-1')).toBe(false);
     expect(isDecimalDraft('1.2.')).toBe(false);
     expect(isDecimalDraft('1,2.3')).toBe(false);
+  });
+
+  it('accepts one leading minus only when negatives are allowed', () => {
+    expect(isDecimalDraft('-', true)).toBe(true);
+    expect(isDecimalDraft('-1', true)).toBe(true);
+    expect(isDecimalDraft('1-', true)).toBe(false);
+    expect(isDecimalDraft('--1', true)).toBe(false);
   });
 });

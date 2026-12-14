@@ -372,11 +372,6 @@
       "count": 2
     }
   },
-  "src/lib/decimal.ts": {
-    "sonarjs/super-linear-regex": {
-      "count": 1
-    }
-  },
   "src/lib/period.ts": {
     "@typescript-eslint/restrict-template-expressions": {
       "count": 3
