@@ -6,6 +6,10 @@ import { Label } from '@/components/ui/label';
 import { CurrencySelect } from '@/components/currency/CurrencySelect';
 import { CURRENCY } from '@/const/currency';
 import type { BillEdits } from '@/types/bills';
+import type { BillEditError } from '../billEditErrors';
+import { FieldInput } from './FieldInput';
+import { ReceiptFields } from './ReceiptFields';
+import { useBillFields } from './useBillFields';
 
 interface BillReviewFieldsProps {
   edits: Pick<
@@ -20,14 +24,17 @@ interface BillReviewFieldsProps {
   >;
   onChange: (patch: Partial<BillEdits>) => void;
   marketHint?: string;
+  errors?: BillEditError[];
 }
 
 export function BillReviewFields({
   edits,
   onChange,
   marketHint,
+  errors = [],
 }: BillReviewFieldsProps): ReactElement {
   const { t } = useTranslation('bills');
+  const field = useBillFields(errors);
   return (
     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
       <div className="space-y-1.5">
@@ -43,7 +50,8 @@ export function BillReviewFields({
       </div>
       <div className="space-y-1.5">
         <Label htmlFor="bill_date">{t('review.fields.billDate')}</Label>
-        <Input
+        <FieldInput
+          {...field('bill_date')}
           id="bill_date"
           type="date"
           value={edits.bill_date}
@@ -62,43 +70,14 @@ export function BillReviewFields({
       <div className="space-y-1.5">
         <Label htmlFor="total_amount">{t('review.fields.totalAmount')}</Label>
         <DecimalInput
+          {...field('total_amount')}
           id="total_amount"
           value={edits.total_amount}
           onValueChange={(total_amount) => onChange({ total_amount })}
           missingMessage={t('review.missing.amount')}
         />
       </div>
-      <div className="space-y-1.5">
-        <Label htmlFor="fiscal_register_id">
-          {t('duplicates.receipt.registerId')}
-        </Label>
-        <Input
-          id="fiscal_register_id"
-          maxLength={64}
-          value={edits.fiscal_register_id}
-          onChange={(e) => onChange({ fiscal_register_id: e.target.value })}
-        />
-      </div>
-      <div className="space-y-1.5">
-        <Label htmlFor="fiscal_receipt_number">
-          {t('duplicates.receipt.number')}
-        </Label>
-        <Input
-          id="fiscal_receipt_number"
-          maxLength={64}
-          value={edits.fiscal_receipt_number}
-          onChange={(e) => onChange({ fiscal_receipt_number: e.target.value })}
-        />
-      </div>
-      <div className="space-y-1.5">
-        <Label htmlFor="purchase_time">{t('duplicates.receipt.time')}</Label>
-        <Input
-          id="purchase_time"
-          type="time"
-          value={edits.purchase_time}
-          onChange={(e) => onChange({ purchase_time: e.target.value })}
-        />
-      </div>
+      <ReceiptFields edits={edits} onChange={onChange} errors={errors} />
     </div>
   );
 }

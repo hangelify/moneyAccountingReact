@@ -1,6 +1,7 @@
 import type { ReactElement } from 'react';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import type { BillEditItem, BillEdits } from '@/types/bills';
+import type { BillEditError } from '../billEditErrors';
 import { BillReviewFields } from './BillReviewFields';
 import { BillTotalsBanner } from './BillTotalsBanner';
 import { BillItemsTable } from './BillItemsTable';
@@ -22,6 +23,8 @@ export interface BillEditFormProps {
   edits: BillEdits;
   onChange: (edits: BillEdits) => void;
   marketHint?: string;
+  // Shown under their fields; empty until the user tries to send the bill.
+  errors?: BillEditError[];
 }
 
 // The editable bill: header fields, the items-vs-total warning and the items.
@@ -30,6 +33,7 @@ export function BillEditForm({
   edits,
   onChange,
   marketHint,
+  errors = [],
 }: BillEditFormProps): ReactElement {
   const setItems = (items: BillEditItem[]): void =>
     onChange({ ...edits, items });
@@ -39,6 +43,7 @@ export function BillEditForm({
       <div className="space-y-6">
         <BillReviewFields
           edits={edits}
+          errors={errors}
           onChange={(patch) => onChange({ ...edits, ...patch })}
           {...(marketHint ? { marketHint } : {})}
         />
@@ -49,6 +54,7 @@ export function BillEditForm({
         />
         <BillItemsTable
           items={edits.items}
+          errors={errors}
           onUpdateItem={(index, patch) => {
             // Weight and price per kg only apply to kg; the disabled inputs
             // would otherwise keep sending a weight the user can't clear.

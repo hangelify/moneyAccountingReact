@@ -1,4 +1,4 @@
-import { useState, type ReactElement } from 'react';
+import { useId, useState, type ReactElement } from 'react';
 import { Plus } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
@@ -11,6 +11,8 @@ import {
 } from '@/components/ui/table';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import type { BillEditItem } from '@/types/bills';
+import type { BillEditError } from '../billEditErrors';
+import { useBillFields } from './useBillFields';
 import { BillItemRow } from './BillItemRow';
 import { BillItemCard } from './BillItemCard';
 
@@ -19,6 +21,7 @@ interface BillItemsTableProps {
   onUpdateItem: (index: number, patch: Partial<BillEditItem>) => void;
   onRemoveItem: (index: number) => void;
   onAddItem: () => number;
+  errors?: BillEditError[];
 }
 
 export function BillItemsTable({
@@ -26,8 +29,11 @@ export function BillItemsTable({
   onUpdateItem,
   onRemoveItem,
   onAddItem,
+  errors = [],
 }: BillItemsTableProps): ReactElement {
   const { t } = useTranslation('bills');
+  const { errorMessage, ...addField } = useBillFields(errors)('items');
+  const errorId = useId();
   const cols = t('review.items.columns', { returnObjects: true }) as Record<
     string,
     string
@@ -79,6 +85,7 @@ export function BillItemsTable({
               key={i}
               item={item}
               index={i}
+              errors={errors}
               onChange={(patch) => onUpdateItem(i, patch)}
               onDelete={() => requestDelete(i, item)}
             />
@@ -93,6 +100,7 @@ export function BillItemsTable({
             key={i}
             item={item}
             index={i}
+            errors={errors}
             onChange={(patch) => onUpdateItem(i, patch)}
             onDelete={() => requestDelete(i, item)}
           />
@@ -115,7 +123,14 @@ export function BillItemsTable({
         />
       )}
 
+      {errorMessage && (
+        <p id={errorId} className="text-sm text-destructive">
+          {errorMessage}
+        </p>
+      )}
       <Button
+        {...addField}
+        {...(errorMessage ? { 'aria-describedby': errorId } : {})}
         type="button"
         variant="outline"
         className="self-start"

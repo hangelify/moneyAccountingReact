@@ -2,7 +2,7 @@ import type { ReactElement } from 'react';
 import { AlertTriangle, Info, Trash2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { DecimalInput } from '@/components/common/DecimalInput';
-import { Input } from '@/components/ui/input';
+import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import {
   Tooltip,
@@ -10,7 +10,11 @@ import {
   TooltipTrigger,
 } from '@/components/ui/tooltip';
 import type { BillEditItem } from '@/types/bills';
+import { lineField, type BillEditError } from '../billEditErrors';
+import { FieldInput } from './FieldInput';
+import { LinePriceInput } from './LinePriceInput';
 import { UnitSelect } from './UnitSelect';
+import { useBillFields } from './useBillFields';
 import { LineCategoryField } from './LineCategoryField';
 
 interface BillItemCardProps {
@@ -18,6 +22,7 @@ interface BillItemCardProps {
   index: number;
   onChange: (patch: Partial<BillEditItem>) => void;
   onDelete?: () => void;
+  errors?: BillEditError[];
 }
 
 export function BillItemCard({
@@ -25,8 +30,10 @@ export function BillItemCard({
   index,
   onChange,
   onDelete,
+  errors = [],
 }: BillItemCardProps): ReactElement {
   const { t } = useTranslation('bills');
+  const field = useBillFields(errors);
   const cols = t('review.items.columns', { returnObjects: true }) as Record<
     string,
     string
@@ -46,7 +53,8 @@ export function BillItemCard({
       )}
       <div className="space-y-1">
         <Label htmlFor={`item-${index}-name`}>{cols.name}</Label>
-        <Input
+        <FieldInput
+          {...field(lineField(index, 'name'))}
           id={`item-${index}-name`}
           data-row-name={index}
           value={item.name}
@@ -57,6 +65,7 @@ export function BillItemCard({
         <div className="space-y-1">
           <Label htmlFor={`item-${index}-qty`}>{cols.quantity}</Label>
           <DecimalInput
+            {...field(lineField(index, 'quantity'))}
             id={`item-${index}-qty`}
             value={item.quantity}
             onValueChange={(quantity) => onChange({ quantity })}
@@ -74,13 +83,28 @@ export function BillItemCard({
       </div>
       <div className="space-y-1">
         <Label htmlFor={`item-${index}-price`}>{cols.finalPrice}</Label>
-        <DecimalInput
-          id={`item-${index}-price`}
-          data-testid={`item-final-price-${index}`}
-          value={item.final_price}
-          onValueChange={(final_price) => onChange({ final_price })}
-          missingMessage={t('review.missing.amount')}
-        />
+        <div className="flex items-start gap-2">
+          <div className="min-w-0 flex-1">
+            <LinePriceInput
+              {...field(lineField(index, 'final_price'))}
+              id={`item-${index}-price`}
+              data-testid={`item-final-price-${index}`}
+              value={item.final_price}
+              onValueChange={(final_price) => onChange({ final_price })}
+            />
+          </div>
+          {/* An iPhone's decimal keypad has no minus. */}
+          <Button
+            type="button"
+            variant="outline"
+            size="icon"
+            aria-label={t('review.items.changeSign')}
+            disabled={!item.final_price}
+            onClick={() => onChange({ final_price: -(item.final_price ?? 0) })}
+          >
+            ±
+          </Button>
+        </div>
       </div>
       {item.unit === 'kg' && (
         <div className="grid grid-cols-2 gap-2">

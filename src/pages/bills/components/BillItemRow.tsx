@@ -2,16 +2,18 @@ import type { ReactElement } from 'react';
 import { AlertTriangle, Info, Trash2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { DecimalInput } from '@/components/common/DecimalInput';
-import { Input } from '@/components/ui/input';
 import { TableCell, TableRow } from '@/components/ui/table';
-import { OverflowTooltip } from '@/components/common/OverflowTooltip';
 import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
 } from '@/components/ui/tooltip';
 import type { BillEditItem } from '@/types/bills';
+import { lineField, type BillEditError } from '../billEditErrors';
+import { FieldInput } from './FieldInput';
+import { LinePriceInput } from './LinePriceInput';
 import { UnitSelect } from './UnitSelect';
+import { useBillFields } from './useBillFields';
 import { LineCategoryField } from './LineCategoryField';
 
 interface BillItemRowProps {
@@ -19,6 +21,7 @@ interface BillItemRowProps {
   index: number;
   onChange: (patch: Partial<BillEditItem>) => void;
   onDelete?: () => void;
+  errors?: BillEditError[];
 }
 
 export function BillItemRow({
@@ -26,8 +29,10 @@ export function BillItemRow({
   index,
   onChange,
   onDelete,
+  errors = [],
 }: BillItemRowProps): ReactElement {
   const { t } = useTranslation('bills');
+  const field = useBillFields(errors);
   const cols = t('review.items.columns', { returnObjects: true }) as Record<
     string,
     string
@@ -35,16 +40,17 @@ export function BillItemRow({
   return (
     <TableRow>
       <TableCell>
-        <OverflowTooltip text={item.name}>
-          <Input
-            data-row-name={index}
-            value={item.name}
-            onChange={(e) => onChange({ name: e.target.value })}
-          />
-        </OverflowTooltip>
+        <FieldInput
+          {...field(lineField(index, 'name'))}
+          overflowText={item.name}
+          data-row-name={index}
+          value={item.name}
+          onChange={(e) => onChange({ name: e.target.value })}
+        />
       </TableCell>
       <TableCell>
         <DecimalInput
+          {...field(lineField(index, 'quantity'))}
           aria-label={cols.quantity}
           value={item.quantity}
           onValueChange={(quantity) => onChange({ quantity })}
@@ -75,12 +81,12 @@ export function BillItemRow({
         />
       </TableCell>
       <TableCell>
-        <DecimalInput
+        <LinePriceInput
+          {...field(lineField(index, 'final_price'))}
           aria-label={cols.finalPrice}
           data-testid={`item-final-price-${index}`}
           value={item.final_price}
           onValueChange={(final_price) => onChange({ final_price })}
-          missingMessage={t('review.missing.amount')}
         />
       </TableCell>
       <TableCell className="text-muted-foreground">
