@@ -5,13 +5,13 @@ import { useTranslation } from 'react-i18next';
 import { Ellipsis, X } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
-import { CategoryPicker } from '@/components/categories/CategoryPicker';
 import { MarketCombobox } from '@/components/markets/MarketCombobox';
 import { CurrencySelect } from '@/components/currency/CurrencySelect';
 import { rowPath } from './manualFocus';
 import { ManualRowParts } from './ManualRowParts';
 import { ManualAmountInput } from './ManualAmountInput';
 import { ManualNoteInput } from './ManualNoteInput';
+import { ManualTargetPicker } from './ManualTargetPicker';
 import {
   aria,
   baseProps,
@@ -91,7 +91,6 @@ function useTargetField(
   partCount: number
 ): ReactElement {
   const { t } = useTranslation('bills');
-  const { control } = useFormContext<ManualForm>();
   const base = (field: ManualField): BaseProps =>
     baseProps(index, actions, shell, field);
   if (partCount > 0)
@@ -102,18 +101,10 @@ function useTargetField(
     );
   return shell.shell(
     'category',
-    <Controller
-      control={control}
+    <ManualTargetPicker
       name={rowPath(index, 'category')}
-      render={({ field }) => (
-        <CategoryPicker
-          {...base('category')}
-          withGroups
-          value={field.value}
-          onChange={field.onChange}
-          recent={actions.recent}
-        />
-      )}
+      pickerProps={base('category')}
+      recent={actions.recent}
     />
   );
 }
