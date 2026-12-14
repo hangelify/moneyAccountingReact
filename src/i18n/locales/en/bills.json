@@ -50,7 +50,19 @@
       "amount": "Enter an amount",
       "quantity": "Enter a quantity"
     },
+    "errors": {
+      "date": "Enter a date",
+      "amount": "Enter an amount",
+      "total": "The total must be more than 0",
+      "receiptId": "Up to 64 characters",
+      "time": "Enter the time as HH:MM",
+      "noItems": "Add at least one item",
+      "lineName": "Enter a name or pick a category",
+      "quantity": "Enter a quantity"
+    },
     "items": {
+      "zeroPrice": "Price is 0 — check it",
+      "changeSign": "Change sign",
       "heading": "Items",
       "columns": {
         "name": "Name",
