@@ -134,7 +134,7 @@ export function MoveResultDialog({
   return (
     <Dialog open={view !== null} onOpenChange={(open) => !open && onClose()}>
       {view && (
-        <DialogContent className="max-h-[90vh] overflow-y-auto">
+        <DialogContent>
           <DialogHeader>
             <DialogTitle>
               {view.mode === 'losses'
