@@ -15,6 +15,7 @@ import type {
   ParsePhotoResponse,
   UpdateBillRequest,
 } from '@/types/bills';
+import type { DraftImageResponse } from '@/types/draftImage';
 import type {
   BillsByCategoryResponse,
   BillsByGroupResponse,
@@ -110,12 +111,21 @@ export const billsApi = {
     return data;
   },
 
-  draftImage: async (hid: string, id: string): Promise<Blob> => {
-    const { data } = await apiClient.get<Blob>(
+  // The server answers with a short-lived link to the storage, so the file is
+  // downloaded at once. Not through apiClient: the user's token stays with us.
+  draftImage: async (
+    hid: string,
+    id: string,
+    opts?: { signal?: AbortSignal }
+  ): Promise<Blob> => {
+    const init = opts?.signal ? { signal: opts.signal } : {};
+    const { data } = await apiClient.get<DraftImageResponse>(
       householdPath(hid, BILLS_ENDPOINTS.DRAFT_IMAGE(id)),
-      { responseType: 'blob' }
+      init
     );
-    return data;
+    const res = await fetch(data.url, { credentials: 'omit', ...init });
+    if (!res.ok) throw new Error(`Receipt photo: HTTP ${String(res.status)}`);
+    return res.blob();
   },
 
   list: async (

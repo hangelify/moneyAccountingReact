@@ -17,6 +17,7 @@ import { MoveResultProvider } from './move/MoveResultProvider';
 import { BillDetailDrawer } from './BillDetailDrawer';
 import type { ReactElement } from 'react';
 import { HouseholdTestProvider } from '@/test/household';
+import { stubReceiptPhoto } from '@/test/receiptPhoto';
 import { Toaster } from '@/components/ui/toaster';
 import { mockMatchMedia } from '@/test/matchMedia';
 
@@ -719,14 +720,7 @@ describe('BillDetailDrawer failed bill', () => {
 
   beforeEach(() => {
     mock = new MockAdapter(apiClient);
-    vi.stubGlobal('URL', {
-      ...URL,
-      createObjectURL: () => 'blob:failed-photo',
-      revokeObjectURL: () => undefined,
-    });
-    mock
-      .onGet('/households/hh-1/bills/drafts/d1/image')
-      .reply(200, new Blob(['x'], { type: 'image/jpeg' }));
+    stubReceiptPhoto(mock);
   });
   afterEach(() => {
     mock.restore();
@@ -758,7 +752,7 @@ describe('BillDetailDrawer failed bill', () => {
     );
     expect(await screen.findByAltText('Receipt photo')).toHaveAttribute(
       'src',
-      'blob:failed-photo'
+      'blob:receipt'
     );
   });
 

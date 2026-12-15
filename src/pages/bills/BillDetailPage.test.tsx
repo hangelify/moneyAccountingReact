@@ -16,6 +16,7 @@ import type { ReactElement } from 'react';
 import { apiClient } from '@/auth/apiClient';
 import { MoveResultProvider } from './move/MoveResultProvider';
 import { HouseholdTestProvider, makeHouseholdValue } from '@/test/household';
+import { stubReceiptPhoto } from '@/test/receiptPhoto';
 import { Toaster } from '@/components/ui/toaster';
 import { BillDetailPage } from './BillDetailPage';
 
@@ -1001,15 +1002,9 @@ describe('BillDetailPage delete', () => {
         },
       ],
     };
-    const IMAGE = '/households/hh-1/bills/drafts/d1/image';
 
     beforeEach(() => {
-      vi.stubGlobal('URL', {
-        ...URL,
-        createObjectURL: () => 'blob:failed-photo',
-        revokeObjectURL: () => undefined,
-      });
-      mock.onGet(IMAGE).reply(200, new Blob(['x'], { type: 'image/jpeg' }));
+      stubReceiptPhoto(mock);
     });
     afterEach(() => {
       vi.unstubAllGlobals();
@@ -1038,7 +1033,7 @@ describe('BillDetailPage delete', () => {
         'status'
       );
       const img = await screen.findByAltText('Receipt photo');
-      expect(img).toHaveAttribute('src', 'blob:failed-photo');
+      expect(img).toHaveAttribute('src', 'blob:receipt');
       expect(screen.getByRole('button', { name: /^reset$/i })).toBeDisabled();
     });
 

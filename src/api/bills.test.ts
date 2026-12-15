@@ -1,7 +1,8 @@
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import MockAdapter from 'axios-mock-adapter';
 import { apiClient } from '@/auth/apiClient';
 import { ApiError } from '@/auth/apiError';
+import { PHOTO_URL, stubReceiptPhoto } from '@/test/receiptPhoto';
 import { billsApi } from './bills';
 import type { ConfirmedBillsFilters } from './buildBillsQueryParams';
 
@@ -656,6 +657,7 @@ describe('billsApi batch calls', () => {
 
   afterEach(() => {
     mock.restore();
+    vi.unstubAllGlobals();
   });
 
   const batchBody = {
@@ -705,15 +707,30 @@ describe('billsApi batch calls', () => {
     expect(result.total).toBe(3);
   });
 
-  it('draftImage requests a blob', async () => {
-    mock.onGet('/households/hh-1/bills/drafts/d1/image').reply((config) => {
-      expect(config.responseType).toBe('blob');
-      return [200, new Blob(['img'], { type: 'image/jpeg' })];
-    });
+  it('draftImage downloads the photo by its link, without the token', async () => {
+    const fetchMock = stubReceiptPhoto(mock);
 
     const result = await billsApi.draftImage('hh-1', 'd1');
 
-    expect(result).toBeInstanceOf(Blob);
+    expect(await result.text()).toBe('img');
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock).toHaveBeenCalledWith(PHOTO_URL, { credentials: 'omit' });
+  });
+
+  it('draftImage fails when the storage refuses the link', async () => {
+    stubReceiptPhoto(mock, 403);
+
+    await expect(billsApi.draftImage('hh-1', 'd1')).rejects.toThrow('403');
+  });
+
+  it('draftImage passes the abort signal to both requests', async () => {
+    const fetchMock = stubReceiptPhoto(mock);
+    const { signal } = new AbortController();
+
+    await billsApi.draftImage('hh-1', 'd1', { signal });
+
+    expect(mock.history.get[0]?.signal).toBe(signal);
+    expect(fetchMock.mock.calls[0]?.[1]?.signal).toBe(signal);
   });
 
   it('listDrafts sends status only for failed', async () => {

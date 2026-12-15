@@ -17,6 +17,7 @@ import { apiClient } from '@/auth/apiClient';
 import type { DraftBillDto, ParseErrorCode } from '@/types/bills';
 import '@/i18n';
 import { HouseholdTestProvider, makeHouseholdValue } from '@/test/household';
+import { stubReceiptPhoto } from '@/test/receiptPhoto';
 import {
   __resetBillBatchStore,
   useBillBatchStore,
@@ -83,15 +84,14 @@ describe('FailedBillsGroup', () => {
   beforeEach(() => {
     toastMock.mockReset();
     mock = new MockAdapter(apiClient);
-    mock.onGet(/\/bills\/drafts\/[^/]+\/image$/).reply(200, new Blob(['x']));
+    stubReceiptPhoto(mock);
     handleForbidden = vi.fn().mockResolvedValue(undefined);
-    Object.assign(URL, {
-      createObjectURL: vi.fn(() => 'blob:x'),
-      revokeObjectURL: vi.fn(),
-    });
     __resetBillBatchStore();
   });
-  afterEach(() => mock.restore());
+  afterEach(() => {
+    mock.restore();
+    vi.unstubAllGlobals();
+  });
 
   function renderIt(): void {
     qc = new QueryClient({
@@ -264,7 +264,7 @@ describe('FailedBillsGroup', () => {
     );
     const tracked = useBillBatchStore.getState().batches[0];
     expect(tracked?.batchId).toBe('b9');
-    expect(tracked?.thumbnails).toEqual({ 0: 'blob:x' });
+    expect(tracked?.thumbnails).toEqual({ 0: 'blob:receipt' });
   });
 
   it('Retry 409 toasts gone and refetches', async () => {
@@ -385,16 +385,12 @@ describe('FailedBillsGroup', () => {
 describe('FailedBillsGroup scroll', () => {
   it('scrolls into view once for #failed', async () => {
     const mock = new MockAdapter(apiClient);
-    mock.onGet(/\/image$/).reply(200, new Blob(['x']));
+    stubReceiptPhoto(mock);
     mock
       .onGet('/households/hh-1/bills/drafts')
       .reply(() => paged([failed('f1', 'not_a_receipt', 'nope')]));
     const scroll = vi.fn();
     Element.prototype.scrollIntoView = scroll;
-    Object.assign(URL, {
-      createObjectURL: vi.fn(() => 'blob:x'),
-      revokeObjectURL: vi.fn(),
-    });
     const qc = new QueryClient({
       defaultOptions: { queries: { retry: false } },
     });
@@ -410,5 +406,6 @@ describe('FailedBillsGroup scroll', () => {
     await screen.findByText('nope');
     await waitFor(() => expect(scroll).toHaveBeenCalledTimes(1));
     mock.restore();
+    vi.unstubAllGlobals();
   });
 });
