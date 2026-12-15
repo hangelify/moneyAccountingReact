@@ -45,7 +45,11 @@ function refreshBills(client: QueryClient, hid: string): void {
   for (const part of ['bill', 'bills']) {
     const queryKey = ['households', hid, part];
     client.removeQueries({ queryKey, type: 'inactive' });
-    void client.invalidateQueries({ queryKey });
+    // Cancel first: an invalidation doesn't restart a first load, and its
+    // answer may predate the change.
+    void client
+      .cancelQueries({ queryKey })
+      .then(() => client.invalidateQueries({ queryKey }));
   }
 }
 

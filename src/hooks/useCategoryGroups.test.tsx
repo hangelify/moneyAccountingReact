@@ -268,6 +268,28 @@ describe('bills after category groups change', () => {
     );
   });
 
+  it('refetches a bill whose first load is still on its way', async () => {
+    let answerOld = (): void => undefined;
+    vi.mocked(billsApi.detail)
+      .mockReset()
+      .mockReturnValueOnce(
+        new Promise((resolve) => {
+          answerOld = () => resolve(bill('Pets'));
+        })
+      )
+      .mockResolvedValue(bill('Groceries'));
+    const { openBill, groups } = setup();
+    const open = openBill();
+    const { result } = groups();
+    await act(() => result.current.remove.mutateAsync('g1'));
+    act(() => answerOld());
+
+    await waitFor(() =>
+      expect(groupName(open.result.current.data)).toBe('Groceries')
+    );
+    expect(open.seen).not.toContain('Pets');
+  });
+
   it('drops the bill even when the dialog closed before the answer', async () => {
     const answer = pendingRemove();
     const { client, visitBill, groups } = setup();
@@ -306,7 +328,7 @@ describe('bills after category groups change', () => {
     expect(billsApi.detail).toHaveBeenCalledTimes(1);
   });
 
-  it('keeps an open bill on screen when its refetch fails', async () => {
+  it('keeps the loaded bill in the cache when its refetch fails', async () => {
     vi.mocked(billsApi.detail)
       .mockReset()
       .mockResolvedValueOnce(bill('Pets'))
