@@ -819,4 +819,51 @@ describe('BillDetailDrawer failed bill', () => {
       media.restore();
     }
   });
+
+  it("a failed bill's photo starts shown", async () => {
+    mock.onGet(DETAIL).reply(200, failedBill);
+    renderAt('/bills/drafts/d1');
+    expect(await screen.findByAltText('Receipt photo')).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Hide photo' })
+    ).toBeInTheDocument();
+  });
+
+  it("a draft's photo starts hidden", async () => {
+    mock.onGet(DETAIL).reply(200, { ...failedBill, status: 'draft' });
+    renderAt('/bills/drafts/d1');
+    const show = await screen.findByRole('button', { name: 'Show photo' });
+    expect(screen.queryByAltText('Receipt photo')).toBeNull();
+    await userEvent.click(show);
+    expect(screen.getByAltText('Receipt photo')).toHaveAttribute(
+      'src',
+      'blob:receipt'
+    );
+  });
+
+  it('a confirmed bill asks for no photo', async () => {
+    mock.onGet(DETAIL).reply(200, { ...failedBill, status: 'confirmed' });
+    renderAt('/bills/confirmed/d1');
+    expect(
+      await screen.findByRole('button', { name: /^edit$/i })
+    ).toBeInTheDocument();
+    expect(
+      mock.history.get.filter((r) => r.url?.endsWith('/image'))
+    ).toHaveLength(0);
+  });
+
+  it('Esc closes the large photo, not the panel', async () => {
+    mock.onGet(DETAIL).reply(200, failedBill);
+    renderAt('/bills/drafts/d1');
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Receipt photo' })
+    );
+    expect(
+      screen.getByRole('dialog', { name: 'Receipt photo' })
+    ).toBeInTheDocument();
+    await userEvent.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog', { name: 'Receipt photo' })).toBeNull();
+    expect(screen.getByText(/bill details/i)).toBeInTheDocument();
+    expect(screen.getByTestId('loc')).toHaveTextContent('/bills/drafts/d1');
+  });
 });

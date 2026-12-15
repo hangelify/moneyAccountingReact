@@ -12,11 +12,13 @@ import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { useMediaQuery } from '@/lib/useMediaQuery';
 import { BillDetailContent } from './components/BillDetailContent';
+import { BillPhoto } from './components/BillPhoto';
 import { BillDuplicateSection } from './components/BillDuplicateSection';
 import { FailedBillNotice } from './components/FailedBillNotice';
 import { DeleteBillButton } from './components/DeleteBillButton';
 import { MoveBillButton } from './components/MoveBillButton';
 import { useBillDetailActions } from './useBillDetailActions';
+import { useDraftPhoto } from './useDraftPhoto';
 
 export function BillDetailDrawer(): ReactElement | null {
   const { id } = useParams<{ id: string }>();
@@ -46,6 +48,7 @@ export function BillDetailDrawer(): ReactElement | null {
     canMove,
     moveBlockedByEdits,
   } = actions;
+  const photoUrl = useDraftPhoto(bill);
 
   if (!id) return null;
 
@@ -100,11 +103,17 @@ export function BillDetailDrawer(): ReactElement | null {
             </div>
           )}
         </SheetHeader>
-        {bill && isFailed && (
-          <FailedBillNotice bill={bill} collapsiblePhoto={!isDesktop} />
-        )}
+        {bill && isFailed && <FailedBillNotice bill={bill} />}
         {bill && !isFailed && (
           <BillDuplicateSection bill={bill} actions={actions} />
+        )}
+        {photoUrl !== null && (
+          <BillPhoto
+            key={id}
+            url={photoUrl}
+            collapsible={!isDesktop}
+            defaultShown={isFailed}
+          />
         )}
         <BillDetailContent
           id={id}
