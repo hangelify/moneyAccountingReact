@@ -31,6 +31,7 @@ import {
   hasDetailChanges,
 } from './billDetailEdits';
 import type { BillEditError } from './billEditErrors';
+import { useDraftPhoto } from './useDraftPhoto';
 import { useShownBillErrors } from './useShownBillErrors';
 
 export interface BillDetailActions {
@@ -46,6 +47,8 @@ export interface BillDetailActions {
   shownErrors: BillEditError[];
   // A receipt that could not be read: a draft with no lines and an error.
   isFailed: boolean;
+  /** The receipt photo of a draft or failed bill, once it is loaded. */
+  photoUrl: string | null;
   // Confirmed bill: Edit / Cancel. Draft: Reset.
   toggleEdit: () => void;
   confirm: () => void;
@@ -371,6 +374,7 @@ export function useBillDetailActions(
     isEdited,
     shownErrors: formErrors.shown,
     isFailed,
+    photoUrl: useDraftPhoto(bill),
     toggleEdit,
     confirm: () => {
       if (formErrors.check()) confirmMutation.mutate();

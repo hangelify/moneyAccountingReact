@@ -19,7 +19,6 @@ import { FailedBillNotice } from './components/FailedBillNotice';
 import { DeleteBillButton } from './components/DeleteBillButton';
 import { MoveBillButton } from './components/MoveBillButton';
 import { useBillDetailActions } from './useBillDetailActions';
-import { useDraftPhoto } from './useDraftPhoto';
 
 // Desktop layout of a bill: a full page with the items in a table.
 export function BillDetailPage(): ReactElement | null {
@@ -50,7 +49,7 @@ export function BillDetailPage(): ReactElement | null {
     canMove,
     moveBlockedByEdits,
   } = actions;
-  const photoUrl = useDraftPhoto(bill);
+  const { photoUrl } = actions;
   // Wide enough for the photo column next to the items table.
   const isWide = useMediaQuery('(min-width: 1400px)');
   const headingRef = useRef<HTMLHeadingElement>(null);

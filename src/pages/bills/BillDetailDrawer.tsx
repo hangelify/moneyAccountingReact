@@ -18,7 +18,6 @@ import { FailedBillNotice } from './components/FailedBillNotice';
 import { DeleteBillButton } from './components/DeleteBillButton';
 import { MoveBillButton } from './components/MoveBillButton';
 import { useBillDetailActions } from './useBillDetailActions';
-import { useDraftPhoto } from './useDraftPhoto';
 
 export function BillDetailDrawer(): ReactElement | null {
   const { id } = useParams<{ id: string }>();
@@ -48,7 +47,6 @@ export function BillDetailDrawer(): ReactElement | null {
     canMove,
     moveBlockedByEdits,
   } = actions;
-  const photoUrl = useDraftPhoto(bill);
 
   if (!id) return null;
 
@@ -107,10 +105,10 @@ export function BillDetailDrawer(): ReactElement | null {
         {bill && !isFailed && (
           <BillDuplicateSection bill={bill} actions={actions} />
         )}
-        {photoUrl !== null && (
+        {actions.photoUrl !== null && (
           <BillPhoto
             key={id}
-            url={photoUrl}
+            url={actions.photoUrl}
             collapsible={!isDesktop}
             defaultShown={isFailed}
           />
