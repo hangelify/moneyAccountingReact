@@ -39,8 +39,19 @@ export function useCategoryGroupsQuery(
   });
 }
 
+/** Bills carry their lines' groups. The ones not on screen are dropped, not
+ *  just marked stale: an old group must not flash or get into the edit form. */
+function refreshBills(client: QueryClient, hid: string): void {
+  for (const part of ['bill', 'bills']) {
+    const queryKey = ['households', hid, part];
+    client.removeQueries({ queryKey, type: 'inactive' });
+    void client.invalidateQueries({ queryKey });
+  }
+}
+
 /** Refreshes everything that shows groups; resolves once the groups are in. */
 function refreshGroups(client: QueryClient, hid: string): Promise<void> {
+  refreshBills(client, hid);
   void client.invalidateQueries({
     queryKey: ['households', hid, 'categories'],
   });
