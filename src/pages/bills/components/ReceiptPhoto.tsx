@@ -1,10 +1,11 @@
-import { useState, type ReactElement } from 'react';
+import type { ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   Dialog,
   DialogContent,
   DialogDescription,
   DialogTitle,
+  DialogTrigger,
 } from '@/components/ui/dialog';
 
 export interface ReceiptPhotoProps {
@@ -20,26 +21,21 @@ export function ReceiptPhoto({
   imgClassName,
 }: ReceiptPhotoProps): ReactElement {
   const { t } = useTranslation('bills');
-  const [open, setOpen] = useState(false);
 
   return (
-    <>
-      <button type="button" onClick={() => setOpen(true)} className={className}>
+    <Dialog>
+      <DialogTrigger className={className}>
         <img src={url} alt={t('failed.photoAlt')} className={imgClassName} />
-      </button>
-      <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent>
-          <DialogTitle className="sr-only">{t('failed.photoAlt')}</DialogTitle>
-          <DialogDescription className="sr-only">
-            {t('failed.photoAlt')}
-          </DialogDescription>
-          <img
-            src={url}
-            alt={t('failed.photoAlt')}
-            className="max-h-[80vh] w-full object-contain"
-          />
-        </DialogContent>
-      </Dialog>
-    </>
+      </DialogTrigger>
+      <DialogContent className="max-w-2xl">
+        <DialogTitle className="sr-only">{t('failed.photoAlt')}</DialogTitle>
+        <DialogDescription className="sr-only">
+          {t('failed.photoAlt')}
+        </DialogDescription>
+        {/* As wide as the dialog, which scrolls: limited by height, a long
+            receipt would be too small to read. */}
+        <img src={url} alt={t('failed.photoAlt')} className="w-full" />
+      </DialogContent>
+    </Dialog>
   );
 }

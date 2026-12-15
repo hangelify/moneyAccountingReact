@@ -18,6 +18,27 @@ describe('BillPhoto', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
+  // A height limit would make a long receipt smaller than at the side.
+  it('enlarges to the full width and lets a long receipt scroll', async () => {
+    render(<BillPhoto url="blob:receipt" side />);
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Receipt photo' })
+    );
+    const dialog = screen.getByRole('dialog');
+    expect(dialog).toHaveClass('max-w-2xl');
+    const large = within(dialog).getByAltText('Receipt photo');
+    expect(large).toHaveClass('w-full');
+    expect(large.className).not.toContain('max-h-');
+  });
+
+  it('gives the focus back to the photo when it closes', async () => {
+    render(<BillPhoto url="blob:receipt" />);
+    const button = screen.getByRole('button', { name: 'Receipt photo' });
+    await userEvent.click(button);
+    await userEvent.keyboard('{Escape}');
+    expect(button).toHaveFocus();
+  });
+
   it('hides and shows the photo', async () => {
     render(<BillPhoto url="blob:receipt" collapsible />);
     expect(photo()).toBeInTheDocument();
