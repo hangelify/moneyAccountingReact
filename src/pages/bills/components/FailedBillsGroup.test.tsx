@@ -7,7 +7,7 @@ import {
   vi,
   type Mock,
 } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, useLocation } from 'react-router-dom';
@@ -207,6 +207,18 @@ describe('FailedBillsGroup', () => {
     expect(screen.getByText('This is not a receipt')).toBeInTheDocument();
     expect(screen.getByText('The AI could not read it')).toBeInTheDocument();
     expect(mock.history.get[0]?.params).toMatchObject({ status: 'failed' });
+  });
+
+  it('a card shows its photo and enlarges it', async () => {
+    two();
+    renderIt();
+    const photos = await screen.findAllByRole('button', {
+      name: 'Receipt photo',
+    });
+    await userEvent.click(at(photos, 0));
+    expect(
+      within(screen.getByRole('dialog')).getByAltText('Receipt photo')
+    ).toHaveAttribute('src', 'blob:receipt');
   });
 
   it('not_a_receipt leads with Enter manually; ai_failed generic leads with Retry', async () => {

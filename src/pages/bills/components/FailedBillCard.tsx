@@ -3,12 +3,6 @@ import { useNavigate } from 'react-router-dom';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogTitle,
-} from '@/components/ui/dialog';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import { toast } from '@/components/ui/use-toast';
 import { ApiError } from '@/auth/apiError';
@@ -22,6 +16,7 @@ import type { DraftBillDto } from '@/types/bills';
 import { billsApi } from '@/api/bills';
 import { toBatchUploadFailure } from '@/api/batchUploadError';
 import { useWithActiveHid } from '../useWithActiveHid';
+import { ReceiptPhoto } from './ReceiptPhoto';
 
 const BUDGET_PREFIX = 'Daily AI budget';
 
@@ -34,7 +29,6 @@ export function FailedBillCard({ bill }: { bill: DraftBillDto }): ReactElement {
   const { handleForbidden } = useHouseholds();
   const trackBatch = useTrackBatch();
   const image = useBillImage(bill.id);
-  const [photoOpen, setPhotoOpen] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
 
   const message = bill.parse_error_message ?? '';
@@ -138,17 +132,11 @@ export function FailedBillCard({ bill }: { bill: DraftBillDto }): ReactElement {
   return (
     <li className="flex gap-3 rounded-lg border bg-card p-3">
       {image.url ? (
-        <button
-          type="button"
-          onClick={() => setPhotoOpen(true)}
+        <ReceiptPhoto
+          url={image.url}
           className="h-16 w-16 shrink-0 overflow-hidden rounded-md"
-        >
-          <img
-            src={image.url}
-            alt={t('failed.photoAlt')}
-            className="h-16 w-16 object-cover"
-          />
-        </button>
+          imgClassName="h-16 w-16 object-cover"
+        />
       ) : (
         <div
           data-testid="failed-thumb-placeholder"
@@ -192,21 +180,6 @@ export function FailedBillCard({ bill }: { bill: DraftBillDto }): ReactElement {
         variant="destructive"
         onConfirm={remove}
       />
-      <Dialog open={photoOpen} onOpenChange={setPhotoOpen}>
-        <DialogContent>
-          <DialogTitle className="sr-only">{t('failed.photoAlt')}</DialogTitle>
-          <DialogDescription className="sr-only">
-            {t('failed.photoAlt')}
-          </DialogDescription>
-          {image.url && (
-            <img
-              src={image.url}
-              alt={t('failed.photoAlt')}
-              className="max-h-[80vh] w-full object-contain"
-            />
-          )}
-        </DialogContent>
-      </Dialog>
     </li>
   );
 }
