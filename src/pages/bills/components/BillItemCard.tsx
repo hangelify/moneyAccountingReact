@@ -1,36 +1,23 @@
 import type { ReactElement } from 'react';
-import { AlertTriangle, Info, Trash2 } from 'lucide-react';
-import { useTranslation } from 'react-i18next';
+import { AlertTriangle, Trash2 } from 'lucide-react';
 import { DecimalInput } from '@/components/common/DecimalInput';
-import { Input } from '@/components/ui/input';
+import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from '@/components/ui/tooltip';
-import type { BillEditItem } from '@/types/bills';
+import { CategoryReasoning } from './CategoryReasoning';
+import { FieldInput } from './FieldInput';
+import { LinePriceInput } from './LinePriceInput';
 import { UnitSelect } from './UnitSelect';
+import { useBillItem, type BillItemProps } from './useBillItem';
 import { LineCategoryField } from './LineCategoryField';
-
-interface BillItemCardProps {
-  item: BillEditItem;
-  index: number;
-  onChange: (patch: Partial<BillEditItem>) => void;
-  onDelete?: () => void;
-}
 
 export function BillItemCard({
   item,
   index,
   onChange,
   onDelete,
-}: BillItemCardProps): ReactElement {
-  const { t } = useTranslation('bills');
-  const cols = t('review.items.columns', { returnObjects: true }) as Record<
-    string,
-    string
-  >;
+  errors,
+}: BillItemProps): ReactElement {
+  const { t, cols, field } = useBillItem(index, errors);
 
   return (
     <div className="relative rounded-md border p-3 space-y-2">
@@ -46,7 +33,8 @@ export function BillItemCard({
       )}
       <div className="space-y-1">
         <Label htmlFor={`item-${index}-name`}>{cols.name}</Label>
-        <Input
+        <FieldInput
+          {...field('name')}
           id={`item-${index}-name`}
           data-row-name={index}
           value={item.name}
@@ -57,6 +45,7 @@ export function BillItemCard({
         <div className="space-y-1">
           <Label htmlFor={`item-${index}-qty`}>{cols.quantity}</Label>
           <DecimalInput
+            {...field('quantity')}
             id={`item-${index}-qty`}
             value={item.quantity}
             onValueChange={(quantity) => onChange({ quantity })}
@@ -74,19 +63,35 @@ export function BillItemCard({
       </div>
       <div className="space-y-1">
         <Label htmlFor={`item-${index}-price`}>{cols.finalPrice}</Label>
-        <DecimalInput
-          id={`item-${index}-price`}
-          data-testid={`item-final-price-${index}`}
-          value={item.final_price}
-          onValueChange={(final_price) => onChange({ final_price })}
-          missingMessage={t('review.missing.amount')}
-        />
+        <div className="flex items-start gap-2">
+          <div className="min-w-0 flex-1">
+            <LinePriceInput
+              {...field('final_price')}
+              id={`item-${index}-price`}
+              data-testid={`item-final-price-${index}`}
+              value={item.final_price}
+              onValueChange={(final_price) => onChange({ final_price })}
+            />
+          </div>
+          {/* An iPhone's decimal keypad has no minus. */}
+          <Button
+            type="button"
+            variant="outline"
+            size="icon"
+            aria-label={t('review.items.changeSign')}
+            disabled={!item.final_price}
+            onClick={() => onChange({ final_price: -(item.final_price ?? 0) })}
+          >
+            ±
+          </Button>
+        </div>
       </div>
       {item.unit === 'kg' && (
         <div className="grid grid-cols-2 gap-2">
           <div className="space-y-1">
             <Label htmlFor={`item-${index}-weight`}>{cols.weightKg}</Label>
             <DecimalInput
+              {...field('weight_kg')}
               id={`item-${index}-weight`}
               value={item.weight_kg}
               onValueChange={(weight_kg) => onChange({ weight_kg })}
@@ -119,20 +124,7 @@ export function BillItemCard({
             onChange={onChange}
           />
         </div>
-        {item.category_reasoning && (
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <button
-                type="button"
-                className="mt-7 text-muted-foreground"
-                aria-label={t('review.items.categoryReasoningHeading')}
-              >
-                <Info className="h-4 w-4" />
-              </button>
-            </TooltipTrigger>
-            <TooltipContent>{item.category_reasoning}</TooltipContent>
-          </Tooltip>
-        )}
+        <CategoryReasoning text={item.category_reasoning} className="mt-7" />
       </div>
     </div>
   );

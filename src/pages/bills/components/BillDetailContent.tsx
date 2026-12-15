@@ -4,6 +4,7 @@ import { useBillDetail } from '@/hooks/useBillDetail';
 import { ApiError } from '@/auth/apiError';
 import { Button } from '@/components/ui/button';
 import type { BillDetailResponseDto, BillEdits } from '@/types/bills';
+import type { BillEditError } from '../billEditErrors';
 import { BillDetailViews } from './BillDetailViews';
 import { BillEditForm } from './BillEditForm';
 import { BillDescription } from './BillDescription';
@@ -21,12 +22,14 @@ export interface BillDetailContentProps {
   // Confirm can send the edited values.
   edits?: BillEdits | null;
   onEditsChange?: (edits: BillEdits) => void;
+  errors?: BillEditError[];
 }
 
 export function BillDetailContent({
   id,
   edits = null,
   onEditsChange = () => undefined,
+  errors = [],
 }: BillDetailContentProps): ReactElement {
   const { t } = useTranslation('bills');
   const q = useBillDetail(id);
@@ -70,7 +73,11 @@ export function BillDetailContent({
         {edits ? (
           <div className="flex flex-col gap-4">
             <BillDescription bill={bill} />
-            <BillEditForm edits={edits} onChange={onEditsChange} />
+            <BillEditForm
+              edits={edits}
+              onChange={onEditsChange}
+              errors={errors}
+            />
           </div>
         ) : (
           <BillDetailSummary bill={bill} />

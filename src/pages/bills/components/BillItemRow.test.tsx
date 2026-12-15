@@ -115,6 +115,31 @@ describe('BillItemRow (refactor parity)', () => {
   });
 });
 
+describe('BillItemRow — price', () => {
+  it.each([0, 0.004])('asks to check a price of %d', (final_price) => {
+    renderRow(makeItem({ final_price }));
+    const price = screen.getByLabelText('Price');
+    expect(price).toHaveAccessibleDescription('Price is 0 — check it');
+    expect(price).not.toHaveAttribute('aria-invalid');
+  });
+
+  it.each([2, -2, null])('has no zero hint for %s', (final_price) => {
+    renderRow(makeItem({ final_price }));
+    expect(screen.queryByText('Price is 0 — check it')).toBeNull();
+  });
+
+  it('takes a minus in the price but not in the quantity', async () => {
+    const onPatch = vi.fn();
+    render(<StatefulRow initial={makeItem()} onPatch={onPatch} />);
+    await userEvent.clear(screen.getByLabelText('Price'));
+    await userEvent.type(screen.getByLabelText('Price'), '-2');
+    expect(onPatch).toHaveBeenLastCalledWith({ final_price: -2 });
+    await userEvent.clear(screen.getByLabelText('Qty'));
+    await userEvent.type(screen.getByLabelText('Qty'), '-2');
+    expect(onPatch).toHaveBeenLastCalledWith({ quantity: 2 });
+  });
+});
+
 describe('BillItemRow — sub-category', () => {
   let mock: MockAdapter;
   beforeEach(() => {

@@ -8,6 +8,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { apiClient } from '@/auth/apiClient';
 import { HouseholdTestProvider } from '@/test/household';
 import type { BillEditItem, BillEdits } from '@/types/bills';
+import { billEditErrors } from '../billEditErrors';
 import { BillEditForm } from './BillEditForm';
 
 function makeItem(overrides: Partial<BillEditItem>): BillEditItem {
@@ -44,19 +45,31 @@ function makeEdits(overrides: Partial<BillEdits> = {}): BillEdits {
 }
 
 // Keeps the edits in state the way the pages do.
-function Host({ initial }: { initial: BillEdits }): ReactElement {
+function Host({
+  initial,
+  showErrors,
+}: {
+  initial: BillEdits;
+  showErrors: boolean;
+}): ReactElement {
   const [edits, setEdits] = useState(initial);
-  return <BillEditForm edits={edits} onChange={setEdits} />;
+  return (
+    <BillEditForm
+      edits={edits}
+      onChange={setEdits}
+      {...(showErrors ? { errors: billEditErrors(edits) } : {})}
+    />
+  );
 }
 
-function renderForm(initial = makeEdits()): void {
+function renderForm(initial = makeEdits(), showErrors = false): void {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
   render(
     <QueryClientProvider client={client}>
       <HouseholdTestProvider>
-        <Host initial={initial} />
+        <Host initial={initial} showErrors={showErrors} />
       </HouseholdTestProvider>
     </QueryClientProvider>
   );
@@ -195,6 +208,66 @@ describe('BillEditForm', () => {
       expect(qty).toHaveAttribute('aria-invalid', 'true');
     });
   });
+
+  describe('errors', () => {
+    const fields = (name: string): HTMLElement[] => [
+      ...document.querySelectorAll<HTMLElement>(`[data-bill-field="${name}"]`),
+    ];
+
+    it.each<[string, Partial<BillEdits>, string]>([
+      ['bill_date', { bill_date: '' }, 'Enter a date'],
+      ['total_amount', { total_amount: 0 }, 'The total must be more than 0'],
+      [
+        'fiscal_register_id',
+        { fiscal_register_id: 'x'.repeat(65) },
+        'Up to 64 characters',
+      ],
+      [
+        'fiscal_receipt_number',
+        { fiscal_receipt_number: 'x'.repeat(65) },
+        'Up to 64 characters',
+      ],
+      ['purchase_time', { purchase_time: '25:00' }, 'Enter the time as HH:MM'],
+      [
+        'items.0.name',
+        { items: [makeItem({ name: '' })] },
+        'Enter a name or pick a category',
+      ],
+      [
+        'items.0.quantity',
+        { items: [makeItem({ quantity: null })] },
+        'Enter a quantity',
+      ],
+      [
+        'items.0.final_price',
+        { items: [makeItem({ final_price: null })] },
+        'Enter an amount',
+      ],
+    ])('describes %s', (name, patch, text) => {
+      renderForm(makeEdits(patch), true);
+      const found = fields(name);
+      // A line field is in the desktop row and in the phone card.
+      expect(found).toHaveLength(name.startsWith('items') ? 2 : 1);
+      for (const el of found) {
+        expect(el).toHaveAttribute('aria-invalid', 'true');
+        expect(el).toHaveAccessibleDescription(text);
+      }
+    });
+
+    it('asks for an item next to Add item', () => {
+      renderForm(makeEdits({ items: [] }), true);
+      const add = screen.getByRole('button', { name: /add item/i });
+      expect(fields('items')).toEqual([add]);
+      expect(add).toHaveAccessibleDescription('Add at least one item');
+    });
+
+    it('marks nothing without errors', () => {
+      renderForm(makeEdits({ bill_date: '', total_amount: 0, items: [] }));
+      expect(document.querySelector('[aria-invalid="true"]')).toBeNull();
+      expect(screen.queryByText('Add at least one item')).toBeNull();
+    });
+  });
+
   describe('currency', () => {
     const currencySelect = (): HTMLSelectElement =>
       screen.getByLabelText<HTMLSelectElement>(/^currency$/i);

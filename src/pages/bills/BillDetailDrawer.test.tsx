@@ -17,6 +17,7 @@ import { MoveResultProvider } from './move/MoveResultProvider';
 import { BillDetailDrawer } from './BillDetailDrawer';
 import type { ReactElement } from 'react';
 import { HouseholdTestProvider } from '@/test/household';
+import { stubReceiptPhoto } from '@/test/receiptPhoto';
 import { Toaster } from '@/components/ui/toaster';
 import { mockMatchMedia } from '@/test/matchMedia';
 
@@ -409,11 +410,18 @@ describe('BillDetailDrawer', () => {
       expect(postedBody()).not.toHaveProperty('market_id');
     });
 
-    it('disables Confirm while the edited form is invalid', async () => {
+    it('Confirm says what is wrong with the edited form', async () => {
       mock.onGet(DETAIL).reply(200, draftBill);
       renderAt('/bills/drafts/d1');
-      await userEvent.clear(await screen.findByLabelText('Total amount'));
-      expect(confirmButton()).toBeDisabled();
+      const total = await screen.findByLabelText('Total amount');
+      await userEvent.clear(total);
+      await userEvent.type(total, '0');
+      await userEvent.click(confirmButton());
+      expect(total).toHaveAccessibleDescription(
+        'The total must be more than 0'
+      );
+      expect(total).toHaveFocus();
+      expect(mock.history.post).toHaveLength(0);
     });
 
     it('disables Confirm while the request runs', async () => {
@@ -712,14 +720,7 @@ describe('BillDetailDrawer failed bill', () => {
 
   beforeEach(() => {
     mock = new MockAdapter(apiClient);
-    vi.stubGlobal('URL', {
-      ...URL,
-      createObjectURL: () => 'blob:failed-photo',
-      revokeObjectURL: () => undefined,
-    });
-    mock
-      .onGet('/households/hh-1/bills/drafts/d1/image')
-      .reply(200, new Blob(['x'], { type: 'image/jpeg' }));
+    stubReceiptPhoto(mock);
   });
   afterEach(() => {
     mock.restore();
@@ -751,17 +752,24 @@ describe('BillDetailDrawer failed bill', () => {
     );
     expect(await screen.findByAltText('Receipt photo')).toHaveAttribute(
       'src',
-      'blob:failed-photo'
+      'blob:receipt'
     );
   });
 
-  it('Confirm is disabled until a line with a name and price is added', async () => {
+  it('Confirm asks for a total and a line until both are there', async () => {
     mock.onGet(DETAIL).reply(200, failedBill);
     renderAt('/bills/drafts/d1');
     await screen.findByLabelText('Market name');
-    expect(confirmButton()).toBeDisabled();
+    await userEvent.click(confirmButton());
+    expect(
+      screen.getByText('The total must be more than 0')
+    ).toBeInTheDocument();
+    expect(screen.getByText('Add at least one item')).toBeInTheDocument();
+    expect(screen.getByLabelText('Total amount')).toHaveFocus();
+    expect(mock.history.post).toHaveLength(0);
     await addBread();
-    await waitFor(() => expect(confirmButton()).toBeEnabled());
+    expect(screen.queryByText('Add at least one item')).toBeNull();
+    expect(document.querySelector('[aria-invalid="true"]')).toBeNull();
   });
 
   it('adding a line and confirming posts raw_name, product_count and amount', async () => {
@@ -810,5 +818,52 @@ describe('BillDetailDrawer failed bill', () => {
     } finally {
       media.restore();
     }
+  });
+
+  it("a failed bill's photo starts shown", async () => {
+    mock.onGet(DETAIL).reply(200, failedBill);
+    renderAt('/bills/drafts/d1');
+    expect(await screen.findByAltText('Receipt photo')).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Hide photo' })
+    ).toBeInTheDocument();
+  });
+
+  it("a draft's photo starts hidden", async () => {
+    mock.onGet(DETAIL).reply(200, { ...failedBill, status: 'draft' });
+    renderAt('/bills/drafts/d1');
+    const show = await screen.findByRole('button', { name: 'Show photo' });
+    expect(screen.queryByAltText('Receipt photo')).toBeNull();
+    await userEvent.click(show);
+    expect(screen.getByAltText('Receipt photo')).toHaveAttribute(
+      'src',
+      'blob:receipt'
+    );
+  });
+
+  it('a confirmed bill asks for no photo', async () => {
+    mock.onGet(DETAIL).reply(200, { ...failedBill, status: 'confirmed' });
+    renderAt('/bills/confirmed/d1');
+    expect(
+      await screen.findByRole('button', { name: /^edit$/i })
+    ).toBeInTheDocument();
+    expect(
+      mock.history.get.filter((r) => r.url?.endsWith('/image'))
+    ).toHaveLength(0);
+  });
+
+  it('Esc closes the large photo, not the panel', async () => {
+    mock.onGet(DETAIL).reply(200, failedBill);
+    renderAt('/bills/drafts/d1');
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Receipt photo' })
+    );
+    expect(
+      screen.getByRole('dialog', { name: 'Receipt photo' })
+    ).toBeInTheDocument();
+    await userEvent.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog', { name: 'Receipt photo' })).toBeNull();
+    expect(screen.getByText(/bill details/i)).toBeInTheDocument();
+    expect(screen.getByTestId('loc')).toHaveTextContent('/bills/drafts/d1');
   });
 });

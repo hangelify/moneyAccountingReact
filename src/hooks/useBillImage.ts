@@ -14,7 +14,8 @@ export function useBillImage(id: string | undefined): BillImage {
   const hid = useActiveHouseholdId();
   const q = useQuery({
     queryKey: ['households', hid, 'bill-image', id],
-    queryFn: () => billsApi.draftImage(hid ?? '', id ?? ''),
+    queryFn: ({ signal }) =>
+      billsApi.draftImage(hid ?? '', id ?? '', { signal }),
     enabled: hid !== null && !!id,
     staleTime: Infinity,
     retry: false,

@@ -16,6 +16,8 @@ import type { ReactElement } from 'react';
 import { apiClient } from '@/auth/apiClient';
 import { MoveResultProvider } from './move/MoveResultProvider';
 import { HouseholdTestProvider, makeHouseholdValue } from '@/test/household';
+import { stubReceiptPhoto } from '@/test/receiptPhoto';
+import { mockMatchMedia } from '@/test/matchMedia';
 import { Toaster } from '@/components/ui/toaster';
 import { BillDetailPage } from './BillDetailPage';
 
@@ -165,14 +167,114 @@ describe('BillDetailPage', () => {
     ]);
   });
 
-  it('disables Confirm and Save when every item was removed', async () => {
+  it('asks for an item when every one was removed', async () => {
     mock.onGet(DETAIL).reply(200, draftBill);
     renderAt('/bills/drafts/d1');
     await screen.findByLabelText('Market name');
     await deleteItem(0);
     await deleteItem(0);
-    expect(confirmButton()).toBeDisabled();
-    expect(screen.getByRole('button', { name: /^save$/i })).toBeDisabled();
+    expect(screen.queryByText('Add at least one item')).toBeNull();
+    for (const name of [/^confirm$/i, /^save$/i]) {
+      await userEvent.click(screen.getByRole('button', { name }));
+      expect(screen.getByText('Add at least one item')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /add item/i })).toHaveFocus();
+    }
+    expect(mock.history.post).toHaveLength(0);
+    expect(mock.history.put).toHaveLength(0);
+  });
+
+  it.each([
+    [7.2, 0],
+    [10, -2.8],
+  ])('confirms a draft with lines %d and %d', async (first, second) => {
+    const [milk, apples] = draftBill.items;
+    mock.onGet(DETAIL).reply(200, {
+      ...draftBill,
+      items: [
+        { ...milk, amount: first },
+        { ...apples, amount: second, product_weight: null },
+      ],
+    });
+    mock.onPost(CONFIRM).reply(200, { ...draftBill, status: 'confirmed' });
+    renderAt('/bills/drafts/d1');
+    await userEvent.click(
+      await screen.findByRole('button', { name: /^confirm$/i })
+    );
+    await waitFor(() => expect(mock.history.post).toHaveLength(1));
+    expect(postedBody()).toMatchObject({
+      items: [{ amount: first }, { amount: second }],
+    });
+  });
+
+  it('explains a negative weight on a discount line', async () => {
+    const [milk, apples] = draftBill.items;
+    mock.onGet(DETAIL).reply(200, {
+      ...draftBill,
+      items: [milk, { ...apples, amount: -2.8, product_weight: -0.5 }],
+    });
+    renderAt('/bills/drafts/d1');
+    await userEvent.click(
+      await screen.findByRole('button', { name: /^confirm$/i })
+    );
+    // The table row and the phone card.
+    const weights = screen.getAllByDisplayValue('-0.5');
+    expect(weights).toHaveLength(2);
+    for (const weight of weights) {
+      expect(weight).toHaveAccessibleDescription(
+        'The weight must be more than 0'
+      );
+    }
+    expect(weights).toContain(document.activeElement);
+    expect(mock.history.post).toHaveLength(0);
+  });
+
+  it('shows an error until its field is fixed, then confirms', async () => {
+    mock.onGet(DETAIL).reply(200, draftBill);
+    mock.onPost(CONFIRM).reply(200, { ...draftBill, status: 'confirmed' });
+    renderAt('/bills/drafts/d1');
+    const total = await screen.findByLabelText('Total amount');
+    await userEvent.clear(total);
+    await userEvent.type(total, '0');
+    expect(total).not.toHaveAttribute('aria-invalid');
+    await userEvent.click(confirmButton());
+    expect(total).toHaveAccessibleDescription('The total must be more than 0');
+    expect(total).toHaveFocus();
+    expect(mock.history.post).toHaveLength(0);
+    await userEvent.clear(total);
+    await userEvent.type(total, '5');
+    expect(total).not.toHaveAttribute('aria-invalid');
+    await userEvent.click(confirmButton());
+    await waitFor(() => expect(mock.history.post).toHaveLength(1));
+  });
+
+  it('keeps an error on its line when one above is removed', async () => {
+    mock.onGet(DETAIL).reply(200, draftBill);
+    renderAt('/bills/drafts/d1');
+    await screen.findByLabelText('Market name');
+    const add = screen.getByRole('button', { name: /add item/i });
+    await userEvent.click(add);
+    await userEvent.type(priceInput(2), '1');
+    await userEvent.click(confirmButton());
+    const name = (index: number): HTMLElement | null =>
+      document.querySelector(`[data-row-name="${String(index)}"]`);
+    expect(name(2)).toHaveFocus();
+    await deleteItem(0);
+    expect(name(1)).toHaveAccessibleDescription(
+      'Enter a name or pick a category'
+    );
+    expect(name(0)).not.toHaveAttribute('aria-invalid');
+  });
+
+  it('Reset hides the errors', async () => {
+    mock.onGet(DETAIL).reply(200, draftBill);
+    renderAt('/bills/drafts/d1');
+    const date = await screen.findByLabelText('Date');
+    await userEvent.clear(date);
+    await userEvent.click(confirmButton());
+    expect(screen.getByText('Enter a date')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: /^reset$/i }));
+    await userEvent.clear(screen.getByLabelText('Date'));
+    expect(screen.queryByText('Enter a date')).toBeNull();
   });
 
   it('warns on a saved bill whose items do not match its total', async () => {
@@ -527,6 +629,26 @@ describe('BillDetailPage duplicates', () => {
     );
   });
 
+  it('errors of one draft do not show on another', async () => {
+    const noTotal = { ...draftBill, total_amount: 0 };
+    mock.onGet(DETAIL).reply(200, noTotal);
+    mock
+      .onGet('/households/hh-1/bills/d2')
+      .reply(200, { ...noTotal, id: 'd2', market: null });
+    renderWithNav('/bills/drafts/d1');
+    await userEvent.click(
+      await screen.findByRole('button', { name: /^confirm$/i })
+    );
+    expect(
+      screen.getByText('The total must be more than 0')
+    ).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('link', { name: 'go d2' }));
+    await waitFor(() =>
+      expect(screen.getByLabelText('Market name')).toHaveValue('')
+    );
+    expect(screen.queryByText('The total must be more than 0')).toBeNull();
+  });
+
   it('receipt fields show when set', async () => {
     mock.onGet(C1).reply(200, {
       ...confirmedBill,
@@ -643,6 +765,24 @@ describe('BillDetailPage save', () => {
     mock.onGet(DETAIL).reply(200, confirmed);
     renderAt('/bills/confirmed/d1');
     await userEvent.click(await screen.findByRole('button', { name: /edit/i }));
+    expect(saveButton()).toBeDisabled();
+  });
+
+  it('Save says what is wrong instead of sending', async () => {
+    mock.onGet(DETAIL).reply(200, confirmed);
+    renderAt('/bills/confirmed/d1');
+    await userEvent.click(await screen.findByRole('button', { name: /edit/i }));
+    await userEvent.clear(priceInput(1));
+    await userEvent.click(saveButton());
+    expect(priceInput(1)).toHaveFocus();
+    expect(priceInput(1)).toHaveAccessibleDescription('Enter an amount');
+    expect(mock.history.put).toHaveLength(0);
+  });
+
+  it('keeps Save disabled on an untouched draft with errors', async () => {
+    mock.onGet(DETAIL).reply(200, { ...draftBill, total_amount: 0 });
+    renderAt('/bills/drafts/d1');
+    await screen.findByLabelText('Market name');
     expect(saveButton()).toBeDisabled();
   });
 
@@ -863,15 +1003,9 @@ describe('BillDetailPage delete', () => {
         },
       ],
     };
-    const IMAGE = '/households/hh-1/bills/drafts/d1/image';
 
     beforeEach(() => {
-      vi.stubGlobal('URL', {
-        ...URL,
-        createObjectURL: () => 'blob:failed-photo',
-        revokeObjectURL: () => undefined,
-      });
-      mock.onGet(IMAGE).reply(200, new Blob(['x'], { type: 'image/jpeg' }));
+      stubReceiptPhoto(mock);
     });
     afterEach(() => {
       vi.unstubAllGlobals();
@@ -899,8 +1033,9 @@ describe('BillDetailPage delete', () => {
         'role',
         'status'
       );
+      // One photo, not a second one by the error text.
       const img = await screen.findByAltText('Receipt photo');
-      expect(img).toHaveAttribute('src', 'blob:failed-photo');
+      expect(img).toHaveAttribute('src', 'blob:receipt');
       expect(screen.getByRole('button', { name: /^reset$/i })).toBeDisabled();
     });
 
@@ -916,13 +1051,20 @@ describe('BillDetailPage delete', () => {
       ).toHaveAttribute('role', 'status');
     });
 
-    it('Confirm is disabled until a line with a name and price is added', async () => {
+    it('Confirm asks for a total and a line until both are there', async () => {
       mock.onGet(DETAIL).reply(200, failedBill);
       renderAt('/bills/drafts/d1');
       await screen.findByLabelText('Market name');
-      expect(confirmButton()).toBeDisabled();
+      await userEvent.click(confirmButton());
+      expect(
+        screen.getByText('The total must be more than 0')
+      ).toBeInTheDocument();
+      expect(screen.getByText('Add at least one item')).toBeInTheDocument();
+      expect(screen.getByLabelText('Total amount')).toHaveFocus();
+      expect(mock.history.post).toHaveLength(0);
       await addBread();
-      await waitFor(() => expect(confirmButton()).toBeEnabled());
+      expect(screen.queryByText('Add at least one item')).toBeNull();
+      expect(document.querySelector('[aria-invalid="true"]')).toBeNull();
     });
 
     it('adding a line and confirming posts raw_name, product_count and amount', async () => {
@@ -948,6 +1090,129 @@ describe('BillDetailPage delete', () => {
       await screen.findByLabelText('Market name');
       expect(screen.queryByText(/look-alike|duplicate/i)).toBeNull();
       expect(screen.queryByRole('button', { name: /mark/i })).toBeNull();
+    });
+  });
+
+  describe('the receipt photo', () => {
+    const COLUMNS = 'grid-cols-[minmax(0,1fr)_18rem]';
+    const body = (): HTMLElement => screen.getByTestId('bill-detail-body');
+    const imageRequests = (): number =>
+      mock.history.get.filter((r) => r.url?.endsWith('/image')).length;
+
+    afterEach(() => {
+      vi.unstubAllGlobals();
+    });
+
+    it('is beside the form of a draft on a wide screen', async () => {
+      const media = mockMatchMedia(true);
+      try {
+        stubReceiptPhoto(mock);
+        mock.onGet(DETAIL).reply(200, draftBill);
+        renderAt('/bills/drafts/d1');
+        expect(await screen.findByAltText('Receipt photo')).toHaveAttribute(
+          'src',
+          'blob:receipt'
+        );
+        expect(body()).toHaveClass(COLUMNS);
+        expect(screen.queryByRole('button', { name: 'Hide photo' })).toBeNull();
+      } finally {
+        media.restore();
+      }
+    });
+
+    it('is above the form of a draft on a narrower screen', async () => {
+      stubReceiptPhoto(mock);
+      mock.onGet(DETAIL).reply(200, draftBill);
+      renderAt('/bills/drafts/d1');
+      const img = await screen.findByAltText('Receipt photo');
+      expect(
+        screen.getByRole('button', { name: 'Hide photo' })
+      ).toBeInTheDocument();
+      expect(body()).not.toHaveClass(COLUMNS);
+      expect(
+        img.compareDocumentPosition(screen.getByLabelText('Market name')) &
+          Node.DOCUMENT_POSITION_FOLLOWING
+      ).toBeTruthy();
+    });
+
+    it.each(['confirmed', 'duplicate'])(
+      'is not requested for a %s bill',
+      async (status) => {
+        stubReceiptPhoto(mock);
+        mock.onGet(DETAIL).reply(200, { ...draftBill, status });
+        renderAt('/bills/confirmed/d1');
+        expect(await screen.findByText('MILK')).toBeInTheDocument();
+        expect(imageRequests()).toBe(0);
+      }
+    );
+
+    it.each([
+      ['there is none', false],
+      ['the storage refuses the link', true],
+    ])('leaves just the form when %s', async (_, hasPhoto) => {
+      const media = mockMatchMedia(true);
+      try {
+        // Without the stub the image request gets a 404.
+        if (hasPhoto) stubReceiptPhoto(mock, 403);
+        mock.onGet(DETAIL).reply(200, draftBill);
+        renderAt('/bills/drafts/d1');
+        expect(await screen.findByLabelText('Market name')).toBeInTheDocument();
+        await waitFor(() => expect(imageRequests()).toBe(1));
+        // Let the failed download settle.
+        await new Promise((resolve) => setTimeout(resolve, 20));
+        expect(screen.queryByAltText('Receipt photo')).toBeNull();
+        expect(body()).not.toHaveClass(COLUMNS);
+      } finally {
+        media.restore();
+      }
+    });
+
+    it('does not take the focus or the typed text when it arrives', async () => {
+      const media = mockMatchMedia(true);
+      try {
+        const fetchMock = stubReceiptPhoto(mock);
+        const arrivals: ((res: Response) => void)[] = [];
+        fetchMock.mockReturnValue(
+          new Promise<Response>((resolve) => {
+            arrivals.push(resolve);
+          })
+        );
+        mock.onGet(DETAIL).reply(200, draftBill);
+        renderAt('/bills/drafts/d1');
+        const market = await screen.findByLabelText('Market name');
+        await userEvent.clear(market);
+        await userEvent.type(market, 'Li');
+        await waitFor(() => expect(fetchMock).toHaveBeenCalled());
+        arrivals.forEach((arrive) => arrive(new Response('img')));
+        expect(await screen.findByAltText('Receipt photo')).toBeInTheDocument();
+        expect(market).toHaveFocus();
+        expect(screen.getByLabelText('Market name')).toBe(market);
+        expect(market).toHaveValue('Li');
+      } finally {
+        media.restore();
+      }
+    });
+
+    it('goes away once the draft is confirmed', async () => {
+      stubReceiptPhoto(mock);
+      const priced = {
+        ...draftBill,
+        items: draftBill.items.map((i) => ({
+          ...i,
+          sub_category: draftBill.items[0]?.sub_category,
+        })),
+      };
+      mock.onGet(DETAIL).replyOnce(200, priced);
+      mock.onGet(DETAIL).reply(200, { ...priced, status: 'confirmed' });
+      mock.onPost(CONFIRM).reply(200, { ...priced, status: 'confirmed' });
+      renderAt('/bills/drafts/d1');
+      await screen.findByAltText('Receipt photo');
+      await userEvent.click(confirmButton());
+      await waitFor(() => expect(mock.history.post).toHaveLength(1));
+      await waitFor(() =>
+        expect(screen.queryByAltText('Receipt photo')).toBeNull()
+      );
+      expect(imageRequests()).toBe(1);
     });
   });
 });

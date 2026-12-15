@@ -53,6 +53,34 @@ describe('BillItemCard — category', () => {
   });
 });
 
+describe('BillItemCard — price', () => {
+  const sign = (): HTMLElement =>
+    screen.getByRole('button', { name: 'Change sign' });
+
+  // An iPhone's decimal keypad has no minus.
+  it.each([
+    [2, -2],
+    [-2, 2],
+  ])('turns %d into %d with the sign button', async (from, to) => {
+    const onChange = vi.fn();
+    renderCard(makeItem({ final_price: from }), onChange);
+    await userEvent.click(sign());
+    expect(onChange).toHaveBeenCalledWith({ final_price: to });
+  });
+
+  it.each([null, 0])('has nothing to flip for %s', (final_price) => {
+    renderCard(makeItem({ final_price }));
+    expect(sign()).toBeDisabled();
+  });
+
+  it('asks to check a zero price', () => {
+    renderCard(makeItem({ final_price: 0 }));
+    expect(screen.getByLabelText('Price')).toHaveAccessibleDescription(
+      'Price is 0 — check it'
+    );
+  });
+});
+
 describe('BillItemCard (refactor parity)', () => {
   it('renders name and price inputs in a card layout', () => {
     renderCard(makeItem());

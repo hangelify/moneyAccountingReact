@@ -6,11 +6,14 @@ import { ArrowLeft } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useBillDetail } from '@/hooks/useBillDetail';
 import { ApiError } from '@/auth/apiError';
+import { cn } from '@/lib/utils';
+import { useMediaQuery } from '@/lib/useMediaQuery';
 import { BillDescription } from './components/BillDescription';
 import { BillDetailTable } from './components/BillDetailTable';
 import { BillEditForm } from './components/BillEditForm';
 import { SavedBillTotalsBanner } from './components/BillTotalsBanner';
 import { BillDetailViews } from './components/BillDetailViews';
+import { BillPhoto } from './components/BillPhoto';
 import { BillDuplicateSection } from './components/BillDuplicateSection';
 import { FailedBillNotice } from './components/FailedBillNotice';
 import { DeleteBillButton } from './components/DeleteBillButton';
@@ -28,6 +31,7 @@ export function BillDetailPage(): ReactElement | null {
     edits,
     setEdits,
     isEdited,
+    shownErrors,
     isFailed,
     toggleEdit,
     confirm,
@@ -45,6 +49,9 @@ export function BillDetailPage(): ReactElement | null {
     canMove,
     moveBlockedByEdits,
   } = actions;
+  const { photoUrl } = actions;
+  // Wide enough for the photo column next to the items table.
+  const isWide = useMediaQuery('(min-width: 1400px)');
   const headingRef = useRef<HTMLHeadingElement>(null);
 
   // The page replaces the list: start at the top and move focus to the page.
@@ -90,16 +97,40 @@ export function BillDetailPage(): ReactElement | null {
         {isFailed && <FailedBillNotice bill={q.data} />}
         {!isFailed && <BillDuplicateSection bill={q.data} actions={actions} />}
         {edits === null && <SavedBillTotalsBanner bill={q.data} />}
-        <BillDetailViews key={id} bill={q.data} editing={edits !== null}>
-          {edits ? (
-            <div className="flex flex-col gap-4">
-              <BillDescription bill={q.data} />
-              <BillEditForm edits={edits} onChange={setEdits} />
-            </div>
-          ) : (
-            <BillDetailTable bill={q.data} />
+        {/* Always the same element: the form must not remount, and lose the
+            focus, when the photo arrives. */}
+        <div
+          data-testid="bill-detail-body"
+          className={cn(
+            'grid gap-6',
+            isWide && photoUrl !== null
+              ? 'grid-cols-[minmax(0,1fr)_18rem]'
+              : 'grid-cols-1'
           )}
-        </BillDetailViews>
+        >
+          {photoUrl !== null && (
+            <BillPhoto
+              key={`photo-${id}`}
+              url={photoUrl}
+              side={isWide}
+              collapsible={!isWide}
+            />
+          )}
+          <BillDetailViews key={id} bill={q.data} editing={edits !== null}>
+            {edits ? (
+              <div className="flex flex-col gap-4">
+                <BillDescription bill={q.data} />
+                <BillEditForm
+                  edits={edits}
+                  onChange={setEdits}
+                  errors={shownErrors}
+                />
+              </div>
+            ) : (
+              <BillDetailTable bill={q.data} />
+            )}
+          </BillDetailViews>
+        </div>
       </>
     );
   };

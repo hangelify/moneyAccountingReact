@@ -372,11 +372,6 @@
       "count": 2
     }
   },
-  "src/lib/decimal.ts": {
-    "sonarjs/super-linear-regex": {
-      "count": 1
-    }
-  },
   "src/lib/period.ts": {
     "@typescript-eslint/restrict-template-expressions": {
       "count": 3
@@ -519,7 +514,7 @@
   },
   "src/pages/bills/billDetailEdits.test.ts": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 4
+      "count": 2
     }
   },
   "src/pages/bills/billToSpending.test.ts": {

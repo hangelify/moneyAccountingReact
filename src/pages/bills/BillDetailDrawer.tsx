@@ -12,6 +12,7 @@ import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { useMediaQuery } from '@/lib/useMediaQuery';
 import { BillDetailContent } from './components/BillDetailContent';
+import { BillPhoto } from './components/BillPhoto';
 import { BillDuplicateSection } from './components/BillDuplicateSection';
 import { FailedBillNotice } from './components/FailedBillNotice';
 import { DeleteBillButton } from './components/DeleteBillButton';
@@ -28,6 +29,7 @@ export function BillDetailDrawer(): ReactElement | null {
     edits,
     setEdits,
     isEdited,
+    shownErrors,
     isFailed,
     toggleEdit,
     confirm,
@@ -99,13 +101,24 @@ export function BillDetailDrawer(): ReactElement | null {
             </div>
           )}
         </SheetHeader>
-        {bill && isFailed && (
-          <FailedBillNotice bill={bill} collapsiblePhoto={!isDesktop} />
-        )}
+        {bill && isFailed && <FailedBillNotice bill={bill} />}
         {bill && !isFailed && (
           <BillDuplicateSection bill={bill} actions={actions} />
         )}
-        <BillDetailContent id={id} edits={edits} onEditsChange={setEdits} />
+        {actions.photoUrl !== null && (
+          <BillPhoto
+            key={id}
+            url={actions.photoUrl}
+            collapsible={!isDesktop}
+            defaultShown={isFailed}
+          />
+        )}
+        <BillDetailContent
+          id={id}
+          edits={edits}
+          onEditsChange={setEdits}
+          errors={shownErrors}
+        />
         {bill && (
           <div className="mt-auto flex flex-col gap-2">
             {moveVisible && (
