@@ -14,10 +14,12 @@ export interface FailedBillNoticeProps {
 // the lines from.
 export function FailedBillNotice({
   bill,
-  collapsiblePhoto = false,
+  collapsiblePhoto,
 }: FailedBillNoticeProps): ReactElement {
   const { t } = useTranslation('bills');
-  const { url } = useBillImage(bill.id);
+  const { url } = useBillImage(
+    collapsiblePhoto === undefined ? undefined : bill.id
+  );
   const [photoShown, setPhotoShown] = useState(true);
   const showPhoto = url !== null && (!collapsiblePhoto || photoShown);
 

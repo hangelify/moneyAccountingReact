@@ -17,6 +17,7 @@ import { apiClient } from '@/auth/apiClient';
 import { MoveResultProvider } from './move/MoveResultProvider';
 import { HouseholdTestProvider, makeHouseholdValue } from '@/test/household';
 import { stubReceiptPhoto } from '@/test/receiptPhoto';
+import { mockMatchMedia } from '@/test/matchMedia';
 import { Toaster } from '@/components/ui/toaster';
 import { BillDetailPage } from './BillDetailPage';
 
@@ -1032,6 +1033,7 @@ describe('BillDetailPage delete', () => {
         'role',
         'status'
       );
+      // One photo, not a second one by the error text.
       const img = await screen.findByAltText('Receipt photo');
       expect(img).toHaveAttribute('src', 'blob:receipt');
       expect(screen.getByRole('button', { name: /^reset$/i })).toBeDisabled();
@@ -1088,6 +1090,129 @@ describe('BillDetailPage delete', () => {
       await screen.findByLabelText('Market name');
       expect(screen.queryByText(/look-alike|duplicate/i)).toBeNull();
       expect(screen.queryByRole('button', { name: /mark/i })).toBeNull();
+    });
+  });
+
+  describe('the receipt photo', () => {
+    const COLUMNS = 'grid-cols-[minmax(0,1fr)_18rem]';
+    const body = (): HTMLElement => screen.getByTestId('bill-detail-body');
+    const imageRequests = (): number =>
+      mock.history.get.filter((r) => r.url?.endsWith('/image')).length;
+
+    afterEach(() => {
+      vi.unstubAllGlobals();
+    });
+
+    it('is beside the form of a draft on a wide screen', async () => {
+      const media = mockMatchMedia(true);
+      try {
+        stubReceiptPhoto(mock);
+        mock.onGet(DETAIL).reply(200, draftBill);
+        renderAt('/bills/drafts/d1');
+        expect(await screen.findByAltText('Receipt photo')).toHaveAttribute(
+          'src',
+          'blob:receipt'
+        );
+        expect(body()).toHaveClass(COLUMNS);
+        expect(screen.queryByRole('button', { name: 'Hide photo' })).toBeNull();
+      } finally {
+        media.restore();
+      }
+    });
+
+    it('is above the form of a draft on a narrower screen', async () => {
+      stubReceiptPhoto(mock);
+      mock.onGet(DETAIL).reply(200, draftBill);
+      renderAt('/bills/drafts/d1');
+      const img = await screen.findByAltText('Receipt photo');
+      expect(
+        screen.getByRole('button', { name: 'Hide photo' })
+      ).toBeInTheDocument();
+      expect(body()).not.toHaveClass(COLUMNS);
+      expect(
+        img.compareDocumentPosition(screen.getByLabelText('Market name')) &
+          Node.DOCUMENT_POSITION_FOLLOWING
+      ).toBeTruthy();
+    });
+
+    it.each(['confirmed', 'duplicate'])(
+      'is not requested for a %s bill',
+      async (status) => {
+        stubReceiptPhoto(mock);
+        mock.onGet(DETAIL).reply(200, { ...draftBill, status });
+        renderAt('/bills/confirmed/d1');
+        expect(await screen.findByText('MILK')).toBeInTheDocument();
+        expect(imageRequests()).toBe(0);
+      }
+    );
+
+    it.each([
+      ['there is none', false],
+      ['the storage refuses the link', true],
+    ])('leaves just the form when %s', async (_, hasPhoto) => {
+      const media = mockMatchMedia(true);
+      try {
+        // Without the stub the image request gets a 404.
+        if (hasPhoto) stubReceiptPhoto(mock, 403);
+        mock.onGet(DETAIL).reply(200, draftBill);
+        renderAt('/bills/drafts/d1');
+        expect(await screen.findByLabelText('Market name')).toBeInTheDocument();
+        await waitFor(() => expect(imageRequests()).toBe(1));
+        // Let the failed download settle.
+        await new Promise((resolve) => setTimeout(resolve, 20));
+        expect(screen.queryByAltText('Receipt photo')).toBeNull();
+        expect(body()).not.toHaveClass(COLUMNS);
+      } finally {
+        media.restore();
+      }
+    });
+
+    it('does not take the focus or the typed text when it arrives', async () => {
+      const media = mockMatchMedia(true);
+      try {
+        const fetchMock = stubReceiptPhoto(mock);
+        const arrivals: ((res: Response) => void)[] = [];
+        fetchMock.mockReturnValue(
+          new Promise<Response>((resolve) => {
+            arrivals.push(resolve);
+          })
+        );
+        mock.onGet(DETAIL).reply(200, draftBill);
+        renderAt('/bills/drafts/d1');
+        const market = await screen.findByLabelText('Market name');
+        await userEvent.clear(market);
+        await userEvent.type(market, 'Li');
+        await waitFor(() => expect(fetchMock).toHaveBeenCalled());
+        arrivals.forEach((arrive) => arrive(new Response('img')));
+        expect(await screen.findByAltText('Receipt photo')).toBeInTheDocument();
+        expect(market).toHaveFocus();
+        expect(screen.getByLabelText('Market name')).toBe(market);
+        expect(market).toHaveValue('Li');
+      } finally {
+        media.restore();
+      }
+    });
+
+    it('goes away once the draft is confirmed', async () => {
+      stubReceiptPhoto(mock);
+      const priced = {
+        ...draftBill,
+        items: draftBill.items.map((i) => ({
+          ...i,
+          sub_category: draftBill.items[0]?.sub_category,
+        })),
+      };
+      mock.onGet(DETAIL).replyOnce(200, priced);
+      mock.onGet(DETAIL).reply(200, { ...priced, status: 'confirmed' });
+      mock.onPost(CONFIRM).reply(200, { ...priced, status: 'confirmed' });
+      renderAt('/bills/drafts/d1');
+      await screen.findByAltText('Receipt photo');
+      await userEvent.click(confirmButton());
+      await waitFor(() => expect(mock.history.post).toHaveLength(1));
+      await waitFor(() =>
+        expect(screen.queryByAltText('Receipt photo')).toBeNull()
+      );
+      expect(imageRequests()).toBe(1);
     });
   });
 });
