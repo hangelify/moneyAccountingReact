@@ -29,6 +29,8 @@ interface LimitFormProps {
   hid: string;
   target: LimitTarget;
   current: SpendingLimit | null;
+  /** The target's versions from history; empty when it is not loaded. */
+  past: SpendingLimit[];
   currency: string;
   /** `true` after a save, `false` on cancel or when the limit is gone. */
   onDone: (saved: boolean) => void;
@@ -39,6 +41,7 @@ export function LimitForm({
   hid,
   target,
   current,
+  past,
   currency,
   onDone,
 }: LimitFormProps): ReactElement {
@@ -54,7 +57,7 @@ export function LimitForm({
     confirmReplace,
     cancelReplace,
   } = useLimitForm(hid, target, current, onDone);
-  const hint = limitHint(periodType, current, todayUtcIsoDate());
+  const hint = limitHint(periodType, current, todayUtcIsoDate(), past);
 
   const onKeyDown = (e: KeyboardEvent): void => {
     // Esc in the dialog bubbles here through the portal: it closes only that.
@@ -199,7 +202,7 @@ function conflictText(
   return t(`errors.${conflict.reason}`);
 }
 
-/** "Applies from Q4 2026. …", the periods left without a limit and what
+/** "Applies from Q4 2026. …", the past periods that lose their limit and what
  *  happens to the old balance. */
 function hintText(
   hint: LimitHint,
@@ -210,11 +213,15 @@ function hintText(
   const newStart = formatPeriod(newType, hint.start, lang);
   const parts = [t('hint.from', { period: newStart })];
   if (hint.lostPeriods !== null) {
-    const { type, starts } = hint.lostPeriods;
-    const periods = joinPeriods(
-      starts.map((s) => formatPeriod(type, s, lang)),
-      t
-    );
+    const { type, runs } = hint.lostPeriods;
+    const periods = runs
+      .map((run) =>
+        joinPeriods(
+          run.map((s) => formatPeriod(type, s, lang)),
+          t
+        )
+      )
+      .join(', ');
     parts.push(t(`hint.lost_${type}`, { periods }));
   }
   if (hint.carry?.kind === 'seam') {

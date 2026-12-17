@@ -80,6 +80,9 @@ export function LimitRow({
           hid={hid}
           target={row.target}
           current={row.limit}
+          past={row.history.flatMap((e) =>
+            e.kind === 'version' ? [e.limit] : []
+          )}
           currency={currency}
           onDone={onDone}
         />

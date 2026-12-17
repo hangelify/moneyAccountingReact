@@ -275,6 +275,26 @@ describe('LimitRow', () => {
     );
     expect(refresh).toHaveBeenCalledWith(true);
   });
+
+  it('warns in the form about the months of past versions', async () => {
+    const past = makeLimit({
+      effective_from: '2026-09-01',
+      effective_to: '2026-11-01',
+    });
+    const history: HistoryEntry[] = [
+      {
+        kind: 'version',
+        from: '2026-09-01',
+        lastMonth: '2026-10-01',
+        limit: past,
+      },
+    ];
+    renderRow(row({ history }), true);
+    await userEvent.selectOptions(screen.getByLabelText('Period'), 'YEARLY');
+    expect(
+      screen.getByText(/September 2026 and October 2026 will be left/)
+    ).toBeInTheDocument();
+  });
 });
 
 function TwoRows(): ReactElement {
