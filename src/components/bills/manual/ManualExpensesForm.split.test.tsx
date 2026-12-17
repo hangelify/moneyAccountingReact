@@ -1,5 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { screen, waitFor, within } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type MockAdapter from 'axios-mock-adapter';
 import { mockMatchMedia } from '@/test/matchMedia';
@@ -216,6 +222,175 @@ describe('ManualExpensesForm split by groups', () => {
     expect(field(0, 'category')).toHaveTextContent('Dairy');
     expect(field(0, 'amount')).toHaveValue('100');
     expect(field(0, 'note')).toHaveValue('x');
+  });
+
+  // Empties the row's amount, then deletes part 2: part 1 becomes the row.
+  const emptyThenUnsplit = async (first: number | null): Promise<void> => {
+    seed([splitRow(100, [part(first), part(null, pets)])]);
+    renderForm();
+    await waitFor(() => expect(field(0, 'amount')).toHaveFocus());
+    await userEvent.clear(field(0, 'amount'));
+    await userEvent.tab();
+    expect(await screen.findByText('Enter an amount')).toBeInTheDocument();
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Delete part 2, row 1' })
+    );
+    await waitFor(() =>
+      expect(document.getElementById('manual-0-p0-category')).toBeNull()
+    );
+  };
+
+  it('the amount a row takes from its last part is checked again', async () => {
+    await emptyThenUnsplit(27);
+    expect(field(0, 'amount')).toHaveValue('27');
+    await waitFor(() =>
+      expect(screen.queryByText('Enter an amount')).toBeNull()
+    );
+    expect(field(0, 'amount')).not.toHaveAttribute('aria-invalid');
+  });
+
+  it('a zero taken from the last part says so', async () => {
+    await emptyThenUnsplit(0);
+    expect(
+      await screen.findByText('Amount must be greater than 0')
+    ).toBeInTheDocument();
+  });
+
+  it('a row left without an amount keeps its error', async () => {
+    await emptyThenUnsplit(null);
+    expect(screen.getByText('Enter an amount')).toBeInTheDocument();
+    expect(field(0, 'amount')).toHaveAttribute('aria-invalid', 'true');
+  });
+
+  it("splitting again starts without the old parts' errors", async () => {
+    seed([splitRow(100, [part(27), part(0, pets)])]);
+    renderForm();
+    await waitFor(() => expect(field(0, 'amount')).toHaveFocus());
+    await userEvent.click(partField(0, 1, 'amount'));
+    await userEvent.tab();
+    await screen.findByText('Amount must be greater than 0');
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Delete part 2, row 1' })
+    );
+    await userEvent.click(
+      screen.getByRole('button', { name: 'More fields, row 1' })
+    );
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Split by groups' })
+    );
+    await waitFor(() => expect(partField(0, 0, 'category')).toHaveFocus());
+    // The old errors came back through an async check: give it time to run.
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(document.querySelectorAll('[id$="-error"]')).toHaveLength(0);
+  });
+
+  // A click starts in part 1's amount, which holds a zero: an error.
+  const typeZeroInPart = async (): Promise<void> => {
+    seed([splitRow(100, [part(null), part(null, pets)])]);
+    renderForm();
+    await waitFor(() => expect(field(0, 'amount')).toHaveFocus());
+    await userEvent.click(partField(0, 0, 'amount'));
+    await userEvent.keyboard('0');
+  };
+  const ZERO_ERROR = 'Amount must be greater than 0';
+  const giveToSecond = (): HTMLElement =>
+    screen.getByRole('button', { name: 'Give the remainder to part 2, row 1' });
+
+  it('a button works on the first click and leaves the field its focus', async () => {
+    await typeZeroInPart();
+    await userEvent.click(giveToSecond());
+    await waitFor(() => expect(partField(0, 1, 'amount')).toHaveValue('100'));
+    expect(partField(0, 0, 'amount')).toHaveFocus();
+    expect(screen.queryByText(ZERO_ERROR)).toBeNull();
+
+    await userEvent.tab();
+    expect(await screen.findByText(ZERO_ERROR)).toBeInTheDocument();
+  });
+
+  it('a press on an icon or on Add row leaves the field its focus', async () => {
+    await typeZeroInPart();
+    const icon = screen
+      .getByRole('button', { name: 'More fields, row 1' })
+      .querySelector('svg');
+    if (!icon) throw new Error('no icon');
+    // False: the press was cancelled, so the browser keeps the focus.
+    expect(fireEvent.mouseDown(icon)).toBe(false);
+    expect(
+      fireEvent.mouseDown(screen.getByRole('button', { name: 'Add row' }))
+    ).toBe(false);
+  });
+
+  it('a list still opens with the mouse', async () => {
+    await typeZeroInPart();
+    await userEvent.click(partField(0, 1, 'category'));
+    expect(
+      await screen.findByRole('option', { name: 'Pets' })
+    ).toBeInTheDocument();
+  });
+
+  it("the clear dialog's buttons are left alone", async () => {
+    await typeZeroInPart();
+    await userEvent.click(screen.getByRole('button', { name: 'Clear' }));
+    const dialog = await screen.findByRole('dialog');
+    const [button] = within(dialog).getAllByRole('button');
+    if (!button) throw new Error('no button');
+    expect(fireEvent.mouseDown(button)).toBe(true);
+  });
+
+  it('buttons work from the keyboard', async () => {
+    await typeZeroInPart();
+    act(() => giveToSecond().focus());
+    await userEvent.keyboard('{Enter}');
+    await waitFor(() => expect(partField(0, 1, 'amount')).toHaveValue('100'));
+  });
+
+  // Saves a row without a target, splits it, then deletes part 2.
+  const missTargetThenUnsplit = async (
+    pickTarget: () => Promise<void>
+  ): Promise<void> => {
+    seed([{ ...emptyRow(), amount: 100 }]);
+    renderForm();
+    await ready();
+    await save();
+    await screen.findByText('Pick a category or group');
+    await userEvent.click(
+      screen.getByRole('button', { name: 'More fields, row 1' })
+    );
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Split by groups' })
+    );
+    await waitFor(() => expect(partField(0, 0, 'category')).toHaveFocus());
+    await pickTarget();
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Delete part 2, row 1' })
+    );
+    await waitFor(() => expect(field(0, 'category')).toHaveFocus());
+  };
+
+  it('the target a row takes from its last part is checked again', async () => {
+    await missTargetThenUnsplit(() => pick('Groceries'));
+    expect(field(0, 'category')).toHaveTextContent('Groceries');
+    await waitFor(() =>
+      expect(screen.queryByText('Pick a category or group')).toBeNull()
+    );
+  });
+
+  it('a row left without a target keeps its error', async () => {
+    await missTargetThenUnsplit(() => Promise.resolve());
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(screen.getByText('Pick a category or group')).toBeInTheDocument();
+  });
+
+  it('a button takes the focus from an open list', async () => {
+    await typeZeroInPart();
+    await userEvent.click(partField(0, 1, 'category'));
+    await screen.findByRole('option', { name: 'Pets' });
+    const more = screen.getByRole('button', { name: 'More fields, row 1' });
+    await userEvent.click(more);
+    await waitFor(() =>
+      expect(screen.queryByPlaceholderText('Search categories…')).toBeNull()
+    );
+    expect(more).toHaveFocus();
   });
 
   it('without a row amount there is no remainder and nothing is sent', async () => {
