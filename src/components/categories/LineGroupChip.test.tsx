@@ -93,9 +93,10 @@ describe('LineGroupChip', () => {
     ).not.toBeInTheDocument();
   });
 
-  it('explains a manual group counts toward its limit', async () => {
+  it("says a manual group's limit, if any, wins over the category's", async () => {
     renderChip({ group: { id: 'g2', name: 'Pets', manual: true } });
-    const hint = "Counts toward the Pets limit, not the category's.";
+    const hint =
+      "If Pets has a limit, this counts toward it instead of the category's.";
     expect(trigger()).toHaveAttribute('title', hint);
     await userEvent.click(trigger());
     expect(within(screen.getByRole('menu')).getByText(hint)).toBeVisible();
@@ -106,7 +107,7 @@ describe('LineGroupChip', () => {
       group: { id: 'g2', name: 'Pets', manual: true },
       hasCategory: false,
     });
-    const hint = 'Counts toward the Pets limit.';
+    const hint = 'If Pets has a limit, this counts toward it.';
     expect(trigger()).toHaveAttribute('title', hint);
     await userEvent.click(trigger());
     expect(within(screen.getByRole('menu')).getByText(hint)).toBeVisible();
@@ -114,7 +115,8 @@ describe('LineGroupChip', () => {
 
   it('gives the hint to screen readers', async () => {
     renderChip({ group: { id: 'g2', name: 'Pets', manual: true } });
-    const hint = "Counts toward the Pets limit, not the category's.";
+    const hint =
+      "If Pets has a limit, this counts toward it instead of the category's.";
     expect(trigger()).toHaveAccessibleDescription(hint);
     await userEvent.click(trigger());
     expect(screen.getByRole('menu')).toHaveAccessibleDescription(hint);
@@ -125,7 +127,7 @@ describe('LineGroupChip', () => {
     expect(trigger()).not.toHaveAttribute('title');
     expect(trigger()).toHaveAccessibleDescription('');
     await userEvent.click(trigger());
-    expect(screen.queryByText(/counts toward/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/has a limit/i)).not.toBeInTheDocument();
   });
 
   it('disables the menu while groups load', () => {

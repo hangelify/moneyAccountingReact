@@ -101,8 +101,8 @@
         "label": "Group of {{name}}",
         "moveTo": "Move to group",
         "reset": "Use the category's group",
-        "limitHint": "Counts toward the {{name}} limit, not the category's.",
-        "limitHintNoCategory": "Counts toward the {{name}} limit."
+        "limitHint": "If {{name}} has a limit, this counts toward it instead of the category's.",
+        "limitHintNoCategory": "If {{name}} has a limit, this counts toward it."
       },
       "groupBadge": "group",
       "ungrouped": "Ungrouped"
