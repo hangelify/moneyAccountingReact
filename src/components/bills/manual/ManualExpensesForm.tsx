@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import type { KeyboardEvent, ReactElement } from 'react';
+import type { KeyboardEvent, MouseEvent, ReactElement } from 'react';
 import { FormProvider, useWatch, type FieldErrors } from 'react-hook-form';
 import { MAX_MANUAL_BATCH_ROWS } from '@/const/bills';
 import type { Currency } from '@/const/currency';
@@ -36,6 +36,15 @@ export interface ManualExpensesFormProps {
 
 const isSaveKey = (e: KeyboardEvent): boolean =>
   e.key === 'Enter' && (e.ctrlKey || e.metaKey);
+
+// Pressing a button keeps the focus in the field being typed in. Leaving it
+// could show its error mid-click and move the button away from the pointer,
+// losing the click. Events from portals (lists, dialogs) bubble here too: skip.
+function keepFieldFocus(e: MouseEvent<HTMLFormElement>): void {
+  if (e.button !== 0) return;
+  const button = (e.target as Element).closest('button');
+  if (button && e.currentTarget.contains(button)) e.preventDefault();
+}
 
 function useReportSending(
   sending: boolean,
@@ -98,6 +107,7 @@ export function ManualExpensesForm(
       <form
         noValidate
         className="space-y-3"
+        onMouseDown={keepFieldFocus}
         onSubmit={(e) => {
           e.preventDefault();
           submit();

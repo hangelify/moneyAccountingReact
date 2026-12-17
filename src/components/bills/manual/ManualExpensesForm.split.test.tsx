@@ -1,5 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { screen, waitFor, within } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type MockAdapter from 'axios-mock-adapter';
 import { mockMatchMedia } from '@/test/matchMedia';
@@ -276,6 +282,66 @@ describe('ManualExpensesForm split by groups', () => {
     // The old errors came back through an async check: give it time to run.
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(document.querySelectorAll('[id$="-error"]')).toHaveLength(0);
+  });
+
+  // A click starts in part 1's amount, which holds a zero: an error.
+  const typeZeroInPart = async (): Promise<void> => {
+    seed([splitRow(100, [part(null), part(null, pets)])]);
+    renderForm();
+    await waitFor(() => expect(field(0, 'amount')).toHaveFocus());
+    await userEvent.click(partField(0, 0, 'amount'));
+    await userEvent.keyboard('0');
+  };
+  const ZERO_ERROR = 'Amount must be greater than 0';
+  const giveToSecond = (): HTMLElement =>
+    screen.getByRole('button', { name: 'Give the remainder to part 2, row 1' });
+
+  it('a button works on the first click and leaves the field its focus', async () => {
+    await typeZeroInPart();
+    await userEvent.click(giveToSecond());
+    await waitFor(() => expect(partField(0, 1, 'amount')).toHaveValue('100'));
+    expect(partField(0, 0, 'amount')).toHaveFocus();
+    expect(screen.queryByText(ZERO_ERROR)).toBeNull();
+
+    await userEvent.tab();
+    expect(await screen.findByText(ZERO_ERROR)).toBeInTheDocument();
+  });
+
+  it('a press on an icon or on Add row leaves the field its focus', async () => {
+    await typeZeroInPart();
+    const icon = screen
+      .getByRole('button', { name: 'More fields, row 1' })
+      .querySelector('svg');
+    if (!icon) throw new Error('no icon');
+    // False: the press was cancelled, so the browser keeps the focus.
+    expect(fireEvent.mouseDown(icon)).toBe(false);
+    expect(
+      fireEvent.mouseDown(screen.getByRole('button', { name: 'Add row' }))
+    ).toBe(false);
+  });
+
+  it('a list still opens with the mouse', async () => {
+    await typeZeroInPart();
+    await userEvent.click(partField(0, 1, 'category'));
+    expect(
+      await screen.findByRole('option', { name: 'Pets' })
+    ).toBeInTheDocument();
+  });
+
+  it("the clear dialog's buttons are left alone", async () => {
+    await typeZeroInPart();
+    await userEvent.click(screen.getByRole('button', { name: 'Clear' }));
+    const dialog = await screen.findByRole('dialog');
+    const [button] = within(dialog).getAllByRole('button');
+    if (!button) throw new Error('no button');
+    expect(fireEvent.mouseDown(button)).toBe(true);
+  });
+
+  it('buttons work from the keyboard', async () => {
+    await typeZeroInPart();
+    act(() => giveToSecond().focus());
+    await userEvent.keyboard('{Enter}');
+    await waitFor(() => expect(partField(0, 1, 'amount')).toHaveValue('100'));
   });
 
   it('without a row amount there is no remainder and nothing is sent', async () => {
