@@ -62,7 +62,8 @@ export function ManualRowParts({
   actions: RowActions;
 }): ReactElement {
   const { t } = useTranslation('bills');
-  const { control, getValues, setValue } = useFormContext<ManualForm>();
+  const { control, getValues, setValue, clearErrors } =
+    useFormContext<ManualForm>();
   const parts = useFieldArray({ control, name: rowPath(index, 'parts') });
   useRecheckParts(index);
   const count = parts.fields.length;
@@ -97,9 +98,14 @@ export function ManualRowParts({
         parts: current.parts.filter((_, i) => i !== part),
       });
       setValue(rowPath(index, 'category'), next.category);
-      setValue(rowPath(index, 'amount'), next.amount);
+      // An amount taken from the part replaces "Enter an amount" under the row.
+      setValue(rowPath(index, 'amount'), next.amount, {
+        shouldValidate: current.amount === null && next.amount !== null,
+      });
       setValue(rowPath(index, 'note'), next.note);
       setValue(rowPath(index, 'parts'), []);
+      // Else the deleted parts' errors show on new ones after another split.
+      clearErrors(rowPath(index, 'parts'));
       setTimeout(() => focusField(index, 'category'), 0);
     },
   };

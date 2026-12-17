@@ -218,6 +218,66 @@ describe('ManualExpensesForm split by groups', () => {
     expect(field(0, 'note')).toHaveValue('x');
   });
 
+  // Empties the row's amount, then deletes part 2: part 1 becomes the row.
+  const emptyThenUnsplit = async (first: number | null): Promise<void> => {
+    seed([splitRow(100, [part(first), part(null, pets)])]);
+    renderForm();
+    await waitFor(() => expect(field(0, 'amount')).toHaveFocus());
+    await userEvent.clear(field(0, 'amount'));
+    await userEvent.tab();
+    expect(await screen.findByText('Enter an amount')).toBeInTheDocument();
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Delete part 2, row 1' })
+    );
+    await waitFor(() =>
+      expect(document.getElementById('manual-0-p0-category')).toBeNull()
+    );
+  };
+
+  it('the amount a row takes from its last part is checked again', async () => {
+    await emptyThenUnsplit(27);
+    expect(field(0, 'amount')).toHaveValue('27');
+    await waitFor(() =>
+      expect(screen.queryByText('Enter an amount')).toBeNull()
+    );
+    expect(field(0, 'amount')).not.toHaveAttribute('aria-invalid');
+  });
+
+  it('a zero taken from the last part says so', async () => {
+    await emptyThenUnsplit(0);
+    expect(
+      await screen.findByText('Amount must be greater than 0')
+    ).toBeInTheDocument();
+  });
+
+  it('a row left without an amount keeps its error', async () => {
+    await emptyThenUnsplit(null);
+    expect(screen.getByText('Enter an amount')).toBeInTheDocument();
+    expect(field(0, 'amount')).toHaveAttribute('aria-invalid', 'true');
+  });
+
+  it("splitting again starts without the old parts' errors", async () => {
+    seed([splitRow(100, [part(27), part(0, pets)])]);
+    renderForm();
+    await waitFor(() => expect(field(0, 'amount')).toHaveFocus());
+    await userEvent.click(partField(0, 1, 'amount'));
+    await userEvent.tab();
+    await screen.findByText('Amount must be greater than 0');
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Delete part 2, row 1' })
+    );
+    await userEvent.click(
+      screen.getByRole('button', { name: 'More fields, row 1' })
+    );
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Split by groups' })
+    );
+    await waitFor(() => expect(partField(0, 0, 'category')).toHaveFocus());
+    // The old errors came back through an async check: give it time to run.
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(document.querySelectorAll('[id$="-error"]')).toHaveLength(0);
+  });
+
   it('without a row amount there is no remainder and nothing is sent', async () => {
     seed([splitRow(null, [part(27), part(30, pets)])]);
     renderForm();
