@@ -62,7 +62,7 @@ export function ManualRowParts({
   actions: RowActions;
 }): ReactElement {
   const { t } = useTranslation('bills');
-  const { control, getValues, setValue, clearErrors } =
+  const { control, getValues, setValue, clearErrors, getFieldState, trigger } =
     useFormContext<ManualForm>();
   const parts = useFieldArray({ control, name: rowPath(index, 'parts') });
   useRecheckParts(index);
@@ -106,6 +106,9 @@ export function ManualRowParts({
       setValue(rowPath(index, 'parts'), []);
       // Else the deleted parts' errors show on new ones after another split.
       clearErrors(rowPath(index, 'parts'));
+      // Only now: a split row's own target isn't checked.
+      const target = rowPath(index, 'category');
+      if (getFieldState(target).invalid) void trigger(target);
       setTimeout(() => focusField(index, 'category'), 0);
     },
   };

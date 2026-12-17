@@ -39,9 +39,11 @@ const isSaveKey = (e: KeyboardEvent): boolean =>
 
 // Pressing a button keeps the focus in the field being typed in. Leaving it
 // could show its error mid-click and move the button away from the pointer,
-// losing the click. Events from portals (lists, dialogs) bubble here too: skip.
+// losing the click. An open list's search box closes with the list, so there
+// the button takes the focus. The clear dialog's events bubble here too: skip.
 function keepFieldFocus(e: MouseEvent<HTMLFormElement>): void {
-  if (e.button !== 0) return;
+  const field = document.activeElement;
+  if (e.button !== 0 || !field?.matches('input:not([role="combobox"])')) return;
   const button = (e.target as Element).closest('button');
   if (button && e.currentTarget.contains(button)) e.preventDefault();
 }

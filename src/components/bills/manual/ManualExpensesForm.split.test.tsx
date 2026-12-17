@@ -344,6 +344,55 @@ describe('ManualExpensesForm split by groups', () => {
     await waitFor(() => expect(partField(0, 1, 'amount')).toHaveValue('100'));
   });
 
+  // Saves a row without a target, splits it, then deletes part 2.
+  const missTargetThenUnsplit = async (
+    pickTarget: () => Promise<void>
+  ): Promise<void> => {
+    seed([{ ...emptyRow(), amount: 100 }]);
+    renderForm();
+    await ready();
+    await save();
+    await screen.findByText('Pick a category or group');
+    await userEvent.click(
+      screen.getByRole('button', { name: 'More fields, row 1' })
+    );
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Split by groups' })
+    );
+    await waitFor(() => expect(partField(0, 0, 'category')).toHaveFocus());
+    await pickTarget();
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Delete part 2, row 1' })
+    );
+    await waitFor(() => expect(field(0, 'category')).toHaveFocus());
+  };
+
+  it('the target a row takes from its last part is checked again', async () => {
+    await missTargetThenUnsplit(() => pick('Groceries'));
+    expect(field(0, 'category')).toHaveTextContent('Groceries');
+    await waitFor(() =>
+      expect(screen.queryByText('Pick a category or group')).toBeNull()
+    );
+  });
+
+  it('a row left without a target keeps its error', async () => {
+    await missTargetThenUnsplit(() => Promise.resolve());
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(screen.getByText('Pick a category or group')).toBeInTheDocument();
+  });
+
+  it('a button takes the focus from an open list', async () => {
+    await typeZeroInPart();
+    await userEvent.click(partField(0, 1, 'category'));
+    await screen.findByRole('option', { name: 'Pets' });
+    const more = screen.getByRole('button', { name: 'More fields, row 1' });
+    await userEvent.click(more);
+    await waitFor(() =>
+      expect(screen.queryByPlaceholderText('Search categories…')).toBeNull()
+    );
+    expect(more).toHaveFocus();
+  });
+
   it('without a row amount there is no remainder and nothing is sent', async () => {
     seed([splitRow(null, [part(27), part(30, pets)])]);
     renderForm();
