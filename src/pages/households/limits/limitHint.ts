@@ -3,6 +3,7 @@ import {
   limitPeriodEnd,
   limitPeriodStart,
   periodStartsBetween,
+  shiftLimitPeriod,
   type LimitPeriodType,
 } from '@/lib/limitPeriods';
 import type { SpendingLimit } from '@/types/categoryLimits';
@@ -10,8 +11,9 @@ import type { SpendingLimit } from '@/types/categoryLimits';
 export interface LimitHint {
   /** First day the new limit applies (the server writes the same). */
   start: string;
-  /** Periods of the old type that are left without a limit, if any. */
-  lostPeriods: { type: LimitPeriodType; starts: string[] } | null;
+  /** Past periods of the old type that had a limit and lose it, if any: runs
+   *  of period starts, apart where there was no limit in between. */
+  lostPeriods: { type: LimitPeriodType; runs: string[][] } | null;
   /** What happens to the old type's balance (HAN-157): it carries over from
    *  the period ending at `start` (seam), or the chain breaks (overlap).
    *  null: no type change, or the version before `start` isn't the one in
@@ -24,13 +26,15 @@ export interface LimitHint {
 
 /**
  * What saving `newType` today does: from which period it applies and, when a
- * limit in force changes type and the new period starts earlier than the old
- * one's current period, which periods of the old type end up without a limit.
+ * limit in force changes type, which past periods of the old type lose the
+ * limit they had. `past`: the target's versions from history, if loaded; the
+ * server rewrites them too.
  */
 export function limitHint(
   newType: LimitPeriodType,
   current: SpendingLimit | null,
-  today: string
+  today: string,
+  past: SpendingLimit[] = []
 ): LimitHint {
   const start = limitPeriodStart(newType, today);
   // No limit or the same type: nothing is lost. An ending limit counts too —
@@ -39,17 +43,38 @@ export function limitHint(
     return { start, lostPeriods: null, carry: null };
   }
   const oldType = current.period_type;
-  const carry = carryAcross(oldType, current.effective_from, start);
-  const oldCurrent = limitPeriodStart(oldType, today);
-  if (start >= oldCurrent) return { start, lostPeriods: null, carry };
   return {
     start,
-    lostPeriods: {
-      type: oldType,
-      starts: periodStartsBetween(oldType, start, oldCurrent),
-    },
-    carry,
+    lostPeriods: lostPeriods(oldType, start, today, [...past, current]),
+    carry: carryAcross(oldType, current.effective_from, start),
   };
+}
+
+/** The periods of `type` from `start` up to today's, without it (the user is
+ *  changing that one), that a version of the same type covered. */
+function lostPeriods(
+  type: LimitPeriodType,
+  start: string,
+  today: string,
+  versions: SpendingLimit[]
+): LimitHint['lostPeriods'] {
+  const before = addDays(limitPeriodStart(type, today), -1);
+  const covered = periodStartsBetween(type, start, before).filter((p) =>
+    versions.some(
+      (v) =>
+        v.period_type === type &&
+        v.effective_from <= p &&
+        (v.effective_to === null || v.effective_to > p)
+    )
+  );
+  const runs: string[][] = [];
+  let next: string | null = null;
+  for (const p of covered) {
+    if (p === next) runs[runs.length - 1]?.push(p);
+    else runs.push([p]);
+    next = shiftLimitPeriod(type, p, 1);
+  }
+  return runs.length > 0 ? { type, runs } : null;
 }
 
 /** The server's chain rule at the seam `start`: the old version's period

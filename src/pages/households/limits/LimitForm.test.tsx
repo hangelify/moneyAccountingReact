@@ -28,7 +28,8 @@ const FOOD: LimitTarget = { type: 'category', id: 'c1', name: 'Food' };
 
 function renderForm(
   current: SpendingLimit | null = null,
-  target: LimitTarget = FOOD
+  target: LimitTarget = FOOD,
+  past: SpendingLimit[] = []
 ): {
   onDone: ReturnType<typeof vi.fn>;
 } {
@@ -38,6 +39,7 @@ function renderForm(
       hid="hh-1"
       target={target}
       current={current}
+      past={past}
       currency="EUR"
       onDone={onDone}
     />
@@ -83,12 +85,37 @@ describe('LimitForm', () => {
     ).toBeInTheDocument();
   });
 
-  it('warns which months lose the limit when a monthly limit becomes quarterly', async () => {
+  it('warns about no month when the limit started in this one', async () => {
     renderForm(makeLimit());
     await userEvent.selectOptions(period(), 'QUARTERLY');
+    expect(screen.getByText(/Applies from Q4 2026/)).toBeInTheDocument();
+    expect(screen.queryByText(/will be left/)).not.toBeInTheDocument();
+  });
+
+  it('warns which months of a past version lose the limit', async () => {
+    const past = makeLimit({
+      effective_from: '2026-01-01',
+      effective_to: '2026-11-01',
+    });
+    renderForm(makeLimit(), FOOD, [past]);
+    await userEvent.selectOptions(period(), 'YEARLY');
     expect(
       screen.getByText(
-        /October 2026 and November 2026 will be left without a monthly limit/
+        / January 2026 to October 2026 will be left without a monthly limit\./
+      )
+    ).toBeInTheDocument();
+  });
+
+  it('names the months on both sides of a gap apart', async () => {
+    const past = makeLimit({
+      effective_from: '2026-01-01',
+      effective_to: '2026-04-01',
+    });
+    renderForm(makeLimit({ effective_from: '2026-09-01' }), FOOD, [past]);
+    await userEvent.selectOptions(period(), 'YEARLY');
+    expect(
+      screen.getByText(
+        / January 2026 to March 2026, September 2026 and October 2026 will be left/
       )
     ).toBeInTheDocument();
   });
