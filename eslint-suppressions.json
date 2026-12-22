@@ -507,9 +507,6 @@
     },
     "react-hooks/set-state-in-effect": {
       "count": 1
-    },
-    "sonarjs/different-types-comparison": {
-      "count": 1
     }
   },
   "src/pages/bills/billDetailEdits.test.ts": {
