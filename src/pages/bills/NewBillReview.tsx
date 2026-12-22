@@ -8,23 +8,26 @@ import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import { BillEditForm } from './components/BillEditForm';
 import { DuplicateBanner } from './components/DuplicateBanner';
 import { useBillDraftStore } from '@/stores/billDraftStore';
-import { toast } from '@/hooks/use-toast';
+import { toast } from '@/components/ui/use-toast';
 import { useHouseholds } from '@/contexts/HouseholdContext';
 import { ApiError } from '@/auth/apiError';
 import { isHouseholdForbidden } from '@/auth/isHouseholdForbidden';
-import { billsApi } from './api';
+import { billsApi } from '@/api/bills';
+import { billPath } from '@/lib/billPath';
 import {
   buildConfirmPayload,
   buildCreatePayload,
+  hasMissingAmounts,
   receiptFieldErrors,
-  todayIso,
 } from './buildConfirmPayload';
+import { todayIso } from '@/lib/isoDate';
 
 export function NewBillReview(): ReactElement | null {
-  const { t } = useTranslation(['bills', 'common', 'errors']);
+  const { t } = useTranslation(['bills', 'common', 'errors', 'households']);
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const { households, activeHousehold, handleForbidden } = useHouseholds();
+  const { households, activeHousehold, setActiveHouseholdId, handleForbidden } =
+    useHouseholds();
 
   const file = useBillDraftStore((s) => s.file);
   const previewUrl = useBillDraftStore((s) => s.previewUrl);
@@ -81,9 +84,13 @@ export function NewBillReview(): ReactElement | null {
       });
       // A created bill is checked for look-alikes after the save; its detail
       // shows the warning.
-      if (mode === 'create' && saved?.possible_duplicates?.length) {
+      if (
+        mode === 'create' &&
+        savedHid !== null &&
+        saved?.possible_duplicates?.length
+      ) {
         toast({ title: t('bills:duplicates.savedWithCandidates') });
-        void navigate(`/bills/confirmed/${saved.id}`);
+        void navigate(billPath('confirmed', saved.id, savedHid));
         return;
       }
       toast({ title: t('bills:review.saved') });
@@ -146,10 +153,10 @@ export function NewBillReview(): ReactElement | null {
       });
     };
     // clear is stable by reference; intentional empty deps.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- cleanup must run only on unmount; clear is stable
   }, []);
 
-  if (file === null || previewUrl === null) {
+  if (file === null || previewUrl === null || hid === null) {
     if (leaving.current) return null;
     if (!mounted) toast({ title: t('bills:review.noDraftRedirect') });
     return <Navigate to="/" replace />;
@@ -164,7 +171,7 @@ export function NewBillReview(): ReactElement | null {
   // the backend expires stale drafts anyway.
   const leave = (): void => {
     if (saveMutation.isPending) return;
-    if (hid !== null && draftId !== null) {
+    if (draftId !== null) {
       void billsApi.remove(hid, draftId).catch(() => undefined);
     }
     leaving.current = true;
@@ -196,7 +203,7 @@ export function NewBillReview(): ReactElement | null {
   // Keep both on a draft is remembered by the server; best effort.
   const handleKeepBoth = (other: { id: string }): void => {
     keepBoth(other.id);
-    if (mode === 'confirm' && hid !== null && draftId !== null) {
+    if (mode === 'confirm' && draftId !== null) {
       void billsApi
         .dismissDuplicate(hid, draftId, other.id)
         .catch(() => undefined);
@@ -207,9 +214,17 @@ export function NewBillReview(): ReactElement | null {
   const otherHouseholdName = households.find((h) => h.id === hid)?.name;
   const createMode = mode === 'create';
   const uncategorised =
-    createMode && edits.items.some((item) => item.sub_category === null);
+    createMode &&
+    edits.items.some(
+      (item) =>
+        item.sub_category === null && !item.category && !item.group?.manual
+    );
+  // Empty amounts are flagged on their own fields.
   const saveDisabled =
-    saveMutation.isPending || otherHousehold || uncategorised;
+    saveMutation.isPending ||
+    otherHousehold ||
+    uncategorised ||
+    hasMissingAmounts(edits);
 
   return (
     <TooltipProvider delayDuration={150}>
@@ -239,13 +254,25 @@ export function NewBillReview(): ReactElement | null {
                 : {})}
             />
             {otherHousehold && (
-              <p role="alert" className="text-sm text-destructive">
-                {otherHouseholdName === undefined
-                  ? t('bills:review.otherHouseholdUnknown')
-                  : t('bills:review.otherHousehold', {
-                      name: otherHouseholdName,
-                    })}
-              </p>
+              <div className="flex flex-wrap items-center gap-2">
+                <p role="alert" className="text-sm text-destructive">
+                  {otherHouseholdName === undefined
+                    ? t('bills:review.otherHouseholdUnknown')
+                    : t('bills:review.otherHousehold', {
+                        name: otherHouseholdName,
+                      })}
+                </p>
+                {otherHouseholdName !== undefined && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => setActiveHouseholdId(hid)}
+                  >
+                    {t('households:switchTo', { name: otherHouseholdName })}
+                  </Button>
+                )}
+              </div>
             )}
             {receiptInvalid && (
               <p role="alert" className="text-sm text-destructive">

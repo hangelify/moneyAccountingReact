@@ -1,4 +1,12 @@
-import type { SubCategoryRef } from './bills';
+import type { CategoryRef } from './bills';
+
+export interface CategoryResponse {
+  id: string;
+  name: string;
+  description?: string;
+  created_at: string;
+  updated_at: string;
+}
 
 export interface SubCategoryResponse {
   id: string;
@@ -10,6 +18,10 @@ export interface SubCategoryResponse {
   updated_at: string;
 }
 
-export function toSubCategoryRef(sc: SubCategoryResponse): SubCategoryRef {
-  return { id: sc.id, name: sc.name, category_name: sc.category_name };
+/** A category (with its sub-category, if the line had one) used lately. */
+export interface RecentCategory {
+  category: CategoryRef;
+  sub_category: CategoryRef | null;
+  /** bill_date of the newest bill that used the pair. */
+  last_used_at: string;
 }

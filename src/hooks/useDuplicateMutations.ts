@@ -4,8 +4,8 @@ import {
   type UseMutationResult,
 } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { billsApi } from '@/pages/bills/api';
-import { toast } from '@/hooks/use-toast';
+import { billsApi } from '@/api/bills';
+import { toast } from '@/components/ui/use-toast';
 import { ApiError } from '@/auth/apiError';
 import { isHouseholdForbidden } from '@/auth/isHouseholdForbidden';
 import type { BillDetailResponseDto } from '@/types/bills';
@@ -27,13 +27,15 @@ export interface DuplicateMutations {
 
 // Mark, unmark and "Keep both". Totals and copies can move to another bill,
 // so every success refreshes all bills, lists and the dashboard.
+// Markets carry bill_count; bill-batches feed the bell's bill states.
+const REFRESHED = ['bills', 'bill', 'dashboard', 'markets', 'bill-batches'];
+
 export function useDuplicateMutations(hid: string | null): DuplicateMutations {
   const { t } = useTranslation(['bills', 'errors']);
   const queryClient = useQueryClient();
 
   const refreshAll = (): void => {
-    // Markets carry bill_count, which only counts confirmed bills.
-    for (const part of ['bills', 'bill', 'dashboard', 'markets']) {
+    for (const part of REFRESHED) {
       void queryClient.invalidateQueries({
         queryKey: ['households', hid, part],
       });

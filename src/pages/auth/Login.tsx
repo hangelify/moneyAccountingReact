@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import type React from 'react';
+import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Navigate, useLocation, type Location } from 'react-router-dom';
@@ -17,7 +18,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { ApiError } from '@/auth/apiError';
 import { useCountdown } from './useCountdown';
 import { fieldErrorsFor } from './formErrors';
-import { toast } from '@/hooks/use-toast';
+import { toast } from '@/components/ui/use-toast';
 import { loginSchema, type LoginFormData } from '@/lib/validation-schemas';
 import { Loader2 } from 'lucide-react';
 

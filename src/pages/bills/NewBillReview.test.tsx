@@ -12,8 +12,10 @@ import { NewBillReview } from './NewBillReview';
 import { useBillDraftStore } from '@/stores/billDraftStore';
 import { Toaster } from '@/components/ui/toaster';
 import { HouseholdTestProvider, makeHouseholdValue } from '@/test/household';
-import { buildConfirmPayload, todayIso } from './buildConfirmPayload';
+import { buildConfirmPayload } from './buildConfirmPayload';
+import { todayIso } from '@/lib/isoDate';
 import type { ParsedBillItem, PossibleDuplicate } from '@/types/bills';
+import type { HouseholdContextValue } from '@/contexts/HouseholdContext';
 
 function LocationProbe(): null {
   const loc = useLocation();
@@ -103,6 +105,46 @@ describe('NewBillReview', () => {
     );
     await waitFor(() => {
       expect(document.body.dataset.pathname).toBe('/');
+    });
+  });
+
+  describe('a draft without a household', () => {
+    function renderWith(value: HouseholdContextValue): void {
+      render(
+        <QueryClientProvider client={client}>
+          <HouseholdTestProvider value={value}>
+            <MemoryRouter initialEntries={['/bills/review']}>
+              <Routes>
+                <Route path="/" element={<LocationProbe />} />
+                <Route path="/bills/review" element={<NewBillReview />} />
+              </Routes>
+            </MemoryRouter>
+          </HouseholdTestProvider>
+        </QueryClientProvider>
+      );
+    }
+
+    beforeEach(() => {
+      // An earlier redirect test leaves '/' behind.
+      document.body.removeAttribute('data-pathname');
+      seedDraft();
+      useBillDraftStore.setState({ hid: null });
+    });
+
+    it('redirects to / when a household is active', async () => {
+      renderWith(household);
+      await waitFor(() => {
+        expect(document.body.dataset.pathname).toBe('/');
+      });
+      expect(screen.queryByText(/This draft belongs to/)).toBeNull();
+    });
+
+    it('redirects to / when no household is active', async () => {
+      renderWith(makeHouseholdValue({ activeHousehold: null }));
+      await waitFor(() => {
+        expect(document.body.dataset.pathname).toBe('/');
+      });
+      expect(screen.queryByText(/This draft belongs to/)).toBeNull();
     });
   });
 
@@ -279,7 +321,9 @@ describe('NewBillReview', () => {
       renderReview();
       expect(saveButton()).toBeDisabled();
       expect(
-        screen.getByText('Pick a category for every line before saving.')
+        screen.getByText(
+          'Pick a category or a group for every line before saving.'
+        )
       ).toBeInTheDocument();
       act(() => {
         useBillDraftStore.getState().updateItem(0, { sub_category: CAT });
@@ -292,6 +336,115 @@ describe('NewBillReview', () => {
         expect(document.body.dataset.pathname).toBe('/bills/confirmed');
       });
       expect(mock.history.post[0]!.url).toBe('/households/hh-1/bills');
+    });
+
+    it('create mode saves a line with only a group', async () => {
+      seedDraft({ mode: 'create', items: [item(null)] });
+      mock.onPost('/households/hh-1/bills').reply(201, {});
+      renderReview();
+      act(() => {
+        useBillDraftStore.getState().updateItem(0, {
+          group: { id: 'g2', name: 'Pets', manual: true },
+        });
+      });
+      await waitFor(() => {
+        expect(saveButton()).toBeEnabled();
+      });
+      await userEvent.click(saveButton());
+      await waitFor(() => {
+        expect(mock.history.post).toHaveLength(1);
+      });
+      const body = JSON.parse(mock.history.post[0]?.data as string) as {
+        items: { group_id?: string }[];
+      };
+      expect(body.items[0]?.group_id).toBe('g2');
+    });
+
+    it('create mode blocks a line whose group was reset', async () => {
+      seedDraft({ mode: 'create', items: [item(null)] });
+      renderReview();
+      act(() => {
+        useBillDraftStore.getState().updateItem(0, {
+          group: { id: 'g2', name: 'Pets', manual: true },
+        });
+      });
+      await waitFor(() => {
+        expect(saveButton()).toBeEnabled();
+      });
+      act(() => {
+        useBillDraftStore.getState().updateItem(0, { group: null });
+      });
+      await waitFor(() => {
+        expect(saveButton()).toBeDisabled();
+      });
+      expect(
+        screen.getByText(
+          'Pick a category or a group for every line before saving.'
+        )
+      ).toBeInTheDocument();
+    });
+
+    it('create mode blocks a line with only a non-manual group', () => {
+      seedDraft({ mode: 'create', items: [item(null)] });
+      renderReview();
+      act(() => {
+        useBillDraftStore.getState().updateItem(0, {
+          group: { id: 'g1', name: 'Food', manual: false },
+        });
+      });
+      expect(saveButton()).toBeDisabled();
+      expect(
+        screen.getByText(
+          'Pick a category or a group for every line before saving.'
+        )
+      ).toBeInTheDocument();
+    });
+
+    it('create mode saves a line with only a category', async () => {
+      seedDraft({ mode: 'create', items: [item(null)] });
+      mock.onPost('/households/hh-1/bills').reply(201, {});
+      renderReview();
+      act(() => {
+        useBillDraftStore
+          .getState()
+          .updateItem(0, { category: { id: 'c1', name: 'Food' } });
+      });
+      await waitFor(() => {
+        expect(saveButton()).toBeEnabled();
+      });
+      expect(
+        screen.queryByText(
+          'Pick a category or a group for every line before saving.'
+        )
+      ).toBeNull();
+      await userEvent.click(saveButton());
+      await waitFor(() => {
+        expect(mock.history.post).toHaveLength(1);
+      });
+      const body = JSON.parse(mock.history.post[0]!.data as string) as {
+        items: Record<string, unknown>[];
+      };
+      expect(body.items[0]).toMatchObject({ category_id: 'c1' });
+      expect(body.items[0]).not.toHaveProperty('sub_category_id');
+    });
+
+    it('disables Save until an emptied total is filled in again', async () => {
+      seedDraft();
+      renderReview();
+      const total = screen.getByLabelText('Total amount');
+      await userEvent.clear(total);
+      expect(saveButton()).toBeDisabled();
+      await userEvent.type(total, '12,5');
+      expect(saveButton()).toBeEnabled();
+    });
+
+    it('disables Save while a line price is empty', () => {
+      seedDraft({ items: [item(CAT)] });
+      renderReview();
+      act(() => {
+        useBillDraftStore.getState().updateItem(0, { final_price: null });
+      });
+      expect(saveButton()).toBeDisabled();
     });
 
     it('create mode shows the shop-name hint', () => {
@@ -311,15 +464,25 @@ describe('NewBillReview', () => {
       expect(saveButton()).toBeDisabled();
     });
 
+    it("offers to switch to the draft's budget", async () => {
+      seedDraft({ hid: 'hh-2', items: [item(CAT)] });
+      renderReview();
+      await userEvent.click(
+        screen.getByRole('button', { name: 'Switch to Family Budget' })
+      );
+      expect(household.setActiveHouseholdId).toHaveBeenCalledWith('hh-2');
+    });
+
     it("doesn't show a raw id when the draft's household is unknown", () => {
       seedDraft({ hid: 'hh-gone', items: [item(CAT)] });
       renderReview();
       expect(
         screen.getByText(
-          'This draft belongs to a household you can no longer access.'
+          'This draft belongs to a budget you can no longer access.'
         )
       ).toBeInTheDocument();
       expect(screen.queryByText(/hh-gone/)).toBeNull();
+      expect(screen.queryByRole('button', { name: /^Switch to/ })).toBeNull();
       expect(saveButton()).toBeDisabled();
     });
 

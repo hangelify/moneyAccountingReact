@@ -1,12 +1,32 @@
 import type { KeyboardEvent, ReactElement } from 'react';
+import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import { HouseholdAmount } from '@/components/currency/HouseholdAmount';
+import type { SliceRows } from '../listSlice';
+import { BillSliceShare } from './SliceShare';
 import { cn } from '@/lib/utils';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table';
 import type { BillResponseDto } from '@/types/bills';
+import {
+  selectBillLabel,
+  type BillSelectionView,
+} from '../move/useBillSelection';
+import { SelectMark } from './SelectMark';
 
 export interface ConfirmedBillsTableProps {
   bills: BillResponseDto[];
   onRowClick: (id: string) => void;
+  // Set while bills are being picked: a row toggles instead of opening.
+  selection?: BillSelectionView | undefined;
+  // Set on a sliced list: each row shows the slice's share.
+  slice?: SliceRows | undefined;
 }
 
 function formatAmount(b: BillResponseDto): string {
@@ -20,72 +40,106 @@ function onKey(e: KeyboardEvent<HTMLTableRowElement>, cb: () => void): void {
   }
 }
 
+type RowProps = Record<string, unknown>;
+
+// A row opens its bill, or toggles it while bills are being picked.
+function rowProps(
+  b: BillResponseDto,
+  t: TFunction,
+  onRowClick: (id: string) => void,
+  selection: BillSelectionView | undefined
+): RowProps {
+  if (!selection) {
+    return {
+      role: 'button',
+      'aria-label':
+        b.status === 'duplicate'
+          ? t('duplicates.openDuplicate')
+          : t('confirmed.table.rowAction'),
+      tabIndex: 0,
+      onClick: () => onRowClick(b.id),
+      onKeyDown: (e: KeyboardEvent<HTMLTableRowElement>) =>
+        onKey(e, () => onRowClick(b.id)),
+    };
+  }
+  if (!selection.isSelectable(b)) return { 'aria-disabled': true };
+  const toggle = (): void => selection.toggle(b.id);
+  return {
+    role: 'checkbox',
+    'aria-label': selectBillLabel(t, b),
+    'aria-checked': selection.isSelected(b.id),
+    tabIndex: 0,
+    onClick: toggle,
+    onKeyDown: (e: KeyboardEvent<HTMLTableRowElement>) => onKey(e, toggle),
+  };
+}
+
 export function ConfirmedBillsTable({
   bills,
   onRowClick,
+  selection,
+  slice,
 }: ConfirmedBillsTableProps): ReactElement {
   const { t } = useTranslation('bills');
   return (
-    <div className="overflow-x-auto rounded-lg border bg-card">
-      <table className="w-full text-left text-sm">
-        <thead className="border-b bg-muted/50">
-          <tr>
-            <th className="px-3 py-2 font-medium">
-              {t('confirmed.table.date')}
-            </th>
-            <th className="px-3 py-2 font-medium">
-              {t('confirmed.table.total')}
-            </th>
-            <th className="px-3 py-2 font-medium">
-              {t('confirmed.table.market')}
-            </th>
-            <th className="hidden px-3 py-2 font-medium md:table-cell">
-              {t('confirmed.table.description')}
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {bills.map((b) => (
-            <tr
-              key={b.id}
-              data-bill-id={b.id}
-              role="button"
-              aria-label={
-                b.status === 'duplicate'
-                  ? t('duplicates.openDuplicate')
-                  : t('confirmed.table.rowAction')
-              }
-              tabIndex={0}
-              className={cn(
-                'cursor-pointer border-b last:border-b-0 outline-none focus-visible:bg-accent hover:bg-accent/40',
-                // Shown only with "Show duplicates"; not counted in totals.
-                b.status === 'duplicate' && 'opacity-60'
-              )}
-              onClick={() => onRowClick(b.id)}
-              onKeyDown={(e) => onKey(e, () => onRowClick(b.id))}
-            >
-              <td className="px-3 py-2">
-                {b.bill_date.slice(0, 10)}
-                {b.status === 'duplicate' && (
-                  <span className="ml-2 rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground">
-                    {t('duplicates.badge')}
-                  </span>
+    <Table containerClassName="rounded-lg bg-card" className="text-left">
+      <TableHeader>
+        <TableRow>
+          {selection && <TableHead className="w-8" />}
+          <TableHead>{t('confirmed.table.date')}</TableHead>
+          <TableHead>{t('confirmed.table.total')}</TableHead>
+          <TableHead>{t('confirmed.table.market')}</TableHead>
+          <TableHead className="hidden md:table-cell">
+            {t('confirmed.table.description')}
+          </TableHead>
+        </TableRow>
+      </TableHeader>
+      <TableBody>
+        {bills.map((b) => (
+          <TableRow
+            key={b.id}
+            data-bill-id={b.id}
+            {...rowProps(b, t, onRowClick, selection)}
+            className={cn(
+              'cursor-pointer outline-none focus-visible:bg-accent hover:bg-accent/40',
+              // Shown only with "Show duplicates"; not counted in totals.
+              b.status === 'duplicate' && 'opacity-60',
+              selection?.isSelected(b.id) && 'bg-accent/60'
+            )}
+          >
+            {selection && (
+              <TableCell className="w-8">
+                {selection.isSelectable(b) && (
+                  <SelectMark checked={selection.isSelected(b.id)} />
                 )}
-              </td>
-              <td className="px-3 py-2 font-mono">
-                {formatAmount(b)}
-                <HouseholdAmount bill={b} className="block text-xs" />
-              </td>
-              <td className="px-3 py-2">
-                {b.market?.name ?? t('confirmed.table.noMarket')}
-              </td>
-              <td className="hidden px-3 py-2 text-muted-foreground md:table-cell">
-                {b.description ?? t('confirmed.table.noMarket')}
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+              </TableCell>
+            )}
+            <TableCell>
+              {b.bill_date.slice(0, 10)}
+              {b.status === 'duplicate' && (
+                <span className="ml-2 rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground">
+                  {t('duplicates.badge')}
+                </span>
+              )}
+            </TableCell>
+            <TableCell className="font-mono">
+              {formatAmount(b)}
+              <HouseholdAmount bill={b} className="block text-xs" />
+              <BillSliceShare
+                bill={b}
+                slice={slice}
+                className="block text-xs"
+              />
+            </TableCell>
+            <TableCell>
+              {b.market?.name ?? t('confirmed.table.noMarket')}
+            </TableCell>
+            <TableCell className="hidden text-muted-foreground md:table-cell">
+              {b.description ?? t('confirmed.table.noMarket')}
+            </TableCell>
+          </TableRow>
+        ))}
+      </TableBody>
+    </Table>
   );
 }

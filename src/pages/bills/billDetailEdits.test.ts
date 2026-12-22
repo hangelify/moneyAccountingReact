@@ -5,7 +5,6 @@ import {
   billToEdits,
   buildDetailConfirmPayload,
   buildDetailUpdatePayload,
-  isEditsValid,
 } from './billDetailEdits';
 
 function makeBill(
@@ -48,7 +47,7 @@ const edited = (patch: Partial<BillEdits>, bill = makeBill()): BillEdits => ({
   ...patch,
 });
 
-const withItemPrice = (index: number, finalPrice: number): BillEdits => {
+const withItemPrice = (index: number, finalPrice: number | null): BillEdits => {
   const edits = billToEdits(makeBill());
   edits.items = edits.items.map((item, i) =>
     i === index ? { ...item, final_price: finalPrice } : item
@@ -67,8 +66,45 @@ describe('billToEdits', () => {
       price_per_kg: 5,
       final_price: 4.71,
       sub_category: null,
+      category: null,
+      group: null,
+      saved_manual_group_id: null,
       category_confidence: 1,
     });
+  });
+
+  it('reads the group and its stored manual id', () => {
+    const bill = makeBill();
+    const groups = [
+      { id: 'g2', name: 'Pets', manual: true },
+      { id: 'g1', name: 'Food', manual: false },
+    ];
+    const items = billToEdits({
+      ...bill,
+      items: bill.items.map((item, i) => ({
+        ...item,
+        group: groups[i] ?? null,
+      })),
+    }).items;
+    expect(items.map((i) => [i.group?.name, i.saved_manual_group_id])).toEqual([
+      ['Pets', 'g2'],
+      ['Food', null],
+    ]);
+  });
+
+  it('reads a line without group as no group', () => {
+    const item = billToEdits(makeBill()).items[0];
+    expect(item?.group).toBeNull();
+    expect(item?.saved_manual_group_id).toBeNull();
+  });
+
+  it('keeps the line category the server sent', () => {
+    const dairy = { id: 'c1', name: 'Dairy' };
+    const bill = makeBill();
+    const items = bill.items.map((i) => ({ ...i, category: dairy }));
+    expect(
+      billToEdits({ ...bill, items }).items.map((i) => i.category)
+    ).toEqual([dairy, dairy]);
   });
 
   it('maps a line without weight to a piece', () => {
@@ -111,45 +147,6 @@ describe('billToEdits', () => {
     ).toBe('N-1');
     expect(billToEdits(makeBill({ market: null })).market_name).toBe('');
     expect(billToEdits(makeBill({ currency: null })).currency).toBe('');
-  });
-});
-
-describe('isEditsValid', () => {
-  it('accepts the loaded bill', () => {
-    expect(isEditsValid(billToEdits(makeBill()))).toBe(true);
-  });
-
-  it.each<[string, Partial<BillEdits>]>([
-    ['no items', { items: [] }],
-    ['a zero total', { total_amount: 0 }],
-    ['no date', { bill_date: '' }],
-    ['a bad purchase time', { purchase_time: '25:00' }],
-  ])('rejects %s', (_, patch) => {
-    expect(isEditsValid(edited(patch))).toBe(false);
-  });
-
-  it('rejects a new line with neither a name nor a category', () => {
-    const edits = billToEdits(makeBill());
-    edits.items = [
-      ...edits.items,
-      {
-        name: '  ',
-        quantity: 1,
-        unit: 'piece',
-        weight_kg: null,
-        price_per_kg: null,
-        final_price: 1.5,
-        sub_category: null,
-        category_confidence: 1,
-      },
-    ];
-    expect(isEditsValid(edits)).toBe(false);
-    edits.items[2] = { ...edits.items[2]!, name: 'BREAD' };
-    expect(isEditsValid(edits)).toBe(true);
-  });
-
-  it('rejects a line with a non-positive price, like a fresh empty row', () => {
-    expect(isEditsValid(withItemPrice(1, 0))).toBe(false);
   });
 });
 
@@ -198,6 +195,35 @@ describe('buildDetailConfirmPayload', () => {
 });
 
 describe('buildDetailUpdatePayload', () => {
+  const withGroups = (): ReturnType<typeof makeBill> => {
+    const bill = makeBill();
+    return {
+      ...bill,
+      items: bill.items.map((i) => ({
+        ...i,
+        group: { id: 'g2', name: 'Pets', manual: true },
+      })),
+    };
+  };
+
+  it('sends no items when only loaded manual groups are present', () => {
+    expect(
+      buildDetailUpdatePayload(withGroups(), billToEdits(withGroups()))
+    ).toEqual({});
+  });
+
+  it('sends items with group_id when a line moved to another group', () => {
+    const edits = billToEdits(withGroups());
+    edits.items = edits.items.map((item, i) =>
+      i === 0
+        ? { ...item, group: { id: 'g3', name: 'Home', manual: true } }
+        : item
+    );
+    const body = buildDetailUpdatePayload(withGroups(), edits);
+    expect(body.items?.[0]).toMatchObject({ id: 'l1', group_id: 'g3' });
+    expect(body.items?.[1]).not.toHaveProperty('group_id');
+  });
+
   it('sends nothing when nothing changed', () => {
     expect(
       buildDetailUpdatePayload(makeBill(), billToEdits(makeBill()))
@@ -248,6 +274,19 @@ describe('buildDetailUpdatePayload', () => {
     expect(body.items?.[0]?.id).toBe('l2');
   });
 
+  it('sends category_id alone when a sub-category becomes its category', () => {
+    const bill = makeBill();
+    bill.items[0] = {
+      ...bill.items[0]!,
+      category: { id: 'c1', name: 'Dairy' },
+    };
+    const edits = billToEdits(bill);
+    edits.items[0] = { ...edits.items[0]!, sub_category: null };
+    const body = buildDetailUpdatePayload(bill, edits);
+    expect(body.items?.[0]).toMatchObject({ id: 'l1', category_id: 'c1' });
+    expect(body.items?.[0]).not.toHaveProperty('sub_category_id');
+  });
+
   it('sends an added line without an id', () => {
     const edits = billToEdits(makeBill());
     edits.items = [
@@ -260,6 +299,8 @@ describe('buildDetailUpdatePayload', () => {
         price_per_kg: null,
         final_price: 1.5,
         sub_category: null,
+        category: null,
+        group: null,
         category_confidence: 1,
       },
     ];

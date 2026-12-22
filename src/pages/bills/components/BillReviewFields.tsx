@@ -1,9 +1,15 @@
 import type { ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
+import { DecimalInput } from '@/components/common/DecimalInput';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { CurrencySelect } from '@/components/currency/CurrencySelect';
 import { CURRENCY } from '@/const/currency';
 import type { BillEdits } from '@/types/bills';
+import type { BillEditError } from '../billEditErrors';
+import { FieldInput } from './FieldInput';
+import { ReceiptFields } from './ReceiptFields';
+import { useBillFields } from './useBillFields';
 
 interface BillReviewFieldsProps {
   edits: Pick<
@@ -18,14 +24,17 @@ interface BillReviewFieldsProps {
   >;
   onChange: (patch: Partial<BillEdits>) => void;
   marketHint?: string;
+  errors?: BillEditError[];
 }
 
 export function BillReviewFields({
   edits,
   onChange,
   marketHint,
+  errors = [],
 }: BillReviewFieldsProps): ReactElement {
   const { t } = useTranslation('bills');
+  const field = useBillFields(errors);
   return (
     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
       <div className="space-y-1.5">
@@ -41,7 +50,8 @@ export function BillReviewFields({
       </div>
       <div className="space-y-1.5">
         <Label htmlFor="bill_date">{t('review.fields.billDate')}</Label>
-        <Input
+        <FieldInput
+          {...field('bill_date')}
           id="bill_date"
           type="date"
           value={edits.bill_date}
@@ -50,61 +60,24 @@ export function BillReviewFields({
       </div>
       <div className="space-y-1.5">
         <Label htmlFor="currency">{t('review.fields.currency')}</Label>
-        <select
+        <CurrencySelect
           id="currency"
-          className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm focus:outline-none focus:ring-1 focus:ring-ring"
-          value={edits.currency}
-          onChange={(e) => onChange({ currency: e.target.value })}
-        >
-          <option value="">—</option>
-          {Object.values(CURRENCY).map((c) => (
-            <option key={c} value={c}>
-              {c}
-            </option>
-          ))}
-        </select>
+          emptyLabel="—"
+          value={edits.currency in CURRENCY ? edits.currency : null}
+          onChange={(c) => onChange({ currency: c ?? '' })}
+        />
       </div>
       <div className="space-y-1.5">
         <Label htmlFor="total_amount">{t('review.fields.totalAmount')}</Label>
-        <Input
+        <DecimalInput
+          {...field('total_amount')}
           id="total_amount"
-          type="number"
-          step="0.01"
           value={edits.total_amount}
-          onChange={(e) => onChange({ total_amount: Number(e.target.value) })}
+          onValueChange={(total_amount) => onChange({ total_amount })}
+          missingMessage={t('review.missing.amount')}
         />
       </div>
-      <div className="space-y-1.5">
-        <Label htmlFor="fiscal_register_id">
-          {t('duplicates.receipt.registerId')}
-        </Label>
-        <Input
-          id="fiscal_register_id"
-          maxLength={64}
-          value={edits.fiscal_register_id}
-          onChange={(e) => onChange({ fiscal_register_id: e.target.value })}
-        />
-      </div>
-      <div className="space-y-1.5">
-        <Label htmlFor="fiscal_receipt_number">
-          {t('duplicates.receipt.number')}
-        </Label>
-        <Input
-          id="fiscal_receipt_number"
-          maxLength={64}
-          value={edits.fiscal_receipt_number}
-          onChange={(e) => onChange({ fiscal_receipt_number: e.target.value })}
-        />
-      </div>
-      <div className="space-y-1.5">
-        <Label htmlFor="purchase_time">{t('duplicates.receipt.time')}</Label>
-        <Input
-          id="purchase_time"
-          type="time"
-          value={edits.purchase_time}
-          onChange={(e) => onChange({ purchase_time: e.target.value })}
-        />
-      </div>
+      <ReceiptFields edits={edits} onChange={onChange} errors={errors} />
     </div>
   );
 }

@@ -5,16 +5,48 @@
     "dashboard": "Dashboard",
     "newBill": "New Bill",
     "bills": "Bills",
-    "confirmedBills": "Confirmed bills"
+    "confirmedBills": "Confirmed bills",
+    "quickEntry": "Quick entry"
   },
   "menu": {
     "openMenu": "Open menu",
     "userMenu": "User menu",
     "logout": "Logout",
-    "householdSettings": "Household settings"
+    "budgets": "Budgets"
   },
   "auth": {
     "login": "Login",
     "register": "Register"
+  },
+  "batches": {
+    "open": "Upload progress",
+    "summary": "{{total}} photos · {{done}} read · {{failed}} failed · {{pending}} in progress",
+    "photo": "Photo {{n}}",
+    "chips": {
+      "queued": "Queued",
+      "waiting": "Waiting (AI limit)",
+      "processing": "Reading…",
+      "done": "Draft ready",
+      "failed": "Failed",
+      "viewed": "Viewed",
+      "confirmed": "Confirmed",
+      "duplicate": "Duplicate",
+      "possibleDuplicate": "Possible duplicate",
+      "discarded": "Discarded"
+    },
+    "review": "Review",
+    "openFailed": "Open",
+    "openBill": "Open",
+    "loadFailed": "Couldn't load",
+    "dismiss": "Dismiss",
+    "viewDrafts": "View drafts",
+    "clearFinished": "Clear finished"
+  },
+  "theme": {
+    "label": "Theme",
+    "light": "Light",
+    "dark": "Dark",
+    "system": "System",
+    "toggle": "Change theme"
   }
 }

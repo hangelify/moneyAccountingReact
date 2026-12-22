@@ -1,8 +1,9 @@
-import { describe, it, expect, vi } from 'vitest';
+import { afterEach, describe, it, expect, vi } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import { BrowserRouter } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { AuthProvider } from '@/contexts/AuthContext';
+import { ThemeProvider } from '@/contexts/ThemeContext';
 import '@/i18n';
 import type * as ApiClientModule from '@/auth/apiClient';
 import App from './App';
@@ -32,13 +33,15 @@ describe('App', () => {
   it('renders without crashing', async () => {
     const queryClient = createTestQueryClient();
     render(
-      <QueryClientProvider client={queryClient}>
-        <BrowserRouter>
-          <AuthProvider>
-            <App />
-          </AuthProvider>
-        </BrowserRouter>
-      </QueryClientProvider>
+      <ThemeProvider>
+        <QueryClientProvider client={queryClient}>
+          <BrowserRouter>
+            <AuthProvider>
+              <App />
+            </AuthProvider>
+          </BrowserRouter>
+        </QueryClientProvider>
+      </ThemeProvider>
     );
 
     // Wait for lazy-loaded components
@@ -50,13 +53,15 @@ describe('App', () => {
   it('renders Header component', async () => {
     const queryClient = createTestQueryClient();
     render(
-      <QueryClientProvider client={queryClient}>
-        <BrowserRouter>
-          <AuthProvider>
-            <App />
-          </AuthProvider>
-        </BrowserRouter>
-      </QueryClientProvider>
+      <ThemeProvider>
+        <QueryClientProvider client={queryClient}>
+          <BrowserRouter>
+            <AuthProvider>
+              <App />
+            </AuthProvider>
+          </BrowserRouter>
+        </QueryClientProvider>
+      </ThemeProvider>
     );
 
     await waitFor(() => {
@@ -70,13 +75,15 @@ describe('App', () => {
   it('renders navigation links in Header', async () => {
     const queryClient = createTestQueryClient();
     render(
-      <QueryClientProvider client={queryClient}>
-        <BrowserRouter>
-          <AuthProvider>
-            <App />
-          </AuthProvider>
-        </BrowserRouter>
-      </QueryClientProvider>
+      <ThemeProvider>
+        <QueryClientProvider client={queryClient}>
+          <BrowserRouter>
+            <AuthProvider>
+              <App />
+            </AuthProvider>
+          </BrowserRouter>
+        </QueryClientProvider>
+      </ThemeProvider>
     );
 
     await waitFor(() => {
@@ -97,16 +104,37 @@ describe('App', () => {
     });
   });
 
+  it('offers guests a theme switch in the header', async () => {
+    const queryClient = createTestQueryClient();
+    render(
+      <ThemeProvider>
+        <QueryClientProvider client={queryClient}>
+          <BrowserRouter>
+            <AuthProvider>
+              <App />
+            </AuthProvider>
+          </BrowserRouter>
+        </QueryClientProvider>
+      </ThemeProvider>
+    );
+
+    expect(
+      await screen.findByRole('button', { name: 'Change theme' })
+    ).toBeInTheDocument();
+  });
+
   it('renders Home page content', async () => {
     const queryClient = createTestQueryClient();
     render(
-      <QueryClientProvider client={queryClient}>
-        <BrowserRouter>
-          <AuthProvider>
-            <App />
-          </AuthProvider>
-        </BrowserRouter>
-      </QueryClientProvider>
+      <ThemeProvider>
+        <QueryClientProvider client={queryClient}>
+          <BrowserRouter>
+            <AuthProvider>
+              <App />
+            </AuthProvider>
+          </BrowserRouter>
+        </QueryClientProvider>
+      </ThemeProvider>
     );
 
     await waitFor(() => {
@@ -116,5 +144,81 @@ describe('App', () => {
         )
       ).toBeInTheDocument();
     });
+  });
+});
+
+describe('App /dev/ui', () => {
+  afterEach(() => {
+    window.history.pushState({}, '', '/');
+  });
+
+  it('serves the UI showcase in dev builds', async () => {
+    window.history.pushState({}, '', '/dev/ui');
+    render(
+      <ThemeProvider>
+        <QueryClientProvider client={createTestQueryClient()}>
+          <BrowserRouter>
+            <AuthProvider>
+              <App />
+            </AuthProvider>
+          </BrowserRouter>
+        </QueryClientProvider>
+      </ThemeProvider>
+    );
+
+    expect(
+      await screen.findByRole('heading', { name: 'UI showcase' })
+    ).toBeInTheDocument();
+  });
+});
+
+describe('App routes', () => {
+  it('redirects /households/settings to /households', async () => {
+    window.history.pushState({}, '', '/households/settings');
+    render(
+      <ThemeProvider>
+        <QueryClientProvider client={createTestQueryClient()}>
+          <BrowserRouter>
+            <AuthProvider>
+              <App />
+            </AuthProvider>
+          </BrowserRouter>
+        </QueryClientProvider>
+      </ThemeProvider>
+    );
+
+    // Signed out: RequireAuth sends us to login remembering where we were
+    // headed, and the legacy path must already be redirected by then.
+    await waitFor(() => {
+      expect(window.location.pathname).toBe('/login');
+    });
+    expect(
+      (window.history.state as { usr?: { from?: { pathname?: string } } }).usr
+        ?.from?.pathname
+    ).toBe('/households');
+    window.history.pushState({}, '', '/');
+  });
+
+  it('sends a signed-out invitee to login and back to the invite', async () => {
+    window.history.pushState({}, '', '/invite/t1');
+    render(
+      <ThemeProvider>
+        <QueryClientProvider client={createTestQueryClient()}>
+          <BrowserRouter>
+            <AuthProvider>
+              <App />
+            </AuthProvider>
+          </BrowserRouter>
+        </QueryClientProvider>
+      </ThemeProvider>
+    );
+    await waitFor(() => {
+      expect(window.location.pathname).toBe('/login');
+    });
+    expect(
+      (window.history.state as { usr?: { from?: { pathname?: string } } }).usr
+        ?.from?.pathname
+    ).toBe('/invite/t1');
+    window.history.pushState({}, '', '/');
   });
 });

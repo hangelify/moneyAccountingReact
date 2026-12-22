@@ -5,11 +5,11 @@ import { act, renderHook } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import MockAdapter from 'axios-mock-adapter';
 import { apiClient } from '@/auth/apiClient';
-import { toast } from '@/hooks/use-toast';
-import type * as UseToastModule from '@/hooks/use-toast';
+import { toast } from '@/components/ui/use-toast';
+import type * as UseToastModule from '@/components/ui/use-toast';
 import { useDuplicateMutations } from './useDuplicateMutations';
 
-vi.mock('@/hooks/use-toast', async (importOriginal) => {
+vi.mock('@/components/ui/use-toast', async (importOriginal) => {
   const actual = await importOriginal<typeof UseToastModule>();
   return { ...actual, toast: vi.fn() };
 });
@@ -50,6 +50,18 @@ describe('useDuplicateMutations', () => {
     expect(qc.getQueryData(['households', 'hh-1', 'bill', 'b1'])).toEqual(
       reply
     );
+  });
+
+  it('Mark as duplicate refetches the bell batch', async () => {
+    mock.onPost(`${BASE}/b1/mark-duplicate`).reply(200, { id: 'b1' });
+    const spy = vi.spyOn(qc, 'invalidateQueries');
+    const result = setup();
+    await act(() =>
+      result.current.mark.mutateAsync({ id: 'b1', duplicateOfId: 'b0' })
+    );
+    expect(spy).toHaveBeenCalledWith({
+      queryKey: ['households', 'hh-1', 'bill-batches'],
+    });
   });
 
   it('mark invalidates lists, bills and dashboard', async () => {

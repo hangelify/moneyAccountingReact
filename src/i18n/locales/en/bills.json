@@ -4,31 +4,39 @@
     "description": "Take a photo of your receipt — we'll parse the items, total, and date for you.",
     "dropzone": {
       "empty": "Drop an image here or click to browse",
-      "constraints": "JPEG / PNG / WEBP · up to 10 MB",
-      "remove": "Remove photo"
+      "constraints": "Up to 20 photos · JPEG, PNG or WebP",
+      "constraintsSingle": "JPEG, PNG or WebP, up to 10 MB",
+      "remove": "Remove photo",
+      "addMore": "Add more"
     },
     "pending": "Parsing receipt… this can take up to 10 seconds.",
     "discardTitle": "Discard this photo?",
     "discardDescription": "Your selection will be lost. You'll need to pick the photo again.",
-    "household": "Household",
-    "noHousehold": "No household available. New bills can't be added right now.",
+    "household": "Budget",
+    "noHousehold": "No budget available. New bills can't be added right now.",
     "duplicate": "You already scanned this receipt. Continuing the existing draft.",
     "saveFailedFallback": "The receipt was read, but the draft could not be saved. Check it and save it manually.",
     "retryIn": "Try again in {{seconds}} s",
-    "cancelUpload": "Cancel"
+    "cancelUpload": "Cancel",
+    "tabs": {
+      "label": "How to add",
+      "photo": "Photo",
+      "manual": "Manual"
+    }
   },
   "validation": {
     "unsupportedFormat": "Unsupported format. Use JPEG, PNG, or WEBP.",
-    "fileTooLarge": "File too large. Maximum size is 10 MB."
+    "fileTooLarge": "File too large. Maximum size is 10 MB.",
+    "tooManyFiles": "Up to 20 photos at a time"
   },
   "review": {
     "title": "Review bill",
     "description": "Verify the extracted details and edit any fields before saving.",
     "noDraftRedirect": "No bill in progress",
-    "otherHousehold": "This draft belongs to {{name}}. Switch to that household to save it.",
-    "otherHouseholdUnknown": "This draft belongs to a household you can no longer access.",
+    "otherHousehold": "This draft belongs to {{name}}. Switch to that budget to save it.",
+    "otherHouseholdUnknown": "This draft belongs to a budget you can no longer access.",
     "saved": "Bill saved",
-    "categoriseAll": "Pick a category for every line before saving.",
+    "categoriseAll": "Pick a category or a group for every line before saving.",
     "marketNotSaved": "The shop name can't be saved for this bill.",
     "draftGone": "This draft no longer exists.",
     "alreadyConfirmed": "This bill was already confirmed.",
@@ -38,7 +46,24 @@
       "currency": "Currency",
       "totalAmount": "Total amount"
     },
+    "missing": {
+      "amount": "Enter an amount",
+      "quantity": "Enter a quantity"
+    },
+    "errors": {
+      "date": "Enter a date",
+      "amount": "Enter an amount",
+      "total": "The total must be more than 0",
+      "receiptId": "Up to 64 characters",
+      "time": "Enter the time as HH:MM",
+      "noItems": "Add at least one item",
+      "lineName": "Enter a name or pick a category",
+      "quantity": "Enter a quantity",
+      "weight": "The weight must be more than 0"
+    },
     "items": {
+      "zeroPrice": "Price is 0 — check it",
+      "changeSign": "Change sign",
       "heading": "Items",
       "columns": {
         "name": "Name",
@@ -51,10 +76,14 @@
       },
       "lowConfidence": "Low category confidence",
       "categoryReasoningHeading": "Why this category?",
-      "subCategoryPlaceholder": "—",
-      "subCategoryLoading": "Loading categories…",
-      "subCategoryError": "Couldn't load categories",
-      "subCategoryRetry": "Retry",
+      "categoryPlaceholder": "—",
+      "categoryLoading": "Loading categories…",
+      "categoryError": "Couldn't load categories",
+      "categoryRetry": "Retry",
+      "categorySearch": "Search categories…",
+      "categoryNone": "No category",
+      "categoryRecent": "Recent",
+      "categoryEmpty": "Nothing found",
       "deleteAria": "Delete item",
       "deleteTitle": "Delete this item?",
       "deleteDescription": "This will remove \"{{name}}\" from the bill.",
@@ -65,7 +94,18 @@
         "itemsSum": "Items sum: {{value}} {{currency}}",
         "headerTotal": "Header total: {{value}} {{currency}}",
         "difference": "Difference: {{value}} {{currency}}"
-      }
+      },
+      "group": {
+        "none": "No group",
+        "manual": "{{name}} · manually",
+        "label": "Group of {{name}}",
+        "moveTo": "Move to group",
+        "reset": "Use the category's group",
+        "limitHint": "If {{name}} has a limit, this counts toward it instead of the category's.",
+        "limitHintNoCategory": "If {{name}} has a limit, this counts toward it."
+      },
+      "groupBadge": "group",
+      "ungrouped": "Ungrouped"
     },
     "discardTitle": "Discard this bill?",
     "discardDescription": "Your edits will be lost."
@@ -244,5 +284,175 @@
       }
     },
     "openDuplicate": "View bill (duplicate)"
+  },
+  "batch": {
+    "completedToast": "{{done}} of {{total}} receipts read",
+    "reviewFailed": "Review failed",
+    "started": "Reading {{count}} receipts. Follow progress from the bell.",
+    "uploading": "Uploading photos…",
+    "busyRetrying": "Server busy, retrying…",
+    "fewerPhotos": "Try again later, or send fewer photos.",
+    "budgetManual": "You can still enter receipts manually.",
+    "disabled": "Several photos at once is not available right now. Send one photo at a time."
+  },
+  "failed": {
+    "title": "Couldn't read these receipts ({{count}})",
+    "retry": "Retry",
+    "retryTomorrow": "Retry tomorrow",
+    "enterManually": "Enter manually",
+    "delete": "Delete",
+    "retryStarted": "Reading the receipt again. Follow progress from the bell.",
+    "gone": "This receipt was already handled. The list is refreshed.",
+    "retryIn": "Try again in {{seconds}} s",
+    "deleteTitle": "Delete this receipt?",
+    "deleteDescription": "The photo and the failed bill will be removed.",
+    "photoAlt": "Receipt photo",
+    "detailBanner": "This receipt couldn't be read. Enter it manually.",
+    "showPhoto": "Show photo",
+    "hidePhoto": "Hide photo",
+    "retryFailed": "Could not retry this receipt",
+    "deleteFailed": "Could not delete this receipt"
+  },
+  "move": {
+    "forbidden": "You no longer have access to “{{name}}”",
+    "dialog": {
+      "title_one": "Move {{count}} bill to…",
+      "title_other": "Move {{count}} bills to…",
+      "hint": "Categories are matched by name. Items with no match will be left without a category.",
+      "legend": "Budget",
+      "submit": "Move"
+    },
+    "done_one": "Moved {{count}} bill to “{{name}}”",
+    "done_other": "Moved {{count}} bills to “{{name}}”",
+    "lostCategory_one": "{{count}} item left without a category",
+    "lostCategory_other": "{{count}} items left without a category",
+    "missing": "Some bills were not found — the list is updated",
+    "failed": "Couldn't move the bills",
+    "reason": {
+      "status_not_movable": "Duplicates and unreadable receipts can't be moved",
+      "has_duplicates": "Other bills are marked as its duplicates — unmark them first",
+      "draft_image_conflict": "The target budget already has a draft of this photo",
+      "client_batch_conflict": "This bill can't be moved to that budget",
+      "unknown": "This bill can't be moved to that budget"
+    },
+    "result": {
+      "movedTo": "Moved to “{{name}}”",
+      "nothingMoved": "Nothing was moved",
+      "withoutCategory_one": "{{count}} without category",
+      "withoutCategory_other": "{{count}} without category",
+      "withoutSubCategory_one": "{{count}} without subcategory",
+      "withoutSubCategory_other": "{{count}} without subcategory",
+      "open": "Open",
+      "unselect": "Unselect these",
+      "showDuplicates": "Show duplicates",
+      "done": "Done"
+    },
+    "select": "Select",
+    "cancel": "Cancel",
+    "selectAll": "Select all on page",
+    "selected_one": "{{count}} selected",
+    "selected_other": "{{count}} selected",
+    "moveSelected": "Move…",
+    "action": "Move to budget…",
+    "saveFirst": "Save or cancel your changes first",
+    "billGone": "This bill is no longer here",
+    "selectNamed": "Select {{market}}, {{date}}, {{amount}}"
+  },
+  "category": {
+    "chip": "Category: {{name}}",
+    "filter": "Category filter",
+    "unavailable": "Category unavailable",
+    "remove": "Remove category filter",
+    "total": "In {{name}}: {{amount}}",
+    "unconverted_one": "{{count}} line without an exchange rate is not in the total",
+    "unconverted_other": "{{count}} lines without an exchange rate are not in the total",
+    "share": "of which {{name}} {{amount}}",
+    "chipPeriod": "Category: {{name}} · {{period}}"
+  },
+  "group": {
+    "chip": "Group: {{name}} · {{period}}",
+    "filter": "Group filter",
+    "unavailable": "Group unavailable",
+    "remove": "Remove group filter",
+    "noCategory": "No category"
+  },
+  "outsideLimits": {
+    "chip": "Outside limits: {{period}}",
+    "remove": "Remove outside-limits filter",
+    "total": "Outside limits: {{amount}}",
+    "label": "outside limits"
+  },
+  "manual": {
+    "market": {
+      "placeholder": "—",
+      "search": "Search markets…",
+      "empty": "Nothing found",
+      "none": "No market",
+      "create": "Create «{{name}}»"
+    },
+    "columns": {
+      "bill_date": "Date",
+      "amount": "Amount",
+      "category": "Category",
+      "note": "Note",
+      "market": "Market",
+      "currency": "Currency",
+      "actions": "Actions"
+    },
+    "field": "{{field}}, row {{row}}",
+    "card": "Expense {{row}}",
+    "more": "More fields, row {{row}}",
+    "remove": "Delete row {{row}}",
+    "split": "Split by groups",
+    "splitInto_one": "Split into {{count}} part",
+    "splitInto_other": "Split into {{count}} parts",
+    "addPart": "Add part",
+    "part": "Part {{part}}, row {{row}}",
+    "partField": "{{field}}, part {{part}}, row {{row}}",
+    "giveRemainder": "Give the remainder here",
+    "giveRemainderLabel": "Give the remainder to part {{part}}, row {{row}}",
+    "removePart": "Delete part {{part}}, row {{row}}",
+    "remaining": "Left to split: {{amount}}",
+    "over": "Split too much by {{amount}}",
+    "unbalanced_one": "{{count}} row doesn't add up",
+    "unbalanced_other": "{{count}} rows don't add up",
+    "notePlaceholder": "Note",
+    "householdCurrency": "{{currency}} (budget)",
+    "addRow": "Add row",
+    "total": "Total: {{amounts}}",
+    "clear": "Clear",
+    "clearConfirm": {
+      "title": "Clear all rows?",
+      "description": "The expenses you typed here will be removed.",
+      "confirm": "Clear"
+    },
+    "save": "Save",
+    "saveHint": "Save (Ctrl+Enter)",
+    "errors": {
+      "amountRequired": "Enter an amount",
+      "amountPositive": "Amount must be greater than 0",
+      "amountDecimals": "At most 2 decimal places",
+      "amountTooLarge": "Amount is too large",
+      "targetRequired": "Pick a category or group",
+      "dateInvalid": "Enter a valid date",
+      "dateTooLate": "The date can't be after tomorrow",
+      "noteTooLong": "At most 255 characters",
+      "marketTooLong": "At most 255 characters",
+      "tooManyRows": "At most 50 rows",
+      "partsMismatch": "Parts don't add up to the amount",
+      "partsCount": "From 2 to 20 parts"
+    },
+    "saved_one": "Saved {{count}} expense",
+    "saved_other": "Saved {{count}} expenses",
+    "unconfirmed": {
+      "title": "Saving was not confirmed",
+      "description": "We didn't get a reply, so these expenses may already be saved. Retry to find out; nothing will be saved twice.",
+      "retry": "Retry"
+    },
+    "retryLater": "Too many requests. Try again in {{seconds}} s.",
+    "retryLaterSoon": "Too many requests. Try again shortly.",
+    "saveFailed": "Couldn't save the expenses",
+    "title": "Add expenses",
+    "description": "Type cash and small expenses; each row is saved as its own bill."
   }
 }

@@ -1,9 +1,11 @@
 import { describe, it, expect } from 'vitest';
-import type { BillEditItem, BillEdits } from '@/types/bills';
+import type { BillEditItem, BillEdits, ConfirmBillItem } from '@/types/bills';
 import {
   buildConfirmPayload,
   buildCreatePayload,
+  hasMissingAmounts,
   receiptFieldErrors,
+  toConfirmItem,
 } from './buildConfirmPayload';
 
 const TODAY = '2026-10-29';
@@ -18,10 +20,27 @@ function makeItem(overrides: Partial<BillEditItem> = {}): BillEditItem {
     price_per_kg: null,
     final_price: 1.2,
     sub_category: { id: 's1', name: 'Bakery', category_name: 'Food' },
+    category: null,
     category_confidence: 0.9,
+    group: null,
     ...overrides,
   };
 }
+
+const GROUP_ONLY: Partial<BillEditItem> = {
+  sub_category: null,
+  category: null,
+  group: { id: 'g2', name: 'Pets', manual: true },
+};
+
+describe('toConfirmItem', () => {
+  it('confirms a group-only line', () => {
+    const item = toConfirmItem(makeItem({ ...GROUP_ONLY }));
+    expect(item).toMatchObject({ group_id: 'g2' });
+    expect(item).not.toHaveProperty('category_id');
+    expect(item).not.toHaveProperty('sub_category_id');
+  });
+});
 
 function makeEdits(overrides: Partial<BillEdits> = {}): BillEdits {
   return {
@@ -114,6 +133,80 @@ describe('buildConfirmPayload', () => {
   });
 });
 
+describe('line categories', () => {
+  const dairy = { id: 'c1', name: 'Dairy' };
+  const cheese = { id: 's1', name: 'Cheese', category_name: 'Dairy' };
+
+  it('sends only sub_category_id when both are set', () => {
+    const [item] = buildConfirmPayload(
+      makeEdits({
+        items: [makeItem({ sub_category: cheese, category: dairy })],
+      }),
+      TODAY
+    ).items;
+    expect(item).toMatchObject({ sub_category_id: 's1' });
+    expect(item).not.toHaveProperty('category_id');
+  });
+
+  it('sends category_id for a line with only a category', () => {
+    const [item] = buildConfirmPayload(
+      makeEdits({ items: [makeItem({ sub_category: null, category: dairy })] }),
+      TODAY
+    ).items;
+    expect(item).toMatchObject({ category_id: 'c1' });
+    expect(item).not.toHaveProperty('sub_category_id');
+  });
+
+  it('sends neither for an uncategorised line', () => {
+    const [item] = buildConfirmPayload(
+      makeEdits({ items: [makeItem({ sub_category: null, category: null })] }),
+      TODAY
+    ).items;
+    expect(item).not.toHaveProperty('category_id');
+    expect(item).not.toHaveProperty('sub_category_id');
+  });
+
+  it('creates a line with only a category', () => {
+    const p = buildCreatePayload(
+      makeEdits({ items: [makeItem({ sub_category: null, category: dairy })] }),
+      TODAY
+    );
+    expect(p.items[0]).toEqual({
+      category_id: 'c1',
+      product_count: 1,
+      amount: 1.2,
+    });
+  });
+});
+
+describe('hasMissingAmounts', () => {
+  it('is false when the total and every line have amounts', () => {
+    expect(hasMissingAmounts(makeEdits())).toBe(false);
+  });
+
+  it.each<[string, Partial<BillEdits>]>([
+    ['an empty total', { total_amount: null }],
+    ['an empty price', { items: [makeItem({ final_price: null })] }],
+    ['an empty quantity', { items: [makeItem({ quantity: null })] }],
+  ])('is true for %s', (_, patch) => {
+    expect(hasMissingAmounts(makeEdits(patch))).toBe(true);
+  });
+});
+
+describe.each([
+  ['buildConfirmPayload', buildConfirmPayload],
+  ['buildCreatePayload', buildCreatePayload],
+])('%s with an empty field', (_, build) => {
+  // An empty field must never reach the server as 0.
+  it.each<[string, Partial<BillEdits>]>([
+    ['total', { total_amount: null }],
+    ['price', { items: [makeItem({ final_price: null })] }],
+    ['quantity', { items: [makeItem({ quantity: null })] }],
+  ])('throws for an empty %s', (_, patch) => {
+    expect(() => build(makeEdits(patch), TODAY)).toThrow('missing amount');
+  });
+});
+
 describe('buildCreatePayload', () => {
   it('has no id, raw_name or new_market keys', () => {
     const p = buildCreatePayload(makeEdits(), TODAY);
@@ -123,6 +216,34 @@ describe('buildCreatePayload', () => {
       product_count: 1,
       amount: 1.2,
     });
+  });
+
+  it('creates a group-only line', () => {
+    const p = buildCreatePayload(
+      makeEdits({ items: [makeItem({ ...GROUP_ONLY })] }),
+      TODAY
+    );
+    expect(p.items[0]).toEqual({
+      group_id: 'g2',
+      product_count: 1,
+      amount: 1.2,
+    });
+  });
+
+  it('throws for a line with only a non-manual group', () => {
+    expect(() =>
+      buildCreatePayload(
+        makeEdits({
+          items: [
+            makeItem({
+              ...GROUP_ONLY,
+              group: { id: 'g1', name: 'Food', manual: false },
+            }),
+          ],
+        }),
+        TODAY
+      )
+    ).toThrow('uncategorised');
   });
 
   it('throws when a line has no sub-category', () => {
@@ -202,5 +323,54 @@ describe('receiptFieldErrors', () => {
     expect(receiptFieldErrors({ ...empty, purchase_time: '9:05' })).toEqual([
       'purchase_time',
     ]);
+  });
+});
+
+describe('group_id', () => {
+  const PETS = { id: 'g2', name: 'Pets', manual: true };
+  const FOOD = { id: 'g1', name: 'Food', manual: false };
+  const itemOf = (
+    overrides: Partial<BillEditItem>
+  ): ConfirmBillItem | undefined =>
+    buildConfirmPayload(makeEdits({ items: [makeItem(overrides)] }), TODAY)
+      .items[0];
+
+  it('sends the manual group of a new line', () => {
+    expect(itemOf({ group: PETS })).toMatchObject({
+      group_id: 'g2',
+    });
+  });
+
+  it('sends no group_id for a non-manual group', () => {
+    expect(itemOf({ group: FOOD })).not.toHaveProperty('group_id');
+    expect(
+      itemOf({ group: FOOD, saved_manual_group_id: null })
+    ).not.toHaveProperty('group_id');
+  });
+
+  it('sends a new manual group of a saved line', () => {
+    expect(itemOf({ group: PETS, saved_manual_group_id: null })).toMatchObject({
+      group_id: 'g2',
+    });
+  });
+
+  it('resets a stored manual group with null', () => {
+    expect(itemOf({ group: FOOD, saved_manual_group_id: 'g2' })).toMatchObject({
+      group_id: null,
+    });
+  });
+
+  it('sends no group_id when the manual group is back to the stored one', () => {
+    expect(
+      itemOf({ group: PETS, saved_manual_group_id: 'g2' })
+    ).not.toHaveProperty('group_id');
+  });
+
+  it('buildCreatePayload sends the manual group', () => {
+    const { items } = buildCreatePayload(
+      makeEdits({ items: [makeItem({ group: PETS })] }),
+      TODAY
+    );
+    expect(items[0]).toMatchObject({ group_id: 'g2' });
   });
 });

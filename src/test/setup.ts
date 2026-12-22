@@ -1,5 +1,6 @@
-import '@testing-library/jest-dom';
-import { expect, afterEach } from 'vitest';
+// jest-dom 8: the /vitest entry extends Vitest's expect and types its matchers.
+import '@testing-library/jest-dom/vitest';
+import { afterEach } from 'vitest';
 import { cleanup } from '@testing-library/react';
 import '@/i18n';
 
@@ -22,10 +23,10 @@ globalThis.setTimeout = ((
   pendingTimers.add(id);
   return id;
 }) as typeof setTimeout;
-globalThis.clearTimeout = ((id?: ReturnType<typeof setTimeout>) => {
+globalThis.clearTimeout = (id?: ReturnType<typeof setTimeout>) => {
   if (id !== undefined) pendingTimers.delete(id);
   realClearTimeout(id);
-}) as typeof clearTimeout;
+};
 
 // Cleanup after each test
 afterEach(() => {
@@ -34,7 +35,30 @@ afterEach(() => {
   pendingTimers.clear();
 });
 
-// Extend Vitest's expect with jest-dom matchers
-expect.extend({
-  // Add custom matchers if needed
-});
+// jsdom has neither; Radix Popover measures its trigger and cmdk scrolls the
+// active row into view.
+if (!('ResizeObserver' in globalThis)) {
+  globalThis.ResizeObserver = class {
+    observe(): void {
+      // no-op
+    }
+    unobserve(): void {
+      // no-op
+    }
+    disconnect(): void {
+      // no-op
+    }
+  };
+}
+Element.prototype.scrollIntoView = (): void => {
+  // no-op
+};
+
+// jsdom lacks pointer capture; Radix Toast's swipe handler calls it on pointerdown.
+Element.prototype.hasPointerCapture = (): boolean => false;
+Element.prototype.setPointerCapture = (): void => {
+  // no-op
+};
+Element.prototype.releasePointerCapture = (): void => {
+  // no-op
+};

@@ -6,13 +6,18 @@ import { ArrowLeft } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useBillDetail } from '@/hooks/useBillDetail';
 import { ApiError } from '@/auth/apiError';
+import { cn } from '@/lib/utils';
+import { useMediaQuery } from '@/lib/useMediaQuery';
 import { BillDescription } from './components/BillDescription';
 import { BillDetailTable } from './components/BillDetailTable';
 import { BillEditForm } from './components/BillEditForm';
 import { SavedBillTotalsBanner } from './components/BillTotalsBanner';
 import { BillDetailViews } from './components/BillDetailViews';
+import { BillPhoto } from './components/BillPhoto';
 import { BillDuplicateSection } from './components/BillDuplicateSection';
+import { FailedBillNotice } from './components/FailedBillNotice';
 import { DeleteBillButton } from './components/DeleteBillButton';
+import { MoveBillButton } from './components/MoveBillButton';
 import { useBillDetailActions } from './useBillDetailActions';
 
 // Desktop layout of a bill: a full page with the items in a table.
@@ -26,6 +31,8 @@ export function BillDetailPage(): ReactElement | null {
     edits,
     setEdits,
     isEdited,
+    shownErrors,
+    isFailed,
     toggleEdit,
     confirm,
     isConfirming,
@@ -37,7 +44,14 @@ export function BillDetailPage(): ReactElement | null {
     isRemoving,
     canRemove,
     close,
+    moveVisible,
+    move,
+    canMove,
+    moveBlockedByEdits,
   } = actions;
+  const { photoUrl } = actions;
+  // Wide enough for the photo column next to the items table.
+  const isWide = useMediaQuery('(min-width: 1400px)');
   const headingRef = useRef<HTMLHeadingElement>(null);
 
   // The page replaces the list: start at the top and move focus to the page.
@@ -80,18 +94,43 @@ export function BillDetailPage(): ReactElement | null {
     }
     return (
       <>
-        <BillDuplicateSection bill={q.data} actions={actions} />
+        {isFailed && <FailedBillNotice bill={q.data} />}
+        {!isFailed && <BillDuplicateSection bill={q.data} actions={actions} />}
         {edits === null && <SavedBillTotalsBanner bill={q.data} />}
-        <BillDetailViews key={id} bill={q.data} editing={edits !== null}>
-          {edits ? (
-            <div className="flex flex-col gap-4">
-              <BillDescription bill={q.data} />
-              <BillEditForm edits={edits} onChange={setEdits} />
-            </div>
-          ) : (
-            <BillDetailTable bill={q.data} />
+        {/* Always the same element: the form must not remount, and lose the
+            focus, when the photo arrives. */}
+        <div
+          data-testid="bill-detail-body"
+          className={cn(
+            'grid gap-6',
+            isWide && photoUrl !== null
+              ? 'grid-cols-[minmax(0,1fr)_18rem]'
+              : 'grid-cols-1'
           )}
-        </BillDetailViews>
+        >
+          {photoUrl !== null && (
+            <BillPhoto
+              key={`photo-${id}`}
+              url={photoUrl}
+              side={isWide}
+              collapsible={!isWide}
+            />
+          )}
+          <BillDetailViews key={id} bill={q.data} editing={edits !== null}>
+            {edits ? (
+              <div className="flex flex-col gap-4">
+                <BillDescription bill={q.data} />
+                <BillEditForm
+                  edits={edits}
+                  onChange={setEdits}
+                  errors={shownErrors}
+                />
+              </div>
+            ) : (
+              <BillDetailTable bill={q.data} />
+            )}
+          </BillDetailViews>
+        </div>
       </>
     );
   };
@@ -112,7 +151,7 @@ export function BillDetailPage(): ReactElement | null {
         </h1>
         {bill && (
           <div className="ml-auto flex gap-2">
-            {bill.status === 'draft' && (
+            {(bill.status === 'draft' || isFailed) && (
               <Button disabled={!canConfirm} onClick={confirm}>
                 {t('confirmed.detail.confirm')}
               </Button>
@@ -128,11 +167,11 @@ export function BillDetailPage(): ReactElement | null {
                 isConfirming ||
                 isSaving ||
                 isRemoving ||
-                (bill.status === 'draft' && !isEdited)
+                ((bill.status === 'draft' || isFailed) && !isEdited)
               }
               onClick={toggleEdit}
             >
-              {bill.status === 'draft'
+              {bill.status === 'draft' || isFailed
                 ? t('confirmed.detail.reset')
                 : edits
                   ? t('confirmed.detail.cancel')
@@ -145,12 +184,20 @@ export function BillDetailPage(): ReactElement | null {
       {renderBody()}
 
       {bill && (
-        <DeleteBillButton
-          bill={bill}
-          onDelete={remove}
-          disabled={!canRemove}
-          className="self-end"
-        />
+        <div className="flex flex-wrap items-start justify-end gap-2">
+          {moveVisible && (
+            <MoveBillButton
+              onMove={move}
+              disabled={!canMove}
+              blockedByEdits={moveBlockedByEdits}
+            />
+          )}
+          <DeleteBillButton
+            bill={bill}
+            onDelete={remove}
+            disabled={!canRemove}
+          />
+        </div>
       )}
     </div>
   );

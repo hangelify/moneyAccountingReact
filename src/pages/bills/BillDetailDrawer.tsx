@@ -12,8 +12,11 @@ import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { useMediaQuery } from '@/lib/useMediaQuery';
 import { BillDetailContent } from './components/BillDetailContent';
+import { BillPhoto } from './components/BillPhoto';
 import { BillDuplicateSection } from './components/BillDuplicateSection';
+import { FailedBillNotice } from './components/FailedBillNotice';
 import { DeleteBillButton } from './components/DeleteBillButton';
+import { MoveBillButton } from './components/MoveBillButton';
 import { useBillDetailActions } from './useBillDetailActions';
 
 export function BillDetailDrawer(): ReactElement | null {
@@ -26,6 +29,8 @@ export function BillDetailDrawer(): ReactElement | null {
     edits,
     setEdits,
     isEdited,
+    shownErrors,
+    isFailed,
     toggleEdit,
     confirm,
     isConfirming,
@@ -37,12 +42,16 @@ export function BillDetailDrawer(): ReactElement | null {
     isRemoving,
     canRemove,
     close,
+    moveVisible,
+    move,
+    canMove,
+    moveBlockedByEdits,
   } = actions;
 
   if (!id) return null;
 
   const editLabel = (status: string | undefined, editing: boolean): string =>
-    status === 'draft'
+    status === 'draft' || status === 'failed'
       ? t('confirmed.detail.reset')
       : editing
         ? t('confirmed.detail.cancel')
@@ -66,7 +75,7 @@ export function BillDetailDrawer(): ReactElement | null {
           <SheetTitle>{t('confirmed.detail.title')}</SheetTitle>
           {bill && (
             <div className="flex gap-2 pr-6">
-              {bill.status === 'draft' && (
+              {(bill.status === 'draft' || isFailed) && (
                 <Button size="sm" disabled={!canConfirm} onClick={confirm}>
                   {t('confirmed.detail.confirm')}
                 </Button>
@@ -83,7 +92,7 @@ export function BillDetailDrawer(): ReactElement | null {
                   isConfirming ||
                   isSaving ||
                   isRemoving ||
-                  (bill.status === 'draft' && !isEdited)
+                  ((bill.status === 'draft' || isFailed) && !isEdited)
                 }
                 onClick={toggleEdit}
               >
@@ -92,15 +101,40 @@ export function BillDetailDrawer(): ReactElement | null {
             </div>
           )}
         </SheetHeader>
-        {bill && <BillDuplicateSection bill={bill} actions={actions} />}
-        <BillDetailContent id={id} edits={edits} onEditsChange={setEdits} />
-        {bill && (
-          <DeleteBillButton
-            bill={bill}
-            onDelete={remove}
-            disabled={!canRemove}
-            className="mt-auto w-full"
+        {bill && isFailed && <FailedBillNotice bill={bill} />}
+        {bill && !isFailed && (
+          <BillDuplicateSection bill={bill} actions={actions} />
+        )}
+        {actions.photoUrl !== null && (
+          <BillPhoto
+            key={id}
+            url={actions.photoUrl}
+            collapsible={!isDesktop}
+            defaultShown={isFailed}
           />
+        )}
+        <BillDetailContent
+          id={id}
+          edits={edits}
+          onEditsChange={setEdits}
+          errors={shownErrors}
+        />
+        {bill && (
+          <div className="mt-auto flex flex-col gap-2">
+            {moveVisible && (
+              <MoveBillButton
+                onMove={move}
+                disabled={!canMove}
+                blockedByEdits={moveBlockedByEdits}
+              />
+            )}
+            <DeleteBillButton
+              bill={bill}
+              onDelete={remove}
+              disabled={!canRemove}
+              className="w-full"
+            />
+          </div>
         )}
       </SheetContent>
     </Sheet>

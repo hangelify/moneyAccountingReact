@@ -1,36 +1,23 @@
 import type { ReactElement } from 'react';
-import { AlertTriangle, Info, Trash2 } from 'lucide-react';
-import { useTranslation } from 'react-i18next';
-import { Input } from '@/components/ui/input';
+import { AlertTriangle, Trash2 } from 'lucide-react';
+import { DecimalInput } from '@/components/common/DecimalInput';
+import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
-import { SubCategorySelect } from '@/components/categories/SubCategorySelect';
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from '@/components/ui/tooltip';
-import type { BillEditItem } from '@/types/bills';
-
-const UNITS: BillEditItem['unit'][] = ['', 'kg', 'g', 'l', 'ml', 'piece'];
-
-interface BillItemCardProps {
-  item: BillEditItem;
-  index: number;
-  onChange: (patch: Partial<BillEditItem>) => void;
-  onDelete?: () => void;
-}
+import { CategoryReasoning } from './CategoryReasoning';
+import { FieldInput } from './FieldInput';
+import { LinePriceInput } from './LinePriceInput';
+import { UnitSelect } from './UnitSelect';
+import { useBillItem, type BillItemProps } from './useBillItem';
+import { LineCategoryField } from './LineCategoryField';
 
 export function BillItemCard({
   item,
   index,
   onChange,
   onDelete,
-}: BillItemCardProps): ReactElement {
-  const { t } = useTranslation('bills');
-  const cols = t('review.items.columns', { returnObjects: true }) as Record<
-    string,
-    string
-  >;
+  errors,
+}: BillItemProps): ReactElement {
+  const { t, cols, field } = useBillItem(index, errors);
 
   return (
     <div className="relative rounded-md border p-3 space-y-2">
@@ -46,7 +33,8 @@ export function BillItemCard({
       )}
       <div className="space-y-1">
         <Label htmlFor={`item-${index}-name`}>{cols.name}</Label>
-        <Input
+        <FieldInput
+          {...field('name')}
           id={`item-${index}-name`}
           data-row-name={index}
           value={item.name}
@@ -56,113 +44,87 @@ export function BillItemCard({
       <div className="grid grid-cols-2 gap-2">
         <div className="space-y-1">
           <Label htmlFor={`item-${index}-qty`}>{cols.quantity}</Label>
-          <Input
+          <DecimalInput
+            {...field('quantity')}
             id={`item-${index}-qty`}
-            type="number"
-            step="0.001"
             value={item.quantity}
-            onChange={(e) => onChange({ quantity: Number(e.target.value) })}
+            onValueChange={(quantity) => onChange({ quantity })}
+            missingMessage={t('review.missing.quantity')}
           />
         </div>
         <div className="space-y-1">
           <Label htmlFor={`item-${index}-unit`}>{cols.unit}</Label>
-          <select
+          <UnitSelect
             id={`item-${index}-unit`}
-            className="flex h-9 w-full rounded-md border border-input bg-transparent px-2 py-1 text-sm"
             value={item.unit}
-            onChange={(e) =>
-              onChange({ unit: e.target.value as BillEditItem['unit'] })
-            }
-          >
-            {UNITS.map((u) => (
-              <option key={u} value={u}>
-                {u || '—'}
-              </option>
-            ))}
-          </select>
+            onChange={(unit) => onChange({ unit })}
+          />
         </div>
       </div>
       <div className="space-y-1">
         <Label htmlFor={`item-${index}-price`}>{cols.finalPrice}</Label>
-        <Input
-          id={`item-${index}-price`}
-          data-testid={`item-final-price-${index}`}
-          type="number"
-          step="0.01"
-          value={item.final_price}
-          onChange={(e) => onChange({ final_price: Number(e.target.value) })}
-        />
+        <div className="flex items-start gap-2">
+          <div className="min-w-0 flex-1">
+            <LinePriceInput
+              {...field('final_price')}
+              id={`item-${index}-price`}
+              data-testid={`item-final-price-${index}`}
+              value={item.final_price}
+              onValueChange={(final_price) => onChange({ final_price })}
+            />
+          </div>
+          {/* An iPhone's decimal keypad has no minus. */}
+          <Button
+            type="button"
+            variant="outline"
+            size="icon"
+            aria-label={t('review.items.changeSign')}
+            disabled={!item.final_price}
+            onClick={() => onChange({ final_price: -(item.final_price ?? 0) })}
+          >
+            ±
+          </Button>
+        </div>
       </div>
       {item.unit === 'kg' && (
         <div className="grid grid-cols-2 gap-2">
           <div className="space-y-1">
             <Label htmlFor={`item-${index}-weight`}>{cols.weightKg}</Label>
-            <Input
+            <DecimalInput
+              {...field('weight_kg')}
               id={`item-${index}-weight`}
-              type="number"
-              step="0.001"
-              value={item.weight_kg ?? ''}
-              onChange={(e) =>
-                onChange({
-                  weight_kg:
-                    e.target.value === '' ? null : Number(e.target.value),
-                })
-              }
+              value={item.weight_kg}
+              onValueChange={(weight_kg) => onChange({ weight_kg })}
             />
           </div>
           <div className="space-y-1">
             <Label htmlFor={`item-${index}-ppk`}>{cols.pricePerKg}</Label>
-            <Input
+            <DecimalInput
               id={`item-${index}-ppk`}
-              type="number"
-              step="0.01"
-              value={item.price_per_kg ?? ''}
-              onChange={(e) =>
-                onChange({
-                  price_per_kg:
-                    e.target.value === '' ? null : Number(e.target.value),
-                })
-              }
+              value={item.price_per_kg}
+              onValueChange={(price_per_kg) => onChange({ price_per_kg })}
             />
           </div>
         </div>
       )}
       <div className="flex items-start gap-1.5 text-sm text-muted-foreground">
-        {item.category_confidence < 0.5 && item.sub_category && (
-          <AlertTriangle
-            className="mt-2 h-4 w-4 shrink-0 text-yellow-600"
-            aria-label={t('review.items.lowConfidence')}
-          />
-        )}
+        {item.category_confidence < 0.5 &&
+          (item.sub_category || item.category) && (
+            <AlertTriangle
+              className="mt-2 h-4 w-4 shrink-0 text-warning"
+              aria-label={t('review.items.lowConfidence')}
+            />
+          )}
         <div className="flex-1">
           <Label htmlFor={`item-${index}-cat`}>{cols.category}</Label>
-          <SubCategorySelect
+          <LineCategoryField
             id={`item-${index}-cat`}
-            aria-label={cols.category}
-            value={item.sub_category}
-            onChange={(next) =>
-              onChange({
-                sub_category: next,
-                category_confidence: 1,
-                category_reasoning: undefined,
-              })
-            }
+            ariaLabel={cols.category}
+            item={item}
+            onChange={onChange}
           />
         </div>
-        {item.category_reasoning && (
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <button
-                type="button"
-                className="mt-7 text-muted-foreground"
-                aria-label={t('review.items.categoryReasoningHeading')}
-              >
-                <Info className="h-4 w-4" />
-              </button>
-            </TooltipTrigger>
-            <TooltipContent>{item.category_reasoning}</TooltipContent>
-          </Tooltip>
-        )}
+        <CategoryReasoning text={item.category_reasoning} className="mt-7" />
       </div>
     </div>
   );

@@ -1,4 +1,3 @@
-import type { Currency } from '@/const/currency';
 import type {
   BillDetailResponseDto,
   BillEditItem,
@@ -8,10 +7,10 @@ import type {
 } from '@/types/bills';
 import {
   buildConfirmPayload,
-  receiptFieldErrors,
+  requireAmount,
   toConfirmItem,
-  todayIso,
 } from './buildConfirmPayload';
+import { todayIso } from '@/lib/isoDate';
 
 const round2 = (x: number): number => Math.round(x * 100) / 100;
 
@@ -40,6 +39,9 @@ export function billToEdits(bill: BillDetailResponseDto): BillEdits {
         price_per_kg: weight ? round2(item.amount / weight) : null,
         final_price: item.amount,
         sub_category: item.sub_category,
+        category: item.category ?? null,
+        group: item.group ?? null,
+        saved_manual_group_id: item.group?.manual ? item.group.id : null,
         category_confidence: 1,
       };
     }),
@@ -47,21 +49,6 @@ export function billToEdits(bill: BillDetailResponseDto): BillEdits {
     fiscal_receipt_number: bill.fiscal_receipt_number ?? '',
     purchase_time: bill.purchase_time ?? '',
   };
-}
-
-/** Whether the edits satisfy the confirm and update endpoints. */
-export function isEditsValid(edits: BillEdits): boolean {
-  return (
-    /^\d{4}-\d{2}-\d{2}$/.test(edits.bill_date) &&
-    edits.total_amount > 0 &&
-    edits.items.length > 0 &&
-    edits.items.every((item) => item.final_price > 0) &&
-    // The server needs a name or a category to create a line.
-    edits.items.every(
-      (item) => item.id || item.name.trim() || item.sub_category
-    ) &&
-    receiptFieldErrors(edits).length === 0
-  );
 }
 
 function marketFields(
@@ -97,7 +84,8 @@ export function buildDetailConfirmPayload(
  * Builds the PUT body with only the fields that differ from the loaded bill,
  * compared as sent so 2.490 vs 2.49 is no change. Lines go as the full list
  * when any of them changed, was added or was removed. A cleared market or
- * receipt field is left out: the endpoint cannot clear them.
+ * receipt field is left out: the endpoint cannot clear them. Throws on an
+ * empty amount, so callers check billEditErrors first.
  */
 export function buildDetailUpdatePayload(
   bill: BillDetailResponseDto,
@@ -110,10 +98,10 @@ export function buildDetailUpdatePayload(
     Object.assign(body, marketFields(bill, market));
   }
   if (edits.bill_date !== initial.bill_date) body.bill_date = edits.bill_date;
-  const total = round2(edits.total_amount);
-  if (total !== round2(initial.total_amount)) body.total_amount = total;
+  const total = round2(requireAmount(edits.total_amount));
+  if (total !== round2(bill.total_amount)) body.total_amount = total;
   if (edits.currency && edits.currency !== initial.currency) {
-    body.currency = edits.currency as Currency;
+    body.currency = edits.currency;
   }
   for (const field of RECEIPT_FIELDS) {
     const value = edits[field].trim();
@@ -126,4 +114,18 @@ export function buildDetailUpdatePayload(
     body.items = items;
   }
   return body;
+}
+
+/**
+ * Whether there is anything to save. Edits with errors have no update body
+ * (null), so they are compared with the loaded bill themselves.
+ */
+export function hasDetailChanges(
+  bill: BillDetailResponseDto | undefined,
+  edits: BillEdits | null,
+  body: UpdateBillRequest | null
+): boolean {
+  if (body) return Object.keys(body).length > 0;
+  if (!bill || !edits) return false;
+  return JSON.stringify(edits) !== JSON.stringify(billToEdits(bill));
 }

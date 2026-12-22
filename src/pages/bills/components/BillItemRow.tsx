@@ -1,155 +1,97 @@
 import type { ReactElement } from 'react';
-import { AlertTriangle, Info, Trash2 } from 'lucide-react';
-import { useTranslation } from 'react-i18next';
-import { Input } from '@/components/ui/input';
-import { SubCategorySelect } from '@/components/categories/SubCategorySelect';
-import { OverflowTooltip } from '@/components/common/OverflowTooltip';
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from '@/components/ui/tooltip';
-import type { BillEditItem } from '@/types/bills';
-
-const UNITS: BillEditItem['unit'][] = ['', 'kg', 'g', 'l', 'ml', 'piece'];
-
-interface BillItemRowProps {
-  item: BillEditItem;
-  index: number;
-  onChange: (patch: Partial<BillEditItem>) => void;
-  onDelete?: () => void;
-}
+import { AlertTriangle, Trash2 } from 'lucide-react';
+import { DecimalInput } from '@/components/common/DecimalInput';
+import { TableCell, TableRow } from '@/components/ui/table';
+import { CategoryReasoning } from './CategoryReasoning';
+import { FieldInput } from './FieldInput';
+import { LinePriceInput } from './LinePriceInput';
+import { UnitSelect } from './UnitSelect';
+import { useBillItem, type BillItemProps } from './useBillItem';
+import { LineCategoryField } from './LineCategoryField';
 
 export function BillItemRow({
   item,
   index,
   onChange,
   onDelete,
-}: BillItemRowProps): ReactElement {
-  const { t } = useTranslation('bills');
-  const cols = t('review.items.columns', { returnObjects: true }) as Record<
-    string,
-    string
-  >;
+  errors,
+}: BillItemProps): ReactElement {
+  const { t, cols, field } = useBillItem(index, errors);
   return (
-    <tr className="border-t">
-      <td className="px-2 py-2">
-        <OverflowTooltip text={item.name}>
-          <Input
-            data-row-name={index}
-            value={item.name}
-            onChange={(e) => onChange({ name: e.target.value })}
-          />
-        </OverflowTooltip>
-      </td>
-      <td className="px-2 py-2">
-        <Input
-          type="number"
-          step="0.001"
+    <TableRow>
+      <TableCell>
+        <FieldInput
+          {...field('name')}
+          overflowText={item.name}
+          data-row-name={index}
+          value={item.name}
+          onChange={(e) => onChange({ name: e.target.value })}
+        />
+      </TableCell>
+      <TableCell>
+        <DecimalInput
+          {...field('quantity')}
+          aria-label={cols.quantity}
           value={item.quantity}
-          onChange={(e) => onChange({ quantity: Number(e.target.value) })}
+          onValueChange={(quantity) => onChange({ quantity })}
+          missingMessage={t('review.missing.quantity')}
         />
-      </td>
-      <td className="px-2 py-2">
-        <select
-          className="flex h-9 w-full rounded-md border border-input bg-transparent px-2 py-1 text-sm"
+      </TableCell>
+      <TableCell>
+        <UnitSelect
+          className="px-2"
           value={item.unit}
-          onChange={(e) =>
-            onChange({ unit: e.target.value as BillEditItem['unit'] })
-          }
-        >
-          {UNITS.map((u) => (
-            <option key={u} value={u}>
-              {u || '—'}
-            </option>
-          ))}
-        </select>
-      </td>
-      <td className="px-2 py-2">
-        <Input
+          onChange={(unit) => onChange({ unit })}
+        />
+      </TableCell>
+      <TableCell>
+        <DecimalInput
+          {...field('weight_kg')}
           aria-label={cols.weightKg}
-          type="number"
-          step="0.001"
           disabled={item.unit !== 'kg'}
-          value={item.weight_kg ?? ''}
-          onChange={(e) =>
-            onChange({
-              weight_kg: e.target.value === '' ? null : Number(e.target.value),
-            })
-          }
+          value={item.weight_kg}
+          onValueChange={(weight_kg) => onChange({ weight_kg })}
         />
-      </td>
-      <td className="px-2 py-2">
-        <Input
+      </TableCell>
+      <TableCell>
+        <DecimalInput
           aria-label={cols.pricePerKg}
-          type="number"
-          step="0.01"
           disabled={item.unit !== 'kg'}
-          value={item.price_per_kg ?? ''}
-          onChange={(e) =>
-            onChange({
-              price_per_kg:
-                e.target.value === '' ? null : Number(e.target.value),
-            })
-          }
+          value={item.price_per_kg}
+          onValueChange={(price_per_kg) => onChange({ price_per_kg })}
         />
-      </td>
-      <td className="px-2 py-2">
-        <Input
+      </TableCell>
+      <TableCell>
+        <LinePriceInput
+          {...field('final_price')}
+          aria-label={cols.finalPrice}
           data-testid={`item-final-price-${index}`}
-          type="number"
-          step="0.01"
           value={item.final_price}
-          onChange={(e) => onChange({ final_price: Number(e.target.value) })}
+          onValueChange={(final_price) => onChange({ final_price })}
         />
-      </td>
-      <td className="px-2 py-2 text-muted-foreground">
+      </TableCell>
+      <TableCell className="text-muted-foreground">
         <div className="flex items-center gap-1.5">
-          {item.category_confidence < 0.5 && item.sub_category && (
-            <AlertTriangle
-              className="h-4 w-4 text-yellow-600"
-              aria-label={t('review.items.lowConfidence')}
-            />
-          )}
-          <OverflowTooltip
-            text={
-              item.sub_category
-                ? `${item.sub_category.category_name} › ${item.sub_category.name}`
-                : ''
-            }
-          >
-            <div className="min-w-0 flex-1">
-              <SubCategorySelect
-                aria-label={cols.category}
-                value={item.sub_category}
-                onChange={(next) =>
-                  onChange({
-                    sub_category: next,
-                    category_confidence: 1,
-                    category_reasoning: undefined,
-                  })
-                }
+          {item.category_confidence < 0.5 &&
+            (item.sub_category || item.category) && (
+              <AlertTriangle
+                className="h-4 w-4 text-warning"
+                aria-label={t('review.items.lowConfidence')}
               />
-            </div>
-          </OverflowTooltip>
-          {item.category_reasoning && (
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <button
-                  type="button"
-                  className="text-muted-foreground"
-                  aria-label={t('review.items.categoryReasoningHeading')}
-                >
-                  <Info className="h-4 w-4" />
-                </button>
-              </TooltipTrigger>
-              <TooltipContent>{item.category_reasoning}</TooltipContent>
-            </Tooltip>
-          )}
+            )}
+          <div className="min-w-0 flex-1">
+            <LineCategoryField
+              overflowTooltip
+              ariaLabel={cols.category}
+              item={item}
+              onChange={onChange}
+            />
+          </div>
+          <CategoryReasoning text={item.category_reasoning} />
         </div>
-      </td>
+      </TableCell>
       {onDelete && (
-        <td className="px-2 py-2 w-12">
+        <TableCell className="w-12">
           <button
             type="button"
             aria-label={t('review.items.deleteAria')}
@@ -158,8 +100,8 @@ export function BillItemRow({
           >
             <Trash2 className="h-4 w-4" />
           </button>
-        </td>
+        </TableCell>
       )}
-    </tr>
+    </TableRow>
   );
 }

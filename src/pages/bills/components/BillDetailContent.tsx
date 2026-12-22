@@ -4,11 +4,17 @@ import { useBillDetail } from '@/hooks/useBillDetail';
 import { ApiError } from '@/auth/apiError';
 import { Button } from '@/components/ui/button';
 import type { BillDetailResponseDto, BillEdits } from '@/types/bills';
+import type { BillEditError } from '../billEditErrors';
 import { BillDetailViews } from './BillDetailViews';
 import { BillEditForm } from './BillEditForm';
 import { BillDescription } from './BillDescription';
 import { SavedBillTotalsBanner } from './BillTotalsBanner';
 import { HouseholdTotal } from './HouseholdTotal';
+import { formatLineCategory } from '@/lib/lineCategory';
+import {
+  formatLineLabel,
+  lineGroupText,
+} from '@/components/categories/lineGroupText';
 
 export interface BillDetailContentProps {
   id: string;
@@ -16,12 +22,14 @@ export interface BillDetailContentProps {
   // Confirm can send the edited values.
   edits?: BillEdits | null;
   onEditsChange?: (edits: BillEdits) => void;
+  errors?: BillEditError[];
 }
 
 export function BillDetailContent({
   id,
   edits = null,
   onEditsChange = () => undefined,
+  errors = [],
 }: BillDetailContentProps): ReactElement {
   const { t } = useTranslation('bills');
   const q = useBillDetail(id);
@@ -65,7 +73,11 @@ export function BillDetailContent({
         {edits ? (
           <div className="flex flex-col gap-4">
             <BillDescription bill={bill} />
-            <BillEditForm edits={edits} onChange={onEditsChange} />
+            <BillEditForm
+              edits={edits}
+              onChange={onEditsChange}
+              errors={errors}
+            />
           </div>
         ) : (
           <BillDetailSummary bill={bill} />
@@ -135,10 +147,14 @@ function BillDetailSummary({
               >
                 <div className="flex flex-col">
                   <span>
-                    {item.sub_category
-                      ? `${item.sub_category.category_name} › ${item.sub_category.name}`
-                      : t('confirmed.detail.uncategorized')}
+                    {formatLineLabel(item, t) ??
+                      t('confirmed.detail.uncategorized')}
                   </span>
+                  {formatLineCategory(item) && item.group && (
+                    <span className="text-xs text-muted-foreground">
+                      {lineGroupText(item.group, t)}
+                    </span>
+                  )}
                   {item.product_weight != null && (
                     <span className="text-xs text-muted-foreground">
                       {t('confirmed.detail.weight', {

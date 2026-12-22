@@ -1,5 +1,10 @@
 {
   "title": "Spending",
+  "tabs": {
+    "label": "Dashboard sections",
+    "limits": "Budget limits",
+    "spending": "Spending analysis"
+  },
   "period": {
     "week": "Week",
     "month": "Month",
@@ -11,6 +16,7 @@
   "previous": "Previous period",
   "next": "Next period",
   "uncategorized": "Uncategorized",
+  "noSubCategory": "No sub-category",
   "allCategories": "All categories",
   "backToAll": "Back to all categories",
   "breadcrumb": "Breadcrumb",

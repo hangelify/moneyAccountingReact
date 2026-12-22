@@ -79,6 +79,25 @@ describe('BillDetailTable', () => {
     expect(apples).toHaveTextContent('4.71 EUR');
   });
 
+  it('shows a line with only a category by the category name', () => {
+    const items = [
+      { ...bill.items[0]!, category: { id: 'c1', name: 'Dairy' } },
+      {
+        ...bill.items[1]!,
+        sub_category: null,
+        category: { id: 'c1', name: 'Dairy' },
+      },
+      { ...bill.items[1]!, id: 'l3', sub_category: null, category: null },
+    ];
+    render(wrap(<BillDetailTable bill={{ ...bill, items }} />));
+    const [full, onlyCategory, none] = bodyRows();
+    expect(full).toHaveTextContent('Dairy › milk');
+    expect(onlyCategory).toHaveTextContent('Dairy');
+    expect(onlyCategory).not.toHaveTextContent('›');
+    expect(onlyCategory).not.toHaveTextContent('Uncategorized');
+    expect(none).toHaveTextContent('Uncategorized');
+  });
+
   it('shows the items total next to the bill total', () => {
     render(wrap(<BillDetailTable bill={bill} />));
     const foot = screen.getByRole('table').querySelector('tfoot')!;
@@ -132,5 +151,59 @@ describe('BillDetailTable household currency', () => {
       )
     );
     expect(screen.getByText('Not converted yet.')).toBeInTheDocument();
+  });
+});
+
+describe('BillDetailTable — group', () => {
+  const withGroups = (
+    groups: BillDetailResponseDto['items'][number]['group'][]
+  ): BillDetailResponseDto => ({
+    ...bill,
+    items: bill.items.map((item, i) => ({ ...item, group: groups[i] ?? null })),
+  });
+
+  const categoryCell = (row: number): HTMLElement | undefined =>
+    within(bodyRows()[row] ?? document.body).getAllByRole('cell')[2];
+
+  it('shows the group under the category', () => {
+    render(
+      wrap(
+        <BillDetailTable
+          bill={withGroups([{ id: 'g1', name: 'Food', manual: false }])}
+        />
+      )
+    );
+    expect(categoryCell(0)).toHaveTextContent('Dairy › milkFood');
+  });
+
+  it('marks a manual group', () => {
+    render(
+      wrap(
+        <BillDetailTable
+          bill={withGroups([{ id: 'g2', name: 'Pets', manual: true }])}
+        />
+      )
+    );
+    expect(categoryCell(0)).toHaveTextContent('Pets · manually');
+  });
+
+  it('shows a group-only line by its group', () => {
+    const groupOnly: BillDetailResponseDto = {
+      ...bill,
+      items: bill.items.slice(0, 1).map((item) => ({
+        ...item,
+        sub_category: null,
+        category: null,
+        group: { id: 'g2', name: 'Pets', manual: true },
+      })),
+    };
+    render(wrap(<BillDetailTable bill={groupOnly} />));
+    expect(categoryCell(0)).toHaveTextContent(/^Pets · manually$/);
+    expect(screen.queryByText(/uncategorized/i)).toBeNull();
+  });
+
+  it('shows nothing for a line without group', () => {
+    render(wrap(<BillDetailTable bill={withGroups([])} />));
+    expect(categoryCell(0)).toHaveTextContent(/^Dairy › milk$/);
   });
 });

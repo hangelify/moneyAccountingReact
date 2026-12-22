@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import type * as UseToastModule from '@/hooks/use-toast';
+import type * as UseToastModule from '@/components/ui/use-toast';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { render, screen, waitFor, act } from '@testing-library/react';
 import {
@@ -13,11 +13,18 @@ import {
   OWN_FORBIDDEN_META,
   useHouseholds,
 } from './HouseholdContext';
-import { householdsApi } from '@/pages/households/api';
+import { householdsApi } from '@/api/households';
 import { ApiError } from '@/auth/apiError';
-import { toast } from '@/hooks/use-toast';
+import { toast } from '@/components/ui/use-toast';
 import { Toaster } from '@/components/ui/toaster';
 import { TEST_HOUSEHOLDS } from '@/test/household';
+import type { Household } from '@/types/households';
+import { useTrackedBatches } from '@/hooks/useBillBatch';
+import { billsApi } from '@/api/bills';
+import {
+  useBillBatchStore,
+  __resetBillBatchStore,
+} from '@/stores/billBatchStore';
 import '@/i18n';
 
 const auth = { isAuthenticated: true };
@@ -25,16 +32,17 @@ vi.mock('@/contexts/AuthContext', () => ({
   useAuth: () => ({ isAuthenticated: auth.isAuthenticated }),
 }));
 
-vi.mock('@/pages/households/api', () => ({
+vi.mock('@/api/households', () => ({
   householdsApi: { list: vi.fn() },
 }));
 
-vi.mock('@/hooks/use-toast', async (importOriginal) => {
+vi.mock('@/components/ui/use-toast', async (importOriginal) => {
   const actual = await importOriginal<typeof UseToastModule>();
   return { ...actual, toast: vi.fn(actual.toast) };
 });
 
 const list = vi.mocked(householdsApi.list);
+const [first, second] = TEST_HOUSEHOLDS as [Household, Household];
 const toastSpy = vi.mocked(toast);
 const forbidden = (): ApiError =>
   new ApiError(403, null, {}, 'Forbidden', { url: '/households/hh-1/x' });
@@ -54,7 +62,7 @@ function Mutator({
   });
   useEffect(() => {
     m.mutate();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- fire the mutation once on mount
   }, []);
   return null;
 }
@@ -86,6 +94,25 @@ function Forbidden({ name }: { name: string }): null {
     retry: false,
   });
   return null;
+}
+
+function OwnForbiddenQuery(): null {
+  useQuery({
+    queryKey: ['households', 'hh-1', 'own'],
+    queryFn: () => Promise.reject(forbidden()),
+    retry: false,
+    meta: OWN_FORBIDDEN_META,
+  });
+  return null;
+}
+
+function TrackedBatches(): React.JSX.Element {
+  const tracked = useTrackedBatches('hh-1');
+  return (
+    <span data-testid="batch-error">
+      {String(tracked[0]?.query.isError ?? false)}
+    </span>
+  );
 }
 
 // Renders once the list query's refetch error reaches its observers.
@@ -210,11 +237,96 @@ describe('HouseholdProvider', () => {
         </>
       )
     );
-    await screen.findByText('You no longer have access to this household.');
+    await screen.findByText('You no longer have access to this budget.');
     expect(list).toHaveBeenCalledTimes(2);
     expect(
-      screen.getAllByText('You no longer have access to this household.')
+      screen.getAllByText('You no longer have access to this budget.')
     ).toHaveLength(1);
+  });
+
+  it('activates the copy of a remembered budget and toasts once', async () => {
+    localStorage.setItem('activeHouseholdId', 'hh-old');
+    const copy = {
+      ...second,
+      id: 'hh-copy',
+      name: 'Family',
+      copied_from: 'hh-old',
+    };
+    list.mockResolvedValue([first, copy]);
+    render(tree(makeClient()));
+    await waitFor(() => expect(active()).toBe('hh-copy'));
+    await waitFor(() =>
+      expect(localStorage.getItem('activeHouseholdId')).toBe('hh-copy')
+    );
+    const text = 'The owner deleted “Family”. You now have your own copy.';
+    expect(await screen.findByText(text)).toBeInTheDocument();
+    await act(() => ctx.current?.refetch());
+    expect(toastSpy).toHaveBeenCalledTimes(1);
+    expect(active()).toBe('hh-copy');
+  });
+
+  it('a 403 on a budget replaced by a copy toasts the copy, not access lost', async () => {
+    const copy = {
+      ...first,
+      id: 'hh-copy',
+      name: 'Family',
+      copied_from: 'hh-1',
+    };
+    list
+      .mockResolvedValueOnce(TEST_HOUSEHOLDS)
+      .mockResolvedValue([second, copy]);
+    const client = makeClient();
+    const { rerender } = render(tree(client));
+    await waitFor(() => expect(active()).toBe('hh-1'));
+    rerender(
+      tree(
+        client,
+        <>
+          <Forbidden name="x" />
+          <Forbidden name="y" />
+        </>
+      )
+    );
+    await screen.findByText(
+      'The owner deleted “Family”. You now have your own copy.'
+    );
+    await waitFor(() => expect(active()).toBe('hh-copy'));
+    expect(toastSpy).toHaveBeenCalledTimes(1);
+    expect(
+      screen.queryByText('You no longer have access to this budget.')
+    ).not.toBeInTheDocument();
+  });
+
+  it('a late 403 for the replaced budget does not say access lost', async () => {
+    const copy = {
+      ...first,
+      id: 'hh-copy',
+      name: 'Family',
+      copied_from: 'hh-1',
+    };
+    list
+      .mockResolvedValueOnce(TEST_HOUSEHOLDS)
+      .mockResolvedValue([second, copy]);
+    const client = makeClient();
+    const { rerender } = render(tree(client));
+    await waitFor(() => expect(active()).toBe('hh-1'));
+    rerender(tree(client, <Forbidden name="x" />));
+    await waitFor(() => expect(active()).toBe('hh-copy'));
+    rerender(
+      tree(
+        client,
+        <>
+          <Forbidden name="x" />
+          <Forbidden name="late" />
+        </>
+      )
+    );
+    await waitFor(() => expect(list).toHaveBeenCalledTimes(3));
+    await act(() => Promise.resolve());
+    expect(
+      screen.queryByText('You no longer have access to this budget.')
+    ).not.toBeInTheDocument();
+    expect(toastSpy).toHaveBeenCalledTimes(1);
   });
 
   it('ignores a 403 on the households list query itself', async () => {
@@ -239,6 +351,45 @@ describe('HouseholdProvider', () => {
     await new Promise((r) => setTimeout(r, 50));
     expect(toastSpy).not.toHaveBeenCalled();
     expect(list).toHaveBeenCalledTimes(1);
+  });
+
+  it('ignores a 403 from a query that handles it itself', async () => {
+    render(tree(makeClient(), <OwnForbiddenQuery />));
+    await waitFor(() => expect(status()).toBe('ready'));
+    await new Promise((r) => setTimeout(r, 50));
+    expect(toastSpy).not.toHaveBeenCalled();
+    expect(list).toHaveBeenCalledTimes(1);
+  });
+
+  it('a 403 on a tracked batch GET does not start the access-lost flow', async () => {
+    __resetBillBatchStore();
+    useBillBatchStore.setState({
+      batches: [
+        {
+          batchId: 'b1',
+          hid: 'hh-1',
+          createdAt: '2026-11-03T10:00:00Z',
+          thumbnails: {},
+          waiting: [],
+          unseen: false,
+          viewed: [],
+        },
+      ],
+    });
+    const api = vi.spyOn(billsApi, 'batch').mockRejectedValue(forbidden());
+    try {
+      render(tree(makeClient(), <TrackedBatches />));
+      await waitFor(() =>
+        expect(screen.getByTestId('batch-error').textContent).toBe('true')
+      );
+      await new Promise((r) => setTimeout(r, 50));
+      expect(api).toHaveBeenCalledWith('hh-1', 'b1');
+      expect(toastSpy).not.toHaveBeenCalled();
+      expect(list).toHaveBeenCalledTimes(1);
+    } finally {
+      api.mockRestore();
+      __resetBillBatchStore();
+    }
   });
 
   it('dedupes an explicit onError call and the central hook', async () => {

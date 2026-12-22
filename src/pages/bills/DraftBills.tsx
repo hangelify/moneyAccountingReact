@@ -1,22 +1,30 @@
 import type { ReactElement } from 'react';
 import { useMemo } from 'react';
-import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
 import { useDraftBills } from '@/hooks/useDraftBills';
 import { DEFAULT_LIMIT } from '@/types/pagination';
-import { parseBillsSearchParams } from './parseBillsSearchParams';
+import { parseBillsSearchParams } from '@/api/parseBillsSearchParams';
 import { BillCardGrid } from './components/BillCardGrid';
 import { BillsTabs } from './components/BillsTabs';
+import { FailedBillsGroup } from './components/FailedBillsGroup';
 import { Pagination } from './components/Pagination';
 import { useDetailOutlet } from './useDetailOutlet';
+import { MoveResultProvider } from './move/MoveResultProvider';
 
 // Drafts (bills waiting for review). The endpoint takes only page and limit,
-// so this tab has no filters.
+// so this tab has no filters. A draft moved from its detail is reported here.
 export function DraftBills(): ReactElement {
+  return (
+    <MoveResultProvider showDuplicatesHref="/bills/confirmed?include_duplicates=true">
+      <DraftBillsBody />
+    </MoveResultProvider>
+  );
+}
+
+function DraftBillsBody(): ReactElement {
   const { t } = useTranslation('bills');
-  const navigate = useNavigate();
-  const location = useLocation();
   const [sp, setSp] = useSearchParams();
   const page = useMemo(() => parseBillsSearchParams(sp).page, [sp]);
   const q = useDraftBills(page, DEFAULT_LIMIT);
@@ -25,12 +33,7 @@ export function DraftBills(): ReactElement {
     setSp(next > 1 ? { page: String(next) } : {});
   };
 
-  const { outlet, pageMode, rememberOpen } = useDetailOutlet();
-
-  const openBill = (id: string): void => {
-    rememberOpen(id);
-    void navigate({ pathname: `./${id}`, search: location.search });
-  };
+  const { outlet, pageMode, openBill } = useDetailOutlet();
 
   // On desktop an open bill is a page of its own, so the list steps aside.
   if (pageMode && outlet) return outlet;
@@ -40,6 +43,8 @@ export function DraftBills(): ReactElement {
       <div className="container mx-auto flex flex-col gap-4 px-4 py-6 sm:py-8">
         <h1 className="text-2xl font-bold sm:text-3xl">{t('cards.title')}</h1>
         <BillsTabs />
+
+        <FailedBillsGroup />
 
         {q.isLoading && (
           <p className="text-sm text-muted-foreground">

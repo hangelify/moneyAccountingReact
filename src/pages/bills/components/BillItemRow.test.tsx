@@ -20,6 +20,8 @@ function makeItem(overrides: Partial<BillEditItem> = {}): BillEditItem {
     price_per_kg: null,
     final_price: 1.2,
     sub_category: null,
+    category: null,
+    group: null,
     category_confidence: 0.9,
     ...overrides,
   };
@@ -113,6 +115,31 @@ describe('BillItemRow (refactor parity)', () => {
   });
 });
 
+describe('BillItemRow — price', () => {
+  it.each([0, 0.004])('asks to check a price of %d', (final_price) => {
+    renderRow(makeItem({ final_price }));
+    const price = screen.getByLabelText('Price');
+    expect(price).toHaveAccessibleDescription('Price is 0 — check it');
+    expect(price).not.toHaveAttribute('aria-invalid');
+  });
+
+  it.each([2, -2, null])('has no zero hint for %s', (final_price) => {
+    renderRow(makeItem({ final_price }));
+    expect(screen.queryByText('Price is 0 — check it')).toBeNull();
+  });
+
+  it('takes a minus in the price but not in the quantity', async () => {
+    const onPatch = vi.fn();
+    render(<StatefulRow initial={makeItem()} onPatch={onPatch} />);
+    await userEvent.clear(screen.getByLabelText('Price'));
+    await userEvent.type(screen.getByLabelText('Price'), '-2');
+    expect(onPatch).toHaveBeenLastCalledWith({ final_price: -2 });
+    await userEvent.clear(screen.getByLabelText('Qty'));
+    await userEvent.type(screen.getByLabelText('Qty'), '-2');
+    expect(onPatch).toHaveBeenLastCalledWith({ quantity: 2 });
+  });
+});
+
 describe('BillItemRow — sub-category', () => {
   let mock: MockAdapter;
   beforeEach(() => {
@@ -122,7 +149,37 @@ describe('BillItemRow — sub-category', () => {
     mock.restore();
   });
 
+  it('emits a whole category, confidence=1 and clears reasoning', async () => {
+    mock
+      .onGet('/households/hh-1/categories')
+      .reply(200, [
+        { id: 'c1', name: 'Dairy', created_at: '', updated_at: '' },
+      ]);
+    mock.onGet('/households/hh-1/sub-categories').reply(200, []);
+    const onChange = vi.fn();
+    renderRow(
+      makeItem({ category_confidence: 0.3, category_reasoning: 'guess' }),
+      onChange
+    );
+    const combobox = screen.getByRole('combobox', { name: /category/i });
+    await waitFor(() => expect(combobox).toBeEnabled());
+    await userEvent.click(combobox);
+    await userEvent.click(await screen.findByRole('option', { name: 'Dairy' }));
+
+    expect(onChange).toHaveBeenLastCalledWith({
+      sub_category: null,
+      category: { id: 'c1', name: 'Dairy' },
+      category_confidence: 1,
+      category_reasoning: undefined,
+    });
+  });
+
   it('emits sub_category, confidence=1 and clears reasoning when picked', async () => {
+    mock
+      .onGet('/households/hh-1/categories')
+      .reply(200, [
+        { id: 'c1', name: 'Dairy', created_at: '', updated_at: '' },
+      ]);
     mock.onGet('/households/hh-1/sub-categories').reply(200, [
       {
         id: '1',
@@ -138,19 +195,36 @@ describe('BillItemRow — sub-category', () => {
       makeItem({ category_confidence: 0.3, category_reasoning: 'guess' }),
       onChange
     );
-    await waitFor(() => {
-      expect(screen.getByRole('option', { name: 'milk' })).toBeInTheDocument();
-    });
-    await userEvent.selectOptions(
-      screen.getByRole('combobox', { name: /category/i }),
-      '1'
-    );
+    const combobox = screen.getByRole('combobox', { name: /category/i });
+    await waitFor(() => expect(combobox).toBeEnabled());
+    await userEvent.click(combobox);
+    await userEvent.click(await screen.findByRole('option', { name: 'milk' }));
 
     expect(onChange).toHaveBeenLastCalledWith({
       sub_category: { id: '1', name: 'milk', category_name: 'Dairy' },
+      category: { id: 'c1', name: 'Dairy' },
       category_confidence: 1,
       category_reasoning: undefined,
     });
+  });
+
+  it('shows a line with only a category, flagged when unsure', async () => {
+    mock.onGet('/households/hh-1/categories').reply(200, []);
+    mock.onGet('/households/hh-1/sub-categories').reply(200, []);
+    renderRow(
+      makeItem({
+        category: { id: 'c1', name: 'Dairy' },
+        category_confidence: 0.3,
+      })
+    );
+    const combobox = screen.getByRole('combobox', { name: /category/i });
+    await waitFor(() => {
+      expect(combobox).not.toBeDisabled();
+    });
+    expect(combobox).toHaveTextContent('Dairy');
+    expect(
+      screen.getByLabelText(/low category confidence/i)
+    ).toBeInTheDocument();
   });
 
   it('calls onDelete when the trash button is clicked', async () => {
@@ -178,5 +252,89 @@ describe('BillItemRow — sub-category', () => {
     );
     await userEvent.click(screen.getByRole('button', { name: /delete item/i }));
     expect(onDelete).toHaveBeenCalled();
+  });
+});
+
+describe('BillItemRow — group', () => {
+  let mock: MockAdapter;
+  beforeEach(() => {
+    mock = new MockAdapter(apiClient);
+    mock
+      .onGet('/households/hh-1/categories')
+      .reply(200, [
+        { id: 'c1', name: 'Dairy', created_at: '', updated_at: '' },
+      ]);
+    mock.onGet('/households/hh-1/sub-categories').reply(200, []);
+    const group = (id: string, name: string, categories: object[]): object => ({
+      id,
+      name,
+      sort_order: 0,
+      template_key: null,
+      created_at: '',
+      updated_at: '',
+      categories,
+    });
+    mock.onGet('/households/hh-1/category-groups').reply(200, {
+      groups: [
+        group('g1', 'Food', [{ id: 'c1', name: 'Dairy' }]),
+        group('g2', 'Pets', []),
+      ],
+      ungrouped: [],
+    });
+  });
+  afterEach(() => {
+    mock.restore();
+  });
+
+  const categoryBox = async (): Promise<HTMLElement> => {
+    const box = screen.getByRole('combobox', { name: /category/i });
+    await waitFor(() => expect(box).toBeEnabled());
+    return box;
+  };
+
+  it('says No category for a group-only line', async () => {
+    renderRow(makeItem({ group: { id: 'g2', name: 'Pets', manual: true } }));
+    expect(await categoryBox()).toHaveTextContent('No category');
+  });
+
+  it('keeps the placeholder for a non-manual group without a category', async () => {
+    renderRow(makeItem({ group: { id: 'g1', name: 'Food', manual: false } }));
+    expect(await categoryBox()).toHaveTextContent(/^—$/);
+  });
+
+  it('keeps the placeholder for an empty line', async () => {
+    renderRow(makeItem());
+    expect(await categoryBox()).toHaveTextContent(/^—$/);
+  });
+
+  it('moves the line to a group', async () => {
+    const onChange = vi.fn();
+    renderRow(makeItem(), onChange);
+    const chip = screen.getByRole('button', { name: /group of bread/i });
+    await waitFor(() => expect(chip).toBeEnabled());
+    await userEvent.click(chip);
+    await userEvent.click(screen.getByRole('menuitemradio', { name: 'Pets' }));
+    expect(onChange).toHaveBeenLastCalledWith({
+      group: { id: 'g2', name: 'Pets', manual: true },
+    });
+  });
+
+  it('moves a non-manual group with a new category', async () => {
+    const onChange = vi.fn();
+    renderRow(makeItem(), onChange);
+    await waitFor(() =>
+      expect(
+        screen.getByRole('button', { name: /group of bread/i })
+      ).toBeEnabled()
+    );
+    const combobox = screen.getByRole('combobox', { name: /category/i });
+    await waitFor(() => expect(combobox).toBeEnabled());
+    await userEvent.click(combobox);
+    await userEvent.click(await screen.findByRole('option', { name: 'Dairy' }));
+    expect(onChange).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        group: { id: 'g1', name: 'Food', manual: false },
+      })
+    );
   });
 });

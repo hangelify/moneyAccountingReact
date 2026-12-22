@@ -2,11 +2,15 @@
 import { useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { batchesPrefix } from '@/hooks/useBillBatch';
 import { useTranslation } from 'react-i18next';
 import { useBillDetail } from '@/hooks/useBillDetail';
 import { useDuplicateMutations } from '@/hooks/useDuplicateMutations';
-import { useActiveHouseholdId } from '@/contexts/HouseholdContext';
-import { toast } from '@/hooks/use-toast';
+import {
+  useActiveHouseholdId,
+  useHouseholds,
+} from '@/contexts/HouseholdContext';
+import { toast } from '@/components/ui/use-toast';
 import { ApiError } from '@/auth/apiError';
 import { isHouseholdForbidden } from '@/auth/isHouseholdForbidden';
 import type {
@@ -15,13 +19,20 @@ import type {
   PossibleDuplicate,
   UpdateBillRequest,
 } from '@/types/bills';
-import { billsApi } from './api';
+import { billsApi } from '@/api/bills';
+import type { Household } from '@/types/households';
+import { useMoveResult } from './move/MoveResultProvider';
+import { MoveError, toMoveBillRef } from './move/types';
+import { useMoveBills } from './move/useMoveBills';
 import {
   billToEdits,
   buildDetailConfirmPayload,
   buildDetailUpdatePayload,
-  isEditsValid,
+  hasDetailChanges,
 } from './billDetailEdits';
+import type { BillEditError } from './billEditErrors';
+import { useDraftPhoto } from './useDraftPhoto';
+import { useShownBillErrors } from './useShownBillErrors';
 
 export interface BillDetailActions {
   bill: BillDetailResponseDto | undefined;
@@ -32,6 +43,12 @@ export interface BillDetailActions {
   // Whether the form holds changes of the user's; a draft resets to the
   // loaded values only then.
   isEdited: boolean;
+  // What stopped the last Confirm or Save; a fixed field drops out.
+  shownErrors: BillEditError[];
+  // A receipt that could not be read: a draft with no lines and an error.
+  isFailed: boolean;
+  /** The receipt photo of a draft or failed bill, once it is loaded. */
+  photoUrl: string | null;
   // Confirmed bill: Edit / Cancel. Draft: Reset.
   toggleEdit: () => void;
   confirm: () => void;
@@ -57,6 +74,14 @@ export interface BillDetailActions {
   unmarkDuplicate: () => void;
   keepBoth: (other: PossibleDuplicate) => void;
   isDuplicateBusy: boolean;
+  // Move to another budget: shown with more than one budget, for a draft or
+  // a confirmed bill.
+  moveVisible: boolean;
+  move: (target: Household) => Promise<void>;
+  isMoving: boolean;
+  canMove: boolean;
+  // Unsaved edits or a pending duplicate mark would be lost by a move.
+  moveBlockedByEdits: boolean;
 }
 
 // Edit and confirm state shared by the detail drawer and the detail page.
@@ -75,13 +100,20 @@ export function useBillDetailActions(
     edits: BillEdits;
   } | null>(null);
   const isEdited = edit !== null && edit.id === id;
-  const isDraft = bill?.status === 'draft';
+  const isFailed = bill?.status === 'failed';
+  // A failed receipt is entered by hand, so it behaves as a draft.
+  const isDraft = bill?.status === 'draft' || isFailed;
   // A draft is always in the form; without changes it shows the loaded bill.
   const edits = isEdited
     ? edit.edits
     : bill && isDraft
       ? billToEdits(bill)
       : null;
+  const formErrors = useShownBillErrors(id, edits);
+  const closeEdit = (): void => {
+    setEdit(null);
+    formErrors.reset();
+  };
   // Keyed by bill id too, so a link never carries over to another draft.
   const [pending, setPending] = useState<{
     id: string;
@@ -90,6 +122,9 @@ export function useBillDetailActions(
   const pendingDuplicateOf =
     pending !== null && pending.id === id ? pending.original : null;
   const duplicates = useDuplicateMutations(hid);
+  const { households } = useHouseholds();
+  const mover = useMoveBills();
+  const moveReport = useMoveResult();
 
   const close = (): void => {
     void navigate({ pathname: '..', search: location.search });
@@ -118,7 +153,8 @@ export function useBillDetailActions(
       void queryClient.invalidateQueries({
         queryKey: ['households', hid, 'markets'],
       });
-      setEdit(null);
+      void queryClient.invalidateQueries({ queryKey: batchesPrefix(hid) });
+      closeEdit();
       setPending(null);
       toast({ title: t('confirmed.detail.confirmed') });
     },
@@ -128,7 +164,7 @@ export function useBillDetailActions(
       const status = err instanceof ApiError ? err.status : undefined;
       if (status === 409) {
         // Confirmed elsewhere: show the saved bill rather than an error.
-        setEdit(null);
+        closeEdit();
         void queryClient.invalidateQueries({
           queryKey: ['households', hid, 'bill', id],
         });
@@ -186,7 +222,7 @@ export function useBillDetailActions(
       void queryClient.invalidateQueries({
         queryKey: ['households', hid, 'markets'],
       });
-      setEdit(null);
+      closeEdit();
       toast({ title: t('confirmed.detail.saved') });
     },
     onError: (err) => {
@@ -222,6 +258,8 @@ export function useBillDetailActions(
     void queryClient.invalidateQueries({
       queryKey: ['households', hid, 'dashboard'],
     });
+    // The bell shows what became of batch bills.
+    void queryClient.invalidateQueries({ queryKey: batchesPrefix(hid) });
   };
 
   const removeMutation = useMutation({
@@ -254,8 +292,12 @@ export function useBillDetailActions(
     },
   });
 
+  // Built only from valid edits: an emptied amount has nothing to send.
   const updateBody =
-    bill && edits ? buildDetailUpdatePayload(bill, edits) : null;
+    bill && edits && formErrors.errors.length === 0
+      ? buildDetailUpdatePayload(bill, edits)
+      : null;
+  const hasChanges = hasDetailChanges(bill, edits, updateBody);
 
   const setEdits = (next: BillEdits): void => {
     if (id) setEdit({ id, edits: next });
@@ -263,8 +305,30 @@ export function useBillDetailActions(
 
   const toggleEdit = (): void => {
     if (!id || !bill) return;
-    if (isDraft || edits) setEdit(null);
+    if (isDraft || edits) closeEdit();
     else setEdit({ id, edits: billToEdits(bill) });
+  };
+
+  const move = async (target: Household): Promise<void> => {
+    if (!bill) return;
+    const ref = toMoveBillRef(bill);
+    try {
+      const outcome = await mover.move([ref], target);
+      close();
+      moveReport.reportSuccess(outcome);
+    } catch (err) {
+      if (!(err instanceof MoveError)) throw err;
+      if (err.failure.kind === 'missing') {
+        toast({ title: t('move.billGone') });
+        close();
+      } else {
+        // The detail stays open behind a conflicts dialog.
+        moveReport.reportFailure(err.failure, {
+          bills: [ref],
+          beforeShowDuplicates: close,
+        });
+      }
+    }
   };
 
   const isDuplicateBusy =
@@ -273,43 +337,52 @@ export function useBillDetailActions(
     duplicates.dismiss.isPending ||
     confirmMutation.isPending ||
     saveMutation.isPending ||
-    removeMutation.isPending;
+    removeMutation.isPending ||
+    mover.isPending;
 
   const canConfirm =
     hid !== null &&
     !confirmMutation.isPending &&
     !saveMutation.isPending &&
-    !removeMutation.isPending &&
-    (edits === null || isEditsValid(edits));
+    !removeMutation.isPending;
 
   const canSave =
     hid !== null &&
     !confirmMutation.isPending &&
     !saveMutation.isPending &&
     !removeMutation.isPending &&
-    edits !== null &&
-    isEditsValid(edits) &&
-    updateBody !== null &&
-    Object.keys(updateBody).length > 0;
+    hasChanges;
 
   const canRemove =
     hid !== null &&
     bill !== undefined &&
     !confirmMutation.isPending &&
     !saveMutation.isPending &&
-    !removeMutation.isPending;
+    !removeMutation.isPending &&
+    !mover.isPending;
+
+  const moveVisible =
+    households.length > 1 &&
+    (bill?.status === 'draft' || bill?.status === 'confirmed');
+  const moveBlockedByEdits = isEdited || pendingDuplicateOf !== null;
+  const canMove = moveVisible && !moveBlockedByEdits && !isDuplicateBusy;
 
   return {
     bill,
     edits,
     setEdits,
     isEdited,
+    shownErrors: formErrors.shown,
+    isFailed,
+    photoUrl: useDraftPhoto(bill),
     toggleEdit,
-    confirm: () => confirmMutation.mutate(),
+    confirm: () => {
+      if (formErrors.check()) confirmMutation.mutate();
+    },
     isConfirming: confirmMutation.isPending,
     canConfirm,
     save: () => {
-      if (updateBody) saveMutation.mutate(updateBody);
+      if (formErrors.check() && updateBody) saveMutation.mutate(updateBody);
     },
     isSaving: saveMutation.isPending,
     canSave,
@@ -335,5 +408,10 @@ export function useBillDetailActions(
         duplicates.dismiss.mutate({ id: bill.id, otherBillId: other.id });
     },
     isDuplicateBusy,
+    moveVisible,
+    move,
+    isMoving: mover.isPending,
+    canMove,
+    moveBlockedByEdits,
   };
 }

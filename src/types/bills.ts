@@ -1,11 +1,17 @@
 import type { Currency } from '@/const/currency';
+import type { LineGroup } from './categoryGroups';
 
-export type BillUnit = 'kg' | 'g' | 'l' | 'ml' | 'piece';
+type BillUnit = 'kg' | 'g' | 'l' | 'ml' | 'piece';
 
 export interface SubCategoryRef {
   id: string;
   name: string;
   category_name: string;
+}
+
+export interface CategoryRef {
+  id: string;
+  name: string;
 }
 
 export interface ParsedBillItem {
@@ -17,11 +23,16 @@ export interface ParsedBillItem {
   price_per_kg: number | null;
   final_price: number;
   sub_category: SubCategoryRef | null;
+  // The line's own category, set with or without a sub-category. Absent on
+  // responses from before the API sent it.
+  category?: CategoryRef | null;
+  // The line's group; absent on responses from before the API sent it.
+  group?: LineGroup | null;
   category_confidence: number;
   category_reasoning?: string;
 }
 
-export type DuplicateMatch = 'fiscal' | 'strong' | 'weak';
+type DuplicateMatch = 'fiscal' | 'strong' | 'weak';
 
 // Another bill that may be the same purchase, or the original of a duplicate.
 export interface PossibleDuplicate {
@@ -35,7 +46,7 @@ export interface PossibleDuplicate {
 }
 
 // Fiscal ids printed on the receipt; null when not read.
-export interface ReceiptIdentity {
+interface ReceiptIdentity {
   fiscal_register_id: string | null;
   fiscal_receipt_number: string | null;
   purchase_time: string | null; // HH:MM
@@ -82,8 +93,11 @@ export interface AiErrorBody {
 }
 
 export interface ConfirmBillItem {
+  // Absent: keep the line's manual group; null: the category's group.
+  group_id?: string | null;
   id?: string;
   sub_category_id?: string;
+  category_id?: string;
   raw_name?: string;
   product_count: number;
   amount: number;
@@ -124,7 +138,10 @@ export interface UpdateBillRequest {
 }
 
 export interface CreateBillItem {
-  sub_category_id: string;
+  // Absent: keep the line's manual group; null: the category's group.
+  group_id?: string | null;
+  sub_category_id?: string;
+  category_id?: string;
   product_count: number;
   amount: number;
   product_weight?: number;
@@ -146,12 +163,17 @@ export interface CreateBillRequest {
 export interface BillEditItem {
   id?: string;
   name: string;
-  quantity: number;
+  // Null while the field is empty; the form won't save until it's filled.
+  quantity: number | null;
   unit: BillUnit | '';
   weight_kg: number | null;
   price_per_kg: number | null;
-  final_price: number;
+  final_price: number | null;
   sub_category: SubCategoryRef | null;
+  category: CategoryRef | null;
+  group: LineGroup | null;
+  /** The manual group the server stores; null: none; absent: a new line. */
+  saved_manual_group_id?: string | null;
   category_confidence: number;
   category_reasoning?: string | undefined;
 }
@@ -160,7 +182,7 @@ export interface BillEdits {
   market_name: string;
   bill_date: string;
   currency: string;
-  total_amount: number;
+  total_amount: number | null;
   items: BillEditItem[];
   // Receipt identity as typed; '' when empty.
   fiscal_register_id: string;
@@ -168,13 +190,13 @@ export interface BillEdits {
   purchase_time: string;
 }
 
-export interface MarketRef {
+interface MarketRef {
   id: string;
   name: string;
   city: string | null;
 }
 
-export interface ExchangeRate {
+interface ExchangeRate {
   rate: number; // household currency per 1 unit of the bill's currency
   rate_date: string; // YYYY-MM-DD, up to 7 days before bill_date
 }
@@ -196,14 +218,16 @@ export interface BillResponseDto {
   household_currency?: Currency;
   household_amount?: number | null;
   // Confirmed-list rows only; drafts have their own status.
-  status?: 'draft' | 'confirmed' | 'duplicate';
+  status?: 'draft' | 'confirmed' | 'duplicate' | 'failed';
   duplicate_of_id?: string | null;
 }
 
-export interface DraftBillItem {
+interface DraftBillItem {
   id: string;
   raw_name: string;
   sub_category: SubCategoryRef | null;
+  category?: CategoryRef | null;
+  group?: LineGroup | null;
   product_count: number;
   amount: number;
   product_weight?: number;
@@ -215,7 +239,9 @@ export interface DraftBillItem {
 
 // A row of GET /bills/drafts: the summary plus receipt fields and items.
 export interface DraftBillDto extends Omit<BillResponseDto, 'status'> {
-  status: 'draft' | 'confirmed';
+  status: 'draft' | 'confirmed' | 'failed';
+  parse_error_code?: ParseErrorCode | null;
+  parse_error_message?: string | null;
   market_name_raw?: string;
   // true = no date on the receipt; bill_date is the upload day.
   bill_date_inferred: boolean;
@@ -226,6 +252,8 @@ export interface BillDetailItem {
   id: string;
   raw_name: string;
   sub_category: SubCategoryRef | null;
+  category?: CategoryRef | null;
+  group?: LineGroup | null;
   product_count: number;
   amount: number;
   product_weight: number | null;
@@ -234,6 +262,8 @@ export interface BillDetailItem {
 export interface BillDetailResponseDto
   extends BillResponseDto, Partial<ReceiptIdentity> {
   market_name_raw?: string;
+  parse_error_code?: ParseErrorCode | null;
+  parse_error_message?: string | null;
   items: BillDetailItem[];
   // null when already in the household currency or not convertible.
   exchange_rate?: ExchangeRate | null;
@@ -241,4 +271,100 @@ export interface BillDetailResponseDto
   possible_duplicates?: PossibleDuplicate[];
   // The original when status is 'duplicate'.
   duplicate_of?: PossibleDuplicate | null;
+}
+
+export type BatchItemStatus = 'queued' | 'processing' | 'done' | 'failed';
+export type ParseErrorCode = 'not_a_receipt' | 'ai_failed' | 'save_failed';
+// What became of an item's bill; discarded = deleted.
+type BatchItemBillStatus =
+  | 'draft'
+  | 'confirmed'
+  | 'duplicate'
+  | 'failed'
+  | 'discarded';
+
+export interface BillBatchItem {
+  id: string;
+  position: number;
+  status: BatchItemStatus;
+  bill_id: string | null;
+  // Absent from an older server; null while queued or processing.
+  bill_status?: BatchItemBillStatus | null | undefined;
+  // A draft that may be the same purchase as a confirmed bill.
+  possible_duplicate?: boolean | undefined;
+  parse_error_code: ParseErrorCode | null;
+  parse_error_message: string | null;
+}
+
+export interface BillBatch {
+  batch_id: string;
+  created_at: string;
+  total: number;
+  completed: boolean;
+  items: BillBatchItem[];
+}
+
+export type BillEventType =
+  | 'item.processing'
+  | 'item.done'
+  | 'item.failed'
+  | 'batch.completed';
+
+export interface ItemEventData {
+  batch_id: string;
+  item_id: string;
+  position: number;
+  status: BatchItemStatus;
+  created_by_user_id: string | null;
+  bill_id?: string;
+  bill_status?: BatchItemBillStatus;
+  possible_duplicate?: boolean;
+  parse_error_code?: ParseErrorCode;
+  parse_error_message?: string;
+}
+
+export interface BatchCompletedData {
+  batch_id: string;
+  total: number;
+  done: number;
+  failed: number;
+  created_by_user_id: string | null;
+}
+
+export type BillEventData = ItemEventData | BatchCompletedData;
+
+/** Body of POST /households/:hid/bills/move. */
+export interface MoveBillsRequest {
+  bill_ids: string[];
+  target_household_id: string;
+}
+
+/** A bill of the move response; counts are 0 when already_moved. */
+interface MovedBill {
+  id: string;
+  lines_total: number;
+  // Kept the category, lost the subcategory.
+  lines_lost_sub_category: number;
+  // Lost the category (and so the subcategory).
+  lines_lost_category: number;
+  // The bill was already in the target budget (a repeated request).
+  already_moved: boolean;
+}
+
+export interface MoveBillsResponse {
+  target_household_id: string;
+  // In the order of bill_ids.
+  bills: MovedBill[];
+}
+
+export type MoveConflictReason =
+  | 'status_not_movable'
+  | 'has_duplicates'
+  | 'draft_image_conflict'
+  | 'client_batch_conflict'
+  | 'unknown';
+
+export interface MoveConflict {
+  id: string;
+  reason: MoveConflictReason;
 }

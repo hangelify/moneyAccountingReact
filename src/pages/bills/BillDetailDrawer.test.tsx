@@ -13,10 +13,13 @@ import {
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import MockAdapter from 'axios-mock-adapter';
 import { apiClient } from '@/auth/apiClient';
+import { MoveResultProvider } from './move/MoveResultProvider';
 import { BillDetailDrawer } from './BillDetailDrawer';
 import type { ReactElement } from 'react';
 import { HouseholdTestProvider } from '@/test/household';
+import { stubReceiptPhoto } from '@/test/receiptPhoto';
 import { Toaster } from '@/components/ui/toaster';
+import { mockMatchMedia } from '@/test/matchMedia';
 
 function LocationProbe(): ReactElement {
   const loc = useLocation();
@@ -34,14 +37,16 @@ function renderAt(path: string): void {
     <QueryClientProvider client={qc}>
       <HouseholdTestProvider>
         <MemoryRouter initialEntries={[path]}>
-          <Routes>
-            <Route path="/bills/confirmed" element={<LocationProbe />}>
-              <Route path=":id" element={<BillDetailDrawer />} />
-            </Route>
-            <Route path="/bills/drafts" element={<LocationProbe />}>
-              <Route path=":id" element={<BillDetailDrawer />} />
-            </Route>
-          </Routes>
+          <MoveResultProvider showDuplicatesHref="/bills/confirmed?include_duplicates=true">
+            <Routes>
+              <Route path="/bills/confirmed" element={<LocationProbe />}>
+                <Route path=":id" element={<BillDetailDrawer />} />
+              </Route>
+              <Route path="/bills/drafts" element={<LocationProbe />}>
+                <Route path=":id" element={<BillDetailDrawer />} />
+              </Route>
+            </Routes>
+          </MoveResultProvider>
         </MemoryRouter>
         <Toaster />
       </HouseholdTestProvider>
@@ -188,11 +193,22 @@ describe('BillDetailDrawer', () => {
   it('Cancel discards edits and restores the previous values', async () => {
     mock.onGet('/households/hh-1/bills/b1').reply(200, editableBill);
     mock.onGet('/households/hh-1/sub-categories').reply(200, subCategories);
+    mock
+      .onGet('/households/hh-1/categories')
+      .reply(200, [
+        { id: 'c1', name: 'Dairy', created_at: '', updated_at: '' },
+      ]);
     renderAt('/bills/confirmed/b1');
     await userEvent.click(await screen.findByRole('button', { name: /edit/i }));
     const category = screen.getAllByLabelText('Category')[0]!;
     await waitFor(() => expect(category).toBeEnabled());
-    await userEvent.selectOptions(category, 's2');
+    await userEvent.click(category);
+    await userEvent.click(
+      await screen.findByRole('option', { name: 'cheese' })
+    );
+    expect(screen.getAllByLabelText('Category')[0]).toHaveTextContent(
+      'Dairy › cheese'
+    );
     const market = screen.getByLabelText('Market name');
     await userEvent.clear(market);
     await userEvent.type(market, 'Kaufland');
@@ -208,8 +224,10 @@ describe('BillDetailDrawer', () => {
 
     await userEvent.click(screen.getByRole('button', { name: /edit/i }));
     expect(screen.getByLabelText('Market name')).toHaveValue('Lidl');
-    expect(screen.getByLabelText('Total amount')).toHaveValue(10);
-    expect(screen.getAllByLabelText('Category')[0]).toHaveValue('s1');
+    expect(screen.getByLabelText('Total amount')).toHaveValue('10');
+    expect(screen.getAllByLabelText('Category')[0]).toHaveTextContent(
+      'Dairy › milk'
+    );
   });
 
   it('removes an item and saves the shorter list', async () => {
@@ -348,6 +366,22 @@ describe('BillDetailDrawer', () => {
       spy.mockRestore();
     });
 
+    it('Confirm refetches the bell batch', async () => {
+      const spy = vi.spyOn(QueryClient.prototype, 'invalidateQueries');
+      mock.onGet(DETAIL).reply(200, draftBill);
+      mock.onPost(CONFIRM).reply(200, { ...draftBill, status: 'confirmed' });
+      renderAt('/bills/drafts/d1');
+      await userEvent.click(
+        await screen.findByRole('button', { name: /confirm/i })
+      );
+      await waitFor(() =>
+        expect(spy).toHaveBeenCalledWith({
+          queryKey: ['households', 'hh-1', 'bill-batches'],
+        })
+      );
+      spy.mockRestore();
+    });
+
     it('confirms the edited values and leaves edit mode', async () => {
       mock.onGet(DETAIL).reply(200, draftBill);
       mock
@@ -376,11 +410,18 @@ describe('BillDetailDrawer', () => {
       expect(postedBody()).not.toHaveProperty('market_id');
     });
 
-    it('disables Confirm while the edited form is invalid', async () => {
+    it('Confirm says what is wrong with the edited form', async () => {
       mock.onGet(DETAIL).reply(200, draftBill);
       renderAt('/bills/drafts/d1');
-      await userEvent.clear(await screen.findByLabelText('Total amount'));
-      expect(confirmButton()).toBeDisabled();
+      const total = await screen.findByLabelText('Total amount');
+      await userEvent.clear(total);
+      await userEvent.type(total, '0');
+      await userEvent.click(confirmButton());
+      expect(total).toHaveAccessibleDescription(
+        'The total must be more than 0'
+      );
+      expect(total).toHaveFocus();
+      expect(mock.history.post).toHaveLength(0);
     });
 
     it('disables Confirm while the request runs', async () => {
@@ -427,7 +468,7 @@ describe('BillDetailDrawer', () => {
       expect(
         await screen.findByText('SubCategory with ID s1 not found')
       ).toBeInTheDocument();
-      expect(screen.getByLabelText('Total amount')).toHaveValue(8);
+      expect(screen.getByLabelText('Total amount')).toHaveValue('8');
     });
 
     it('closes the drawer when the draft is gone (404)', async () => {
@@ -617,6 +658,20 @@ describe('BillDetailDrawer delete', () => {
     );
   });
 
+  it('Delete refetches the bell batch', async () => {
+    const spy = vi.spyOn(QueryClient.prototype, 'invalidateQueries');
+    mock.onGet(DETAIL).reply(200, bill);
+    mock.onDelete(DETAIL).reply(204);
+    renderAt('/bills/confirmed/b1');
+    await confirmDelete();
+    await waitFor(() =>
+      expect(spy).toHaveBeenCalledWith({
+        queryKey: ['households', 'hh-1', 'bill-batches'],
+      })
+    );
+    spy.mockRestore();
+  });
+
   it('refreshes the bills lists and the dashboard after delete', async () => {
     const spy = vi.spyOn(QueryClient.prototype, 'invalidateQueries');
     mock.onGet(DETAIL).reply(200, bill);
@@ -632,5 +687,183 @@ describe('BillDetailDrawer delete', () => {
       queryKey: ['households', 'hh-1', 'bills'],
     });
     spy.mockRestore();
+  });
+});
+
+describe('BillDetailDrawer failed bill', () => {
+  let mock: MockAdapter;
+  const DETAIL = '/households/hh-1/bills/d1';
+  const CONFIRM = '/households/hh-1/bills/d1/confirm';
+  const failedBill = {
+    id: 'd1',
+    bill_date: '2026-10-28',
+    total_amount: 0,
+    amount_mismatch: false,
+    currency: 'EUR',
+    created_at: '2026-10-28T10:00:00Z',
+    status: 'failed',
+    parse_error_code: 'not_a_receipt',
+    parse_error_message: 'No receipt found in the photo',
+    market: null,
+    items: [],
+    possible_duplicates: [
+      {
+        id: 'x1',
+        bill_date: '2026-10-28',
+        total_amount: 7.5,
+        market_name: null,
+      },
+    ],
+  };
+  const confirmButton = (): HTMLElement =>
+    screen.getByRole('button', { name: /^confirm$/i });
+
+  beforeEach(() => {
+    mock = new MockAdapter(apiClient);
+    stubReceiptPhoto(mock);
+  });
+  afterEach(() => {
+    mock.restore();
+    vi.unstubAllGlobals();
+  });
+
+  async function addBread(): Promise<void> {
+    await userEvent.click(screen.getByRole('button', { name: /add item/i }));
+    const name = document.querySelector<HTMLElement>('[data-row-name="0"]');
+    if (!name) throw new Error('no name input for row 0');
+    await userEvent.type(name, 'Bread');
+    const price = screen.getAllByTestId('item-final-price-0')[0];
+    if (!price) throw new Error('no price input for row 0');
+    await userEvent.clear(price);
+    await userEvent.type(price, '7.5');
+    // The total of a failed bill starts at 0 and is not derived from lines.
+    const total = screen.getByLabelText('Total amount');
+    await userEvent.clear(total);
+    await userEvent.type(total, '7.5');
+  }
+
+  it('a failed bill opens in the form with the error banner and its photo', async () => {
+    mock.onGet(DETAIL).reply(200, failedBill);
+    renderAt('/bills/drafts/d1');
+    expect(await screen.findByLabelText('Market name')).toBeInTheDocument();
+    expect(screen.getByText('No receipt found in the photo')).toHaveAttribute(
+      'role',
+      'status'
+    );
+    expect(await screen.findByAltText('Receipt photo')).toHaveAttribute(
+      'src',
+      'blob:receipt'
+    );
+  });
+
+  it('Confirm asks for a total and a line until both are there', async () => {
+    mock.onGet(DETAIL).reply(200, failedBill);
+    renderAt('/bills/drafts/d1');
+    await screen.findByLabelText('Market name');
+    await userEvent.click(confirmButton());
+    expect(
+      screen.getByText('The total must be more than 0')
+    ).toBeInTheDocument();
+    expect(screen.getByText('Add at least one item')).toBeInTheDocument();
+    expect(screen.getByLabelText('Total amount')).toHaveFocus();
+    expect(mock.history.post).toHaveLength(0);
+    await addBread();
+    expect(screen.queryByText('Add at least one item')).toBeNull();
+    expect(document.querySelector('[aria-invalid="true"]')).toBeNull();
+  });
+
+  it('adding a line and confirming posts raw_name, product_count and amount', async () => {
+    mock.onGet(DETAIL).reply(200, failedBill);
+    mock.onPost(CONFIRM).reply(200, { ...failedBill, status: 'confirmed' });
+    renderAt('/bills/drafts/d1');
+    await screen.findByLabelText('Market name');
+    await addBread();
+    await userEvent.click(confirmButton());
+    await waitFor(() => expect(mock.history.post).toHaveLength(1));
+    const body = JSON.parse(String(mock.history.post[0]?.data)) as {
+      items: object[];
+    };
+    expect(body.items[0]).toMatchObject({
+      raw_name: 'Bread',
+      product_count: 1,
+      amount: 7.5,
+    });
+  });
+
+  it('no duplicate section for a failed bill', async () => {
+    mock.onGet(DETAIL).reply(200, failedBill);
+    renderAt('/bills/drafts/d1');
+    await screen.findByLabelText('Market name');
+    expect(screen.queryByText(/duplicate/i)).toBeNull();
+    expect(screen.queryByRole('button', { name: /^mark/i })).toBeNull();
+  });
+
+  it('on mobile the photo can be hidden and shown again', async () => {
+    mock.onGet(DETAIL).reply(200, failedBill);
+    renderAt('/bills/drafts/d1');
+    await screen.findByAltText('Receipt photo');
+    await userEvent.click(screen.getByRole('button', { name: 'Hide photo' }));
+    expect(screen.queryByAltText('Receipt photo')).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Show photo' }));
+    expect(screen.getByAltText('Receipt photo')).toBeInTheDocument();
+  });
+
+  it('on desktop the photo is always shown', async () => {
+    const media = mockMatchMedia(true);
+    try {
+      mock.onGet(DETAIL).reply(200, failedBill);
+      renderAt('/bills/drafts/d1');
+      await screen.findByAltText('Receipt photo');
+      expect(screen.queryByRole('button', { name: /hide photo/i })).toBeNull();
+    } finally {
+      media.restore();
+    }
+  });
+
+  it("a failed bill's photo starts shown", async () => {
+    mock.onGet(DETAIL).reply(200, failedBill);
+    renderAt('/bills/drafts/d1');
+    expect(await screen.findByAltText('Receipt photo')).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Hide photo' })
+    ).toBeInTheDocument();
+  });
+
+  it("a draft's photo starts hidden", async () => {
+    mock.onGet(DETAIL).reply(200, { ...failedBill, status: 'draft' });
+    renderAt('/bills/drafts/d1');
+    const show = await screen.findByRole('button', { name: 'Show photo' });
+    expect(screen.queryByAltText('Receipt photo')).toBeNull();
+    await userEvent.click(show);
+    expect(screen.getByAltText('Receipt photo')).toHaveAttribute(
+      'src',
+      'blob:receipt'
+    );
+  });
+
+  it('a confirmed bill asks for no photo', async () => {
+    mock.onGet(DETAIL).reply(200, { ...failedBill, status: 'confirmed' });
+    renderAt('/bills/confirmed/d1');
+    expect(
+      await screen.findByRole('button', { name: /^edit$/i })
+    ).toBeInTheDocument();
+    expect(
+      mock.history.get.filter((r) => r.url?.endsWith('/image'))
+    ).toHaveLength(0);
+  });
+
+  it('Esc closes the large photo, not the panel', async () => {
+    mock.onGet(DETAIL).reply(200, failedBill);
+    renderAt('/bills/drafts/d1');
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Receipt photo' })
+    );
+    expect(
+      screen.getByRole('dialog', { name: 'Receipt photo' })
+    ).toBeInTheDocument();
+    await userEvent.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog', { name: 'Receipt photo' })).toBeNull();
+    expect(screen.getByText(/bill details/i)).toBeInTheDocument();
+    expect(screen.getByTestId('loc')).toHaveTextContent('/bills/drafts/d1');
   });
 });

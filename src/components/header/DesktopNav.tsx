@@ -6,6 +6,7 @@ import type { ReactElement } from 'react';
 
 interface DesktopNavProps {
   onOpenNewBill: () => void;
+  onOpenQuickEntry: () => void;
 }
 
 const navLinkClass = ({ isActive }: { isActive: boolean }): string =>
@@ -16,7 +17,10 @@ const navLinkClass = ({ isActive }: { isActive: boolean }): string =>
       : 'text-muted-foreground hover:text-foreground'
   );
 
-export function DesktopNav({ onOpenNewBill }: DesktopNavProps): ReactElement {
+export function DesktopNav({
+  onOpenNewBill,
+  onOpenQuickEntry,
+}: DesktopNavProps): ReactElement {
   const { t } = useTranslation('header');
   return (
     <nav className="hidden items-center gap-6 md:flex">
@@ -32,6 +36,9 @@ export function DesktopNav({ onOpenNewBill }: DesktopNavProps): ReactElement {
       <NavLink to="/bills/confirmed" className={navLinkClass}>
         {t('nav.confirmedBills')}
       </NavLink>
+      <Button variant="outline" size="sm" onClick={onOpenQuickEntry}>
+        {t('nav.quickEntry')}
+      </Button>
       <Button variant="default" size="sm" onClick={onOpenNewBill}>
         {t('nav.newBill')}
       </Button>

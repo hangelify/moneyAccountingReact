@@ -1,4 +1,4 @@
-import { useState, type ReactElement } from 'react';
+import { useState, type ReactElement, type ReactNode } from 'react';
 import { Loader2 } from 'lucide-react';
 import {
   Dialog,
@@ -24,6 +24,12 @@ export interface ConfirmDialogProps {
   cancelLabel?: string;
   variant?: 'default' | 'destructive';
   onConfirm: () => void | Promise<void>;
+  /** Disables the confirm button (e.g. while its text is still loading). */
+  confirmDisabled?: boolean;
+  /** Radix close/unmount auto-focus; preventDefault to move focus yourself. */
+  onCloseAutoFocus?: (event: Event) => void;
+  /** More content, between the text and the buttons. */
+  children?: ReactNode;
 }
 
 export function ConfirmDialog({
@@ -35,6 +41,9 @@ export function ConfirmDialog({
   cancelLabel,
   variant = 'default',
   onConfirm,
+  confirmDisabled = false,
+  onCloseAutoFocus,
+  children,
 }: ConfirmDialogProps): ReactElement {
   const { t } = useTranslation('common');
   const [pending, setPending] = useState(false);
@@ -50,11 +59,16 @@ export function ConfirmDialog({
 
   return (
     <Dialog open={open} onOpenChange={pending ? noop : onOpenChange}>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>{title}</DialogTitle>
-          {description && <DialogDescription>{description}</DialogDescription>}
+      <DialogContent onCloseAutoFocus={onCloseAutoFocus}>
+        <DialogHeader className="min-w-0">
+          <DialogTitle className="break-words">{title}</DialogTitle>
+          {description && (
+            <DialogDescription className="break-words">
+              {description}
+            </DialogDescription>
+          )}
         </DialogHeader>
+        {children}
         <DialogFooter>
           <Button
             variant="outline"
@@ -68,7 +82,7 @@ export function ConfirmDialog({
             onClick={() => {
               void handleConfirm();
             }}
-            disabled={pending}
+            disabled={pending || confirmDisabled}
             autoFocus={variant !== 'destructive'}
           >
             {pending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}

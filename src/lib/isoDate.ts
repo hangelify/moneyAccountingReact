@@ -55,3 +55,11 @@ export function addYears(iso: string, n: number): string {
 export function diffDays(a: string, b: string): number {
   return Math.round((toUtc(b).getTime() - toUtc(a).getTime()) / DAY_MS);
 }
+
+/** Local-time `YYYY-MM-DD`. */
+export function todayIso(): string {
+  const d = new Date();
+  const mm = String(d.getMonth() + 1).padStart(2, '0');
+  const dd = String(d.getDate()).padStart(2, '0');
+  return `${String(d.getFullYear())}-${mm}-${dd}`;
+}
