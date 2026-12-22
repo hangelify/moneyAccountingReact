@@ -1,5 +1,6 @@
-import '@testing-library/jest-dom';
-import { expect, afterEach } from 'vitest';
+// jest-dom 8: the /vitest entry extends Vitest's expect and types its matchers.
+import '@testing-library/jest-dom/vitest';
+import { afterEach } from 'vitest';
 import { cleanup } from '@testing-library/react';
 import '@/i18n';
 
@@ -32,11 +33,6 @@ afterEach(() => {
   cleanup();
   pendingTimers.forEach((id) => realClearTimeout(id));
   pendingTimers.clear();
-});
-
-// Extend Vitest's expect with jest-dom matchers
-expect.extend({
-  // Add custom matchers if needed
 });
 
 // jsdom has neither; Radix Popover measures its trigger and cmdk scrolls the

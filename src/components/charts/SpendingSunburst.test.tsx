@@ -187,7 +187,8 @@ describe('SpendingSunburst', () => {
       const tea = screen.getAllByRole('button', {
         name: /^No sub-category,/,
       })[1]!;
-      const ref = /^url\(#(.+)\)$/.exec(tea.style.fill)?.[1];
+      // jsdom 29 serializes it like browsers do: url("#id").
+      const ref = /^url\("?#([^"]+)"?\)$/.exec(tea.style.fill)?.[1];
       expect(ref).toBeDefined();
       const pattern = container.querySelector(`pattern[id="${ref}"]`);
       expect(pattern).not.toBeNull();
