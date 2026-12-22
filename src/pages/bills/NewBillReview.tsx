@@ -156,7 +156,7 @@ export function NewBillReview(): ReactElement | null {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- cleanup must run only on unmount; clear is stable
   }, []);
 
-  if (file === null || previewUrl === null) {
+  if (file === null || previewUrl === null || hid === null) {
     if (leaving.current) return null;
     if (!mounted) toast({ title: t('bills:review.noDraftRedirect') });
     return <Navigate to="/" replace />;
@@ -171,7 +171,7 @@ export function NewBillReview(): ReactElement | null {
   // the backend expires stale drafts anyway.
   const leave = (): void => {
     if (saveMutation.isPending) return;
-    if (hid !== null && draftId !== null) {
+    if (draftId !== null) {
       void billsApi.remove(hid, draftId).catch(() => undefined);
     }
     leaving.current = true;
@@ -203,7 +203,7 @@ export function NewBillReview(): ReactElement | null {
   // Keep both on a draft is remembered by the server; best effort.
   const handleKeepBoth = (other: { id: string }): void => {
     keepBoth(other.id);
-    if (mode === 'confirm' && hid !== null && draftId !== null) {
+    if (mode === 'confirm' && draftId !== null) {
       void billsApi
         .dismissDuplicate(hid, draftId, other.id)
         .catch(() => undefined);
@@ -262,7 +262,7 @@ export function NewBillReview(): ReactElement | null {
                         name: otherHouseholdName,
                       })}
                 </p>
-                {hid !== null && otherHouseholdName !== undefined && (
+                {otherHouseholdName !== undefined && (
                   <Button
                     type="button"
                     size="sm"

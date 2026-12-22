@@ -15,6 +15,7 @@ import { HouseholdTestProvider, makeHouseholdValue } from '@/test/household';
 import { buildConfirmPayload } from './buildConfirmPayload';
 import { todayIso } from '@/lib/isoDate';
 import type { ParsedBillItem, PossibleDuplicate } from '@/types/bills';
+import type { HouseholdContextValue } from '@/contexts/HouseholdContext';
 
 function LocationProbe(): null {
   const loc = useLocation();
@@ -104,6 +105,46 @@ describe('NewBillReview', () => {
     );
     await waitFor(() => {
       expect(document.body.dataset.pathname).toBe('/');
+    });
+  });
+
+  describe('a draft without a household', () => {
+    function renderWith(value: HouseholdContextValue): void {
+      render(
+        <QueryClientProvider client={client}>
+          <HouseholdTestProvider value={value}>
+            <MemoryRouter initialEntries={['/bills/review']}>
+              <Routes>
+                <Route path="/" element={<LocationProbe />} />
+                <Route path="/bills/review" element={<NewBillReview />} />
+              </Routes>
+            </MemoryRouter>
+          </HouseholdTestProvider>
+        </QueryClientProvider>
+      );
+    }
+
+    beforeEach(() => {
+      // An earlier redirect test leaves '/' behind.
+      document.body.removeAttribute('data-pathname');
+      seedDraft();
+      useBillDraftStore.setState({ hid: null });
+    });
+
+    it('redirects to / when a household is active', async () => {
+      renderWith(household);
+      await waitFor(() => {
+        expect(document.body.dataset.pathname).toBe('/');
+      });
+      expect(screen.queryByText(/This draft belongs to/)).toBeNull();
+    });
+
+    it('redirects to / when no household is active', async () => {
+      renderWith(makeHouseholdValue({ activeHousehold: null }));
+      await waitFor(() => {
+        expect(document.body.dataset.pathname).toBe('/');
+      });
+      expect(screen.queryByText(/This draft belongs to/)).toBeNull();
     });
   });
 
