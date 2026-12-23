@@ -17,18 +17,25 @@ function RowCard({
       aria-label={t('manual.card', { row: index + 1 })}
       className="space-y-2 rounded-md border p-3"
     >
-      <div className="grid grid-cols-2 gap-2">
-        {f.date}
-        {f.amount}
+      <div className="-mt-1 flex items-center justify-between gap-2">
+        <span className="text-sm font-medium">
+          {t('manual.card', { row: index + 1 })}
+        </span>
+        <div className="-mr-2 flex gap-1">
+          {f.more}
+          {f.remove}
+        </div>
+      </div>
+      {/* Side by side while both fit, else the amount wraps under the date:
+          a date input doesn't shrink below its picker (HAN-273). */}
+      <div className="flex flex-wrap gap-2 [&>*]:min-w-0">
+        <div className="flex-[1_1_9.5rem]">{f.date}</div>
+        <div className="flex-[1_1_6rem]">{f.amount}</div>
       </div>
       {f.category}
       {f.parts}
       {f.note}
       {f.extra}
-      <div className="flex justify-end gap-1">
-        {f.more}
-        {f.remove}
-      </div>
     </div>
   );
 }

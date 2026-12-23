@@ -74,6 +74,7 @@ export function ManualExpensesForm(
   // Rows are locked while a request is out too: the reply resets the form.
   const locked = flow.pending !== null || flow.sending;
   const wide = useMediaQuery('(min-width: 768px)');
+  const Rows = wide ? ManualRowsTable : ManualRowCards;
   const recent = useRecentCategories(true).data;
   const values = useWatch({ control: form.control, name: 'rows' });
   const count = rows.fields.length;
@@ -89,6 +90,7 @@ export function ManualExpensesForm(
     recent,
     householdCurrency,
     locked,
+    labels: !wide,
     onEnter: moves.addAfter,
     onRemove: moves.remove,
     onSplit: moves.split,
@@ -128,11 +130,7 @@ export function ManualExpensesForm(
             }
           />
         )}
-        {wide ? (
-          <ManualRowsTable ids={ids} actions={actions} />
-        ) : (
-          <ManualRowCards ids={ids} actions={actions} />
-        )}
+        <Rows ids={ids} actions={actions} />
         <ManualFormFooter
           errors={flow.formErrors}
           rows={values}

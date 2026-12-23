@@ -21,6 +21,7 @@ import type {
   UpdateCategoryLimitRequest,
 } from '@/types/categoryLimits';
 import type { CarryOverRequest, LimitReportLimit } from '@/types/limitReport';
+import { ALWAYS_FROM_SERVER } from './alwaysFromServer';
 import { limitReportKey } from './useLimitReport';
 
 /** Cache key of a household's limits (the report has its own key). */
@@ -54,11 +55,12 @@ export function useCategoryLimitsQuery(
     queryKey: categoryLimitsKey(hid),
     queryFn: () => categoryLimitsApi.list(hid),
     select: onlyCategories,
+    ...ALWAYS_FROM_SERVER,
   });
 }
 
 /** The limit of one group in force today; null without one. Asks the server
- *  on every mount: another member may have set it a minute ago. */
+ *  on every mount and focus: another member may have set it a minute ago. */
 export function useGroupLimitQuery(
   hid: string,
   groupId: string
@@ -71,7 +73,7 @@ export function useGroupLimitQuery(
         (l): l is GroupLimit =>
           l.category_id === null && l.target.id === groupId
       ) ?? null,
-    refetchOnMount: 'always',
+    ...ALWAYS_FROM_SERVER,
   });
 }
 
@@ -80,6 +82,7 @@ export function useLimitsQuery(hid: string): UseQueryResult<SpendingLimit[]> {
   return useQuery({
     queryKey: categoryLimitsKey(hid),
     queryFn: () => categoryLimitsApi.list(hid),
+    ...ALWAYS_FROM_SERVER,
   });
 }
 
@@ -90,6 +93,7 @@ export function useLimitHistoryQuery(
   return useQuery({
     queryKey: categoryLimitHistoryKey(hid),
     queryFn: () => categoryLimitsApi.history(hid),
+    ...ALWAYS_FROM_SERVER,
   });
 }
 

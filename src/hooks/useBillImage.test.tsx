@@ -5,6 +5,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import MockAdapter from 'axios-mock-adapter';
 import { apiClient } from '@/auth/apiClient';
 import { HouseholdTestProvider } from '@/test/household';
+import { refocus, resetFocus } from '@/test/freshServer';
 import { stubReceiptPhoto } from '@/test/receiptPhoto';
 import { useBillImage, type BillImage } from './useBillImage';
 
@@ -16,6 +17,16 @@ describe('useBillImage', () => {
   afterEach(() => {
     mock.restore();
     vi.unstubAllGlobals();
+    resetFocus();
+  });
+
+  it('leaves the receipt photo alone on focus', async () => {
+    const fetchMock = stubReceiptPhoto(mock);
+    const result = renderImage('d1');
+    await waitFor(() => expect(result.current.url).toBe('blob:receipt'));
+    refocus();
+    await new Promise((r) => setTimeout(r, 50));
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
   function renderImage(id: string | undefined): { current: BillImage } {

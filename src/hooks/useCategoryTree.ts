@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import { useQuery, type UseQueryResult } from '@tanstack/react-query';
 import { useActiveHouseholdId } from '@/contexts/HouseholdContext';
 import { categoriesApi, subCategoriesApi } from '@/api/categories';
+import { ALWAYS_FROM_SERVER } from './alwaysFromServer';
 import { buildCategoryTree } from './categoryTree';
 import type { CategoryNode } from './categoryTree';
 import type { CategoryResponse } from '@/types/categories';
@@ -23,6 +24,7 @@ function useHouseholdCategories(
     queryFn: () => categoriesApi.list(hid!),
     enabled: hid !== null,
     staleTime: STALE_TIME,
+    ...ALWAYS_FROM_SERVER,
   });
 }
 
@@ -35,6 +37,7 @@ export function useCategoryTree(): UseCategoryTreeResult {
     queryFn: () => subCategoriesApi.list(hid!),
     enabled: hid !== null,
     staleTime: STALE_TIME,
+    ...ALWAYS_FROM_SERVER,
   });
 
   const tree = useMemo(
@@ -46,7 +49,8 @@ export function useCategoryTree(): UseCategoryTreeResult {
   );
 
   const queries = [categories, subCategories];
-  const failed = queries.filter((q) => q.isError);
+  // Only a list that never loaded is an error: a failed refetch keeps the tree.
+  const failed = queries.filter((q) => q.isError && q.data === undefined);
   const status =
     failed.length > 0
       ? 'error'

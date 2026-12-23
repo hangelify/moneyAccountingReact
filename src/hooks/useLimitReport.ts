@@ -2,6 +2,7 @@ import { useQuery, type UseQueryResult } from '@tanstack/react-query';
 import { useActiveHouseholdId } from '@/contexts/HouseholdContext';
 import { categoryLimitsApi } from '@/api/categoryLimits';
 import type { LimitReport, LimitReportParams } from '@/types/limitReport';
+import { ALWAYS_FROM_SERVER } from './alwaysFromServer';
 
 /** Under ['households', hid, 'dashboard'] so bill mutations refresh it. */
 export const limitReportKey = (hid: string) =>
@@ -23,5 +24,6 @@ export function useLimitReport(
     // Keep the previous report only within one household, never across a switch.
     placeholderData: (prev, prevQuery) =>
       prevQuery?.queryKey[1] === hid ? prev : undefined,
+    ...ALWAYS_FROM_SERVER,
   });
 }
