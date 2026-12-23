@@ -147,3 +147,33 @@ describe('useCategoryTree fresh from the server (HAN-270)', () => {
     });
   });
 });
+
+describe('useCategoryTree keeps the cached tree (HAN-270)', () => {
+  let mock: MockAdapter;
+  beforeEach(() => {
+    mock = new MockAdapter(apiClient);
+  });
+  afterEach(() => {
+    mock.restore();
+    resetFocus();
+  });
+
+  it('stays a success when a background refetch fails', async () => {
+    mock.onGet(CATEGORIES).replyOnce(200, categories);
+    mock.onGet(SUB_CATEGORIES).replyOnce(200, subCategories);
+    mock.onGet(CATEGORIES).reply(500);
+    const { result } = renderHook(() => useCategoryTree(), {
+      wrapper: Wrapper,
+    });
+    await waitFor(() => expect(result.current.status).toBe('success'));
+    refocus();
+    await waitFor(() => {
+      expect(mock.history.get.filter((r) => r.url === CATEGORIES)).toHaveLength(
+        2
+      );
+    });
+    await new Promise((r) => setTimeout(r, 50));
+    expect(result.current.status).toBe('success');
+    expect(result.current.tree).toHaveLength(2);
+  });
+});

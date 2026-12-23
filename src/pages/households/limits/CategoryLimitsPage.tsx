@@ -45,7 +45,11 @@ function LimitsOf({ household }: { household: Household }): ReactElement {
     </HouseholdPageHeader>
   );
 
-  if (groups.isError || limits.isError) {
+  // A failed background refetch keeps the rows (and an open editor) on screen.
+  const failedFirstLoad =
+    (groups.isError && groups.data === undefined) ||
+    (limits.isError && limits.data === undefined);
+  if (failedFirstLoad) {
     return (
       <HouseholdPageShell>
         {header}

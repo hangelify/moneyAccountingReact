@@ -49,7 +49,8 @@ export function useCategoryTree(): UseCategoryTreeResult {
   );
 
   const queries = [categories, subCategories];
-  const failed = queries.filter((q) => q.isError);
+  // Only a list that never loaded is an error: a failed refetch keeps the tree.
+  const failed = queries.filter((q) => q.isError && q.data === undefined);
   const status =
     failed.length > 0
       ? 'error'

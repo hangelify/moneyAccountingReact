@@ -136,6 +136,21 @@ describe('CategoryLimitsPage', () => {
     expect(refetchHistory).toHaveBeenCalled();
   });
 
+  it('keeps the rows when a background refetch fails (HAN-270)', () => {
+    mockQueries(
+      query(
+        { groups: [], ungrouped: [ref('c1', 'Food')] },
+        { isError: true, refetch: refetchGroups }
+      ),
+      query([makeLimit()], { isError: true, refetch: refetchLimits })
+    );
+    renderPage();
+    expect(
+      screen.getByRole('button', { name: 'Edit limit for Food' })
+    ).toBeInTheDocument();
+    expect(screen.queryByText("Couldn't load limits")).not.toBeInTheDocument();
+  });
+
   it('shows groups with their categories and a No group heading', () => {
     mockQueries(
       query({
