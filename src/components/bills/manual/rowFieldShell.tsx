@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import type { Currency } from '@/const/currency';
 import type { RecentCategory } from '@/types/categories';
 import { fieldId, rowError } from './manualFocus';
+import { FieldLabel } from './ManualFieldLabel';
 import type { ManualField, ManualForm } from './manualRow';
 
 /** What every row needs from the form. */
@@ -12,6 +13,8 @@ export interface RowActions {
   householdCurrency: Currency;
   /** A save is unconfirmed: nothing can change. */
   locked: boolean;
+  /** Cards: each field shows its name over it (a table has column headers). */
+  labels: boolean;
   onEnter: (index: number) => void;
   onRemove: (index: number) => void;
   /** Splits a row into two parts, the row's target going to the first. */
@@ -31,7 +34,10 @@ export const ignorePlainEnter = (e: KeyboardEvent): void => {
   if (plainEnter(e)) e.preventDefault();
 };
 
-export function useFieldShell(index: number): {
+export function useFieldShell(
+  index: number,
+  labels: boolean
+): {
   label: (field: ManualField) => string;
   shell: (field: ManualField, control: ReactNode) => ReactElement;
   invalid: (field: ManualField) => boolean;
@@ -51,6 +57,11 @@ export function useFieldShell(index: number): {
       const text = message(field);
       return (
         <div className="min-w-0">
+          {labels && (
+            <FieldLabel htmlFor={fieldId(index, field)}>
+              {t(`manual.columns.${field}`)}
+            </FieldLabel>
+          )}
           {control}
           {text !== undefined && (
             <p

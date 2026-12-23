@@ -9,11 +9,14 @@ import type { ManualForm, ManualPartField } from './manualRow';
 import { ManualAmountInput } from './ManualAmountInput';
 import { ManualNoteInput } from './ManualNoteInput';
 import { ManualTargetPicker } from './ManualTargetPicker';
+import { FieldLabel } from './ManualFieldLabel';
 
 /** What every part needs from its row. */
 export interface PartActions {
   recent: RecentCategory[] | undefined;
   locked: boolean;
+  /** Cards: each field shows its name over it. */
+  labels: boolean;
   /** Enter in a part's note: on to the next part, adding one after the last. */
   onEnter: (part: number) => void;
   onGive: (part: number) => void;
@@ -38,7 +41,8 @@ type PartBase = {
 function usePartShell(
   index: number,
   part: number,
-  locked: boolean
+  locked: boolean,
+  labels: boolean
 ): {
   base: (field: ManualPartField) => PartBase;
   shell: (field: ManualPartField, node: ReactNode) => ReactElement;
@@ -66,6 +70,11 @@ function usePartShell(
       const text = message(field);
       return (
         <div className="min-w-0">
+          {labels && (
+            <FieldLabel htmlFor={id(field)}>
+              {t(`manual.columns.${field}`)}
+            </FieldLabel>
+          )}
           {node}
           {text !== undefined && (
             <p
@@ -87,7 +96,12 @@ function usePartInputs(
   part: number,
   actions: PartActions
 ): Pick<PartFields, 'category' | 'amount' | 'note'> {
-  const { base, shell } = usePartShell(index, part, actions.locked);
+  const { base, shell } = usePartShell(
+    index,
+    part,
+    actions.locked,
+    actions.labels
+  );
   return {
     category: shell(
       'category',

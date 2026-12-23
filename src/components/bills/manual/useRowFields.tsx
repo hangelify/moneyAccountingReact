@@ -58,6 +58,8 @@ function useInputFields(
         render={({ field }) => (
           <Input
             type="date"
+            // iOS centres the value and keeps a wide native box.
+            className="min-w-0 [&::-webkit-date-and-time-value]:text-left"
             {...base('bill_date')}
             {...field}
             onKeyDown={ignorePlainEnter}
@@ -179,7 +181,7 @@ function usePickerFields(
 export function useRowFields(index: number, actions: RowActions): RowFields {
   const { t } = useTranslation('bills');
   const { control } = useFormContext<ManualForm>();
-  const shell = useFieldShell(index);
+  const shell = useFieldShell(index, actions.labels);
   const market = useWatch({ control, name: rowPath(index, 'market') });
   const currency = useWatch({ control, name: rowPath(index, 'currency') });
   const [open, setOpen] = useState(() => market !== null || currency !== null);
