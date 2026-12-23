@@ -11,6 +11,7 @@ import { categoryLimitsApi } from '@/api/categoryLimits';
 import { ApiError } from '@/auth/apiError';
 import { toast } from '@/components/ui/use-toast';
 import type * as UseToastModule from '@/components/ui/use-toast';
+import { freshQueryClient, refocus, resetFocus } from '@/test/freshServer';
 import { makeGroupLimit } from '@/test/groupLimit';
 import { makeReportCategory, makeReportGroup } from '@/test/limitReport';
 import type { CategoryLimit, LimitTarget } from '@/types/categoryLimits';
@@ -662,9 +663,7 @@ describe('fresh from the server (HAN-270)', () => {
   function freshClient(): {
     wrapper: (p: { children: ReactNode }) => React.JSX.Element;
   } {
-    const client = new QueryClient({
-      defaultOptions: { queries: { retry: false, staleTime: 5 * 60 * 1000 } },
-    });
+    const client = freshQueryClient();
     client.setQueryData(categoryLimitsKey('hh-1'), [limit()]);
     client.setQueryData(categoryLimitHistoryKey('hh-1'), [limit()]);
     const wrapper = ({
@@ -677,22 +676,13 @@ describe('fresh from the server (HAN-270)', () => {
     return { wrapper };
   }
 
-  const refocus = (): void => {
-    act(() => {
-      focusManager.setFocused(false);
-      focusManager.setFocused(true);
-    });
-  };
-
   beforeEach(() => {
     vi.mocked(categoryLimitsApi.list).mockReset().mockResolvedValue([limit()]);
     vi.mocked(categoryLimitsApi.history)
       .mockReset()
       .mockResolvedValue([limit()]);
   });
-  afterEach(() => {
-    focusManager.setFocused();
-  });
+  afterEach(resetFocus);
 
   type Hook = () => { isFetching: boolean };
   const hooks: [string, Hook, 'list' | 'history'][] = [

@@ -2,9 +2,10 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import MockAdapter from 'axios-mock-adapter';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import type { ReactElement, ReactNode } from 'react';
+import { useState, type ReactElement, type ReactNode } from 'react';
 import { apiClient } from '@/auth/apiClient';
 import { useCategoryTree } from './useCategoryTree';
+import { freshQueryClient, refocus, resetFocus } from '@/test/freshServer';
 import { HouseholdTestProvider } from '@/test/household';
 
 function Wrapper({ children }: { children: ReactNode }): ReactElement {
@@ -95,5 +96,54 @@ describe('useCategoryTree', () => {
     await waitFor(() => expect(result.current.status).toBe('success'));
     const categoryCalls = mock.history.get.filter((r) => r.url === CATEGORIES);
     expect(categoryCalls).toHaveLength(2);
+  });
+});
+
+describe('useCategoryTree fresh from the server (HAN-270)', () => {
+  let mock: MockAdapter;
+
+  beforeEach(() => {
+    mock = new MockAdapter(apiClient);
+    mock.onGet(CATEGORIES).reply(200, categories);
+    mock.onGet(SUB_CATEGORIES).reply(200, subCategories);
+  });
+  afterEach(() => {
+    mock.restore();
+    resetFocus();
+  });
+
+  function FreshWrapper({ children }: { children: ReactNode }): ReactElement {
+    const [client] = useState(() => {
+      const c = freshQueryClient();
+      c.setQueryData(['households', 'hh-1', 'categories'], categories);
+      c.setQueryData(['households', 'hh-1', 'sub-categories'], subCategories);
+      return c;
+    });
+    return (
+      <QueryClientProvider client={client}>
+        <HouseholdTestProvider>{children}</HouseholdTestProvider>
+      </QueryClientProvider>
+    );
+  }
+
+  const calls = (url: string): number =>
+    mock.history.get.filter((r) => r.url === url).length;
+
+  it('refetches both lists on mount although the cache is fresh', async () => {
+    renderHook(() => useCategoryTree(), { wrapper: FreshWrapper });
+    await waitFor(() => {
+      expect([calls(CATEGORIES), calls(SUB_CATEGORIES)]).toEqual([1, 1]);
+    });
+  });
+
+  it('refetches both lists when the tab regains focus', async () => {
+    renderHook(() => useCategoryTree(), { wrapper: FreshWrapper });
+    await waitFor(() => {
+      expect([calls(CATEGORIES), calls(SUB_CATEGORIES)]).toEqual([1, 1]);
+    });
+    refocus();
+    await waitFor(() => {
+      expect([calls(CATEGORIES), calls(SUB_CATEGORIES)]).toEqual([2, 2]);
+    });
   });
 });
