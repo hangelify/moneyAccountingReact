@@ -1,8 +1,12 @@
 import '@/i18n';
 import type { ReactNode } from 'react';
-import { beforeEach, describe, it, expect, vi } from 'vitest';
-import { renderHook, waitFor } from '@testing-library/react';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
+import { act, renderHook, waitFor } from '@testing-library/react';
+import {
+  focusManager,
+  QueryClient,
+  QueryClientProvider,
+} from '@tanstack/react-query';
 import { categoryLimitsApi } from '@/api/categoryLimits';
 import { ApiError } from '@/auth/apiError';
 import { toast } from '@/components/ui/use-toast';
@@ -14,6 +18,7 @@ import {
   categoryLimitHistoryKey,
   categoryLimitsKey,
   useCategoryLimitsQuery,
+  useGroupLimitQuery,
   useLimitHistoryQuery,
   useRefreshCategoryLimits,
   useLimitsQuery,
@@ -649,5 +654,115 @@ describe('useSaveLimit with a category and a group of one id', () => {
       clash,
       updated,
     ]);
+  });
+});
+
+describe('fresh from the server (HAN-270)', () => {
+  /** As in production: the cache is fresh for 5 minutes. */
+  function freshClient(): {
+    wrapper: (p: { children: ReactNode }) => React.JSX.Element;
+  } {
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false, staleTime: 5 * 60 * 1000 } },
+    });
+    client.setQueryData(categoryLimitsKey('hh-1'), [limit()]);
+    client.setQueryData(categoryLimitHistoryKey('hh-1'), [limit()]);
+    const wrapper = ({
+      children,
+    }: {
+      children: ReactNode;
+    }): React.JSX.Element => (
+      <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    );
+    return { wrapper };
+  }
+
+  const refocus = (): void => {
+    act(() => {
+      focusManager.setFocused(false);
+      focusManager.setFocused(true);
+    });
+  };
+
+  beforeEach(() => {
+    vi.mocked(categoryLimitsApi.list).mockReset().mockResolvedValue([limit()]);
+    vi.mocked(categoryLimitsApi.history)
+      .mockReset()
+      .mockResolvedValue([limit()]);
+  });
+  afterEach(() => {
+    focusManager.setFocused();
+  });
+
+  type Hook = () => { isFetching: boolean };
+  const hooks: [string, Hook, 'list' | 'history'][] = [
+    ['useCategoryLimitsQuery', () => useCategoryLimitsQuery('hh-1'), 'list'],
+    ['useGroupLimitQuery', () => useGroupLimitQuery('hh-1', 'g1'), 'list'],
+    ['useLimitsQuery', () => useLimitsQuery('hh-1'), 'list'],
+    ['useLimitHistoryQuery', () => useLimitHistoryQuery('hh-1'), 'history'],
+  ];
+
+  it.each(hooks)(
+    '%s refetches on mount although the cache is fresh',
+    async (_name, hook, api) => {
+      const { wrapper } = freshClient();
+      renderHook(hook, { wrapper });
+      await waitFor(() => {
+        expect(categoryLimitsApi[api]).toHaveBeenCalledTimes(1);
+      });
+    }
+  );
+
+  it.each(hooks)(
+    '%s refetches when the tab regains focus',
+    async (_name, hook, api) => {
+      const { wrapper } = freshClient();
+      const { result } = renderHook(hook, { wrapper });
+      await waitFor(() => {
+        expect(result.current.isFetching).toBe(false);
+      });
+      const before = vi.mocked(categoryLimitsApi[api]).mock.calls.length;
+      refocus();
+      await waitFor(() => {
+        expect(categoryLimitsApi[api]).toHaveBeenCalledTimes(before + 1);
+      });
+    }
+  );
+
+  it('does not refetch while the tab is hidden', async () => {
+    const { wrapper } = freshClient();
+    const { result } = renderHook(() => useLimitsQuery('hh-1'), { wrapper });
+    await waitFor(() => {
+      expect(result.current.isFetching).toBe(false);
+    });
+    const before = vi.mocked(categoryLimitsApi.list).mock.calls.length;
+    act(() => {
+      focusManager.setFocused(false);
+    });
+    await new Promise((r) => setTimeout(r, 50));
+    expect(categoryLimitsApi.list).toHaveBeenCalledTimes(before);
+  });
+
+  it('one request for two observers mounted together', async () => {
+    const { wrapper } = freshClient();
+    renderHook(() => [useLimitsQuery('hh-1'), useCategoryLimitsQuery('hh-1')], {
+      wrapper,
+    });
+    await waitFor(() => {
+      expect(categoryLimitsApi.list).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  it('keeps the cached limits when the refetch fails', async () => {
+    vi.mocked(categoryLimitsApi.list).mockRejectedValue(new Error('offline'));
+    const { wrapper } = freshClient();
+    const { result } = renderHook(() => useLimitsQuery('hh-1'), { wrapper });
+    await waitFor(() => {
+      expect(categoryLimitsApi.list).toHaveBeenCalledTimes(1);
+    });
+    await waitFor(() => {
+      expect(result.current.isFetching).toBe(false);
+    });
+    expect(result.current.data).toEqual([limit()]);
   });
 });
