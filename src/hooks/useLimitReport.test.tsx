@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { beforeEach, describe, it, expect, vi } from 'vitest';
+import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
 import { renderHook, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { categoryLimitsApi } from '@/api/categoryLimits';
@@ -9,7 +9,8 @@ import {
   makeHouseholdValue,
   TEST_HOUSEHOLDS,
 } from '@/test/household';
-import { useLimitReport } from './useLimitReport';
+import { freshQueryClient, refocus, resetFocus } from '@/test/freshServer';
+import { limitReportKey, useLimitReport } from './useLimitReport';
 
 vi.mock('@/api/categoryLimits', () => ({
   categoryLimitsApi: { report: vi.fn() },
@@ -98,5 +99,51 @@ describe('useLimitReport', () => {
     rerender();
 
     expect(result.current.data).toBeUndefined();
+  });
+});
+
+describe('useLimitReport fresh from the server (HAN-270)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(categoryLimitsApi.report).mockResolvedValue(report('EUR'));
+  });
+  afterEach(resetFocus);
+
+  const seeded = (): QueryClient => {
+    const client = freshQueryClient();
+    client.setQueryData([...limitReportKey('hh-1'), PARAMS], report('EUR'));
+    return client;
+  };
+
+  it('refetches on mount although the cache is fresh', async () => {
+    renderHook(() => useLimitReport(PARAMS), {
+      wrapper: wrapperFor(seeded(), 0),
+    });
+    await waitFor(() => {
+      expect(categoryLimitsApi.report).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  it('refetches when the tab regains focus', async () => {
+    const { result } = renderHook(() => useLimitReport(PARAMS), {
+      wrapper: wrapperFor(seeded(), 0),
+    });
+    await waitFor(() => {
+      expect(result.current.isFetching).toBe(false);
+    });
+    const before = vi.mocked(categoryLimitsApi.report).mock.calls.length;
+    refocus();
+    await waitFor(() => {
+      expect(categoryLimitsApi.report).toHaveBeenCalledTimes(before + 1);
+    });
+  });
+
+  it('does not ask without a period on focus', async () => {
+    renderHook(() => useLimitReport(null), {
+      wrapper: wrapperFor(seeded(), 0),
+    });
+    refocus();
+    await new Promise((r) => setTimeout(r, 50));
+    expect(categoryLimitsApi.report).not.toHaveBeenCalled();
   });
 });

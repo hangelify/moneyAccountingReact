@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { beforeEach, describe, it, expect, vi } from 'vitest';
+import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest';
 import {
   act,
   renderHook,
@@ -11,11 +11,13 @@ import { billsApi } from '@/api/bills';
 import type { ConfirmedBillsFilters } from '@/api/buildBillsQueryParams';
 import { categoryGroupsApi } from '@/api/categoryGroups';
 import { ApiError } from '@/auth/apiError';
+import { freshQueryClient, refocus, resetFocus } from '@/test/freshServer';
 import { HouseholdTestProvider } from '@/test/household';
 import type { BillDetailResponseDto } from '@/types/bills';
 import type { BillsByGroupResponse } from '@/types/billsSlice';
 import { useBillDetail } from './useBillDetail';
 import {
+  useCategoryGroupsQuery,
   useMoveCategory,
   useRemoveCategoryGroup,
   useSaveCategoryGroup,
@@ -351,5 +353,50 @@ describe('bills after category groups change', () => {
     await act(() => result.current.remove.mutateAsync('g1'));
     expect(client.getQueryData(other)).toBeDefined();
     expect(client.getQueryState(other)?.isInvalidated).toBe(false);
+  });
+});
+
+describe('useCategoryGroupsQuery fresh from the server (HAN-270)', () => {
+  const GROUPS_KEY = ['households', HID, 'category-groups'];
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(categoryGroupsApi.list).mockResolvedValue({
+      groups: [],
+      ungrouped: [],
+    });
+  });
+  afterEach(resetFocus);
+
+  function render(): RenderHookResult<{ isFetching: boolean }, unknown> {
+    const client = freshQueryClient();
+    client.setQueryData(GROUPS_KEY, { groups: [], ungrouped: [] });
+    const wrapper = ({
+      children,
+    }: {
+      children: ReactNode;
+    }): React.JSX.Element => (
+      <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    );
+    return renderHook(() => useCategoryGroupsQuery(HID), { wrapper });
+  }
+
+  it('refetches on mount although the cache is fresh', async () => {
+    render();
+    await waitFor(() => {
+      expect(categoryGroupsApi.list).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  it('refetches when the tab regains focus', async () => {
+    const { result } = render();
+    await waitFor(() => {
+      expect(result.current.isFetching).toBe(false);
+    });
+    const before = vi.mocked(categoryGroupsApi.list).mock.calls.length;
+    refocus();
+    await waitFor(() => {
+      expect(categoryGroupsApi.list).toHaveBeenCalledTimes(before + 1);
+    });
   });
 });

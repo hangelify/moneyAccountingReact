@@ -22,6 +22,7 @@ import type {
   SavedCategoryGroup,
 } from '@/types/categoryGroups';
 import { categoryLimitsKey } from './useCategoryLimits';
+import { ALWAYS_FROM_SERVER } from './alwaysFromServer';
 import { limitReportKey } from './useLimitReport';
 
 const categoryGroupsKey = (hid: string) =>
@@ -36,6 +37,7 @@ export function useCategoryGroupsQuery(
     queryKey: categoryGroupsKey(hid),
     queryFn: () => categoryGroupsApi.list(hid),
     enabled,
+    ...ALWAYS_FROM_SERVER,
   });
 }
 
