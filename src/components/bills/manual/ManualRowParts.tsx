@@ -77,6 +77,7 @@ export function ManualRowParts({
   const partActions: PartActions = {
     recent: actions.recent,
     locked: actions.locked,
+    labels: actions.labels,
     onEnter: (part) => {
       if (part < count - 1) focusPartField(index, part + 1, 'category');
       else add();
