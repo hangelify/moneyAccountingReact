@@ -90,6 +90,18 @@ describe.each(['root', 'dark'] as const)('%s theme tokens', (theme) => {
     expect(contrast(text, surface)).toBeGreaterThanOrEqual(AA);
   });
 
+  // Badge and Alert: `text-destructive` itself is below AA there (HAN-112)
+  it('foreground is AA on the destructive /10 surface', () => {
+    const surface = blend(
+      token(theme, 'destructive'),
+      token(theme, 'background'),
+      0.1
+    );
+    expect(
+      contrast(token(theme, 'foreground'), surface)
+    ).toBeGreaterThanOrEqual(AA);
+  });
+
   it.each(STATES)('%s foreground is AA on the solid color', (s) => {
     expect(
       contrast(token(theme, `${s}-foreground`), token(theme, s))
