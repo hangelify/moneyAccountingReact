@@ -35,7 +35,15 @@ const RAW_COLOR_MESSAGE =
   'Raw Tailwind palette colors are not allowed: use semantic tokens (bg-card, text-muted-foreground, bg-warning/10 …). See docs/ui.md.';
 
 export default defineConfig([
-  globalIgnores(['dist', 'node_modules', 'build', 'coverage', '*.config.js']),
+  globalIgnores([
+    'dist',
+    'node_modules',
+    'build',
+    'coverage',
+    '*.config.js',
+    // other branches' checkouts, each linted from its own root
+    '.worktrees',
+  ]),
   {
     files: ['**/*.{ts,tsx}'],
     extends: [
