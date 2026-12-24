@@ -224,9 +224,8 @@ describe('SpendingBreakdownCard', () => {
     await screen.findByRole('button', { name: /^Food,/ });
     mock.onGet(URL).reply(500, { message: 'Internal server error' });
     fireEvent.click(screen.getByRole('button', { name: 'Previous period' }));
-    expect(
-      await screen.findByRole('button', { name: 'Retry' })
-    ).toBeInTheDocument();
+    const retry = await screen.findByRole('button', { name: 'Retry' });
+    expect(retry.closest('.bg-destructive\\/10')).not.toBeNull();
     expect(screen.getByRole('button', { name: /^Food,/ })).toBeInTheDocument();
   });
 
@@ -237,7 +236,9 @@ describe('SpendingBreakdownCard', () => {
       .onGet(URL)
       .reply(200, breakdown([MDL]));
     renderCard();
-    fireEvent.click(await screen.findByRole('button', { name: 'Retry' }));
+    const retry = await screen.findByRole('button', { name: 'Retry' });
+    expect(retry.closest('.bg-destructive\\/10')).toBeNull();
+    fireEvent.click(retry);
     expect(
       await screen.findByRole('button', { name: /^Food,/ })
     ).toBeInTheDocument();

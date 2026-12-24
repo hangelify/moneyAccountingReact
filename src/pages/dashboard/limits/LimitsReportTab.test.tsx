@@ -334,9 +334,10 @@ describe('LimitsReportTab', () => {
   it('shows an error with retry', async () => {
     mock.onGet(REPORT).replyOnce(500).onGet(REPORT).reply(200, makeReport());
     renderTab();
-    expect(
-      await screen.findByText("Couldn't load limits for this period")
-    ).toBeInTheDocument();
+    const error = await screen.findByText(
+      "Couldn't load limits for this period"
+    );
+    expect(error.closest('.bg-destructive\\/10')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
     await screen.findByRole('progressbar', { name: 'Food' });
     expect(reportCalls()).toHaveLength(2);
@@ -347,9 +348,10 @@ describe('LimitsReportTab', () => {
     const qc = renderTab();
     await screen.findByRole('progressbar', { name: 'Food' });
     await qc.invalidateQueries({ queryKey: ['households'] });
-    expect(
-      await screen.findByText("Couldn't load limits for this period")
-    ).toBeInTheDocument();
+    const error = await screen.findByText(
+      "Couldn't load limits for this period"
+    );
+    expect(error.closest('.bg-destructive\\/10')).not.toBeNull();
     expect(
       screen.getByRole('progressbar', { name: 'Food' })
     ).toBeInTheDocument();

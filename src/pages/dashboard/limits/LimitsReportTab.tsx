@@ -19,6 +19,7 @@ import {
 } from '@/lib/limitPeriods';
 import { cn } from '@/lib/utils';
 import type { LimitReport } from '@/types/limitReport';
+import { RefetchErrorAlert } from '../components/RefetchErrorAlert';
 import { UnconvertedNote } from '../components/UnconvertedNote';
 import { useCarryOverLine } from './useCarryOverLine';
 import { LimitPeriodControls } from './LimitPeriodControls';
@@ -235,23 +236,19 @@ function ErrorBox({
   banner?: boolean;
 }): ReactElement {
   const { t } = useTranslation('limits');
+  if (banner) {
+    return (
+      <RefetchErrorAlert
+        text={t('report.error')}
+        retryLabel={t('report.retry')}
+        onRetry={onRetry}
+      />
+    );
+  }
   return (
-    <div
-      className={
-        banner
-          ? 'flex items-center justify-between gap-3 rounded-md border border-destructive/40 bg-destructive/5 px-3 py-2 text-sm'
-          : 'flex flex-col items-center gap-3 py-10 text-center'
-      }
-    >
-      <span className={banner ? undefined : 'text-muted-foreground'}>
-        {t('report.error')}
-      </span>
-      <Button
-        type="button"
-        size={banner ? 'sm' : undefined}
-        variant="outline"
-        onClick={onRetry}
-      >
+    <div className="flex flex-col items-center gap-3 py-10 text-center">
+      <span className="text-muted-foreground">{t('report.error')}</span>
+      <Button type="button" variant="outline" onClick={onRetry}>
         {t('report.retry')}
       </Button>
     </div>

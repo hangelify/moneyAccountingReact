@@ -19,18 +19,23 @@ const VARIANTS = [
 export function Section(): ReactElement {
   return (
     <div className="space-y-3">
-      {VARIANTS.map((variant) => (
-        <div key={variant} className="flex flex-wrap items-center gap-2">
-          <Badge variant={variant}>{variant}</Badge>
-          <Badge variant={variant} size="sm">
-            sm
-          </Badge>
-          <Badge variant={variant}>
-            <AlertTriangle className="h-3 w-3" aria-hidden />
-            with icon
-          </Badge>
+      {(['default', 'sm'] as const).map((size) => (
+        <div key={size} className="flex flex-wrap items-center gap-2">
+          {VARIANTS.map((variant) => (
+            <Badge key={variant} variant={variant} size={size}>
+              {variant}
+            </Badge>
+          ))}
         </div>
       ))}
+      <div className="flex flex-wrap items-center gap-2">
+        {VARIANTS.map((variant) => (
+          <Badge key={variant} variant={variant}>
+            <AlertTriangle className="h-3 w-3" aria-hidden />
+            {variant}
+          </Badge>
+        ))}
+      </div>
     </div>
   );
 }
