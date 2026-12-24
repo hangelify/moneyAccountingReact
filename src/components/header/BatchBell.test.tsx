@@ -230,8 +230,36 @@ describe('BatchBell', () => {
     );
     renderBell();
     await open();
-    expect(await screen.findByText('Confirmed')).toHaveClass('bg-success');
-    expect(screen.getByText('Possible duplicate')).toHaveClass('bg-warning');
+    expect(await screen.findByText('Confirmed')).toHaveClass(
+      'bg-success/10',
+      'text-success'
+    );
+    expect(screen.getByText('Possible duplicate')).toHaveClass(
+      'bg-warning/10',
+      'text-warning'
+    );
+  });
+
+  it('other chips are neutral', async () => {
+    seed(
+      makeBatch(
+        'n',
+        [
+          item(0, 'failed'),
+          item(1, 'done', { bill_id: 'b1', bill_status: 'discarded' }),
+        ],
+        true
+      )
+    );
+    renderBell();
+    await open();
+    for (const chip of [
+      await screen.findByText('Failed'),
+      screen.getByText('Discarded'),
+    ]) {
+      expect(chip).toHaveClass('bg-secondary');
+      expect(chip).not.toHaveClass('bg-primary');
+    }
   });
 
   it('clicking Review marks the row Viewed', async () => {

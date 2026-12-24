@@ -2,6 +2,7 @@ import type { ReactElement, ReactNode } from 'react';
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ChevronRight } from 'lucide-react';
+import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
 import type { SpendingCategory, SpendingCurrency } from '@/types/dashboard';
 import { formatAmount } from '@/lib/format';
@@ -79,9 +80,9 @@ export function SpendingLegend({
       />
       <span className="min-w-0 flex-1 truncate">{row.name}</span>
       {row.look.muted && (
-        <span className="rounded bg-muted px-1.5 text-xs text-muted-foreground">
+        <Badge variant="secondary" size="sm">
           {t('archived')}
-        </span>
+        </Badge>
       )}
       {row.lines !== undefined && (
         <span className="hidden text-xs text-muted-foreground sm:inline">

@@ -2,6 +2,7 @@ import type { ReactElement } from 'react';
 import { useId } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { formatAmount } from '@/lib/format';
 import type { DuplicateSuggestionPair, PossibleDuplicate } from '@/types/bills';
@@ -37,9 +38,9 @@ export function DuplicatePairCard({
   return (
     <article className="flex flex-col gap-3 rounded-lg border bg-card p-4">
       <div className="flex items-center justify-between gap-2">
-        <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-medium">
+        <Badge variant="secondary" className="font-medium">
           {t(`duplicates.cleanup.matchLabel.${pair.match}`)}
-        </span>
+        </Badge>
         <Button
           type="button"
           size="sm"

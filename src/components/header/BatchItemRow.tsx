@@ -1,9 +1,9 @@
 import { Loader2 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import { Badge, type BadgeProps } from '@/components/ui/badge';
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import { billPath } from '@/lib/billPath';
-import { cn } from '@/lib/utils';
 import { batchItemChip, type BatchChip } from './batchItemChip';
 import type { BillBatchItem } from '@/types/bills';
 import type { ReactElement } from 'react';
@@ -19,9 +19,9 @@ interface BatchItemRowProps {
   onReview: () => void;
 }
 
-const CHIP_CLASS: Partial<Record<BatchChip, string>> = {
-  confirmed: 'bg-success text-success-foreground',
-  possibleDuplicate: 'bg-warning text-warning-foreground',
+const CHIP_VARIANT: Partial<Record<BatchChip, BadgeProps['variant']>> = {
+  confirmed: 'success',
+  possibleDuplicate: 'warning',
 };
 
 function RowLink({
@@ -90,15 +90,10 @@ export function BatchItemRow({
         </span>
       )}
       <span className="shrink-0">{t('batches.photo', { n })}</span>
-      <span
-        className={cn(
-          'inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-xs',
-          CHIP_CLASS[chip] ?? 'bg-muted'
-        )}
-      >
+      <Badge variant={CHIP_VARIANT[chip] ?? 'secondary'} className="shrink-0">
         {chip === 'processing' && <Loader2 className="h-3 w-3 animate-spin" />}
         {t(`batches.chips.${chip}`)}
-      </span>
+      </Badge>
       <span className="ml-auto flex min-w-0 items-center gap-2">
         {item.status === 'failed' && item.parse_error_message && (
           <span

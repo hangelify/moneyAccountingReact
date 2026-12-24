@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { HouseholdAmount } from '@/components/currency/HouseholdAmount';
 import type { SliceRows } from '../listSlice';
 import { BillSliceShare } from './SliceShare';
+import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
 import {
   Table,
@@ -117,9 +118,9 @@ export function ConfirmedBillsTable({
             <TableCell>
               {b.bill_date.slice(0, 10)}
               {b.status === 'duplicate' && (
-                <span className="ml-2 rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground">
+                <Badge variant="secondary" className="ml-2">
                   {t('duplicates.badge')}
-                </span>
+                </Badge>
               )}
             </TableCell>
             <TableCell className="font-mono">

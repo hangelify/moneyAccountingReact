@@ -1,6 +1,7 @@
 import type { ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AlertTriangle, Copy } from 'lucide-react';
+import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
 import { HouseholdAmount } from '@/components/currency/HouseholdAmount';
 import type { BillResponseDto, DraftBillDto } from '@/types/bills';
@@ -26,9 +27,6 @@ export interface BillCardProps {
   // Set on a sliced list: the card shows the slice's share.
   slice?: SliceRows | undefined;
 }
-
-const badgeClass =
-  'inline-flex items-center gap-1 rounded-full bg-destructive/10 px-2 py-0.5 text-xs text-destructive';
 
 export function BillCard({
   bill,
@@ -82,22 +80,22 @@ export function BillCard({
           <span>{t('cards.itemsCount', { count: itemsCount })}</span>
         )}
         {isDuplicate && (
-          <span className="inline-flex items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground">
+          <Badge variant="secondary">
             <Copy className="h-3 w-3" aria-hidden />
             {t('duplicates.badge')}
-          </span>
+          </Badge>
         )}
         {bill.amount_mismatch && (
-          <span className={badgeClass}>
+          <Badge variant="warning">
             <AlertTriangle className="h-3 w-3" aria-hidden />
             {t('cards.mismatch')}
-          </span>
+          </Badge>
         )}
         {bill.bill_date_inferred && (
-          <span className={badgeClass}>
+          <Badge variant="warning">
             <AlertTriangle className="h-3 w-3" aria-hidden />
             {t('cards.dateInferred')}
-          </span>
+          </Badge>
         )}
       </div>
     </button>

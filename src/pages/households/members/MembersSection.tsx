@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { householdErrorReason } from '@/auth/householdErrorReason';
 import { Button } from '@/components/ui/button';
 import { toast } from '@/components/ui/use-toast';
+import { Badge } from '@/components/ui/badge';
 import { useAuth } from '@/contexts/AuthContext';
 import { useHouseholdDetail } from '@/hooks/useHouseholdDetail';
 import {
@@ -94,9 +95,9 @@ function MemberRow({
         {me && ` ${t('members.you')}`}
       </span>
       <span className="flex items-center gap-2">
-        <span className="rounded bg-muted px-2 py-0.5 text-xs">
+        <Badge variant="secondary">
           {t(member.role === 'owner' ? 'card.owner' : 'card.member')}
-        </span>
+        </Badge>
         {children}
       </span>
     </li>

@@ -4,6 +4,7 @@ import type { TFunction } from 'i18next';
 import { Pencil, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { formatAmount, formatLongDate } from '@/lib/format';
+import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
 import type { SpendingLimit } from '@/types/categoryLimits';
 import { LimitForm } from './LimitForm';
@@ -67,9 +68,9 @@ export function LimitRow({
         <span id={nameId} className={isGroup ? 'font-semibold' : 'font-medium'}>
           {row.target.name}
           {archived && (
-            <span className="ml-2 rounded bg-muted px-2 py-0.5 text-xs">
+            <Badge variant="secondary" className="ml-2">
               {t('row.archived')}
-            </span>
+            </Badge>
           )}
         </span>
         {!editing && <LimitSummary row={row} currency={currency} />}
