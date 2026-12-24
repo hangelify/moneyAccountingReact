@@ -3,6 +3,12 @@ import { cn } from '@/lib/utils';
 
 export type InputProps = React.InputHTMLAttributes<HTMLInputElement>;
 
+// While a date input looks native, iOS Safari forces its own min-width and
+// `content-box` on it, over our CSS, and it runs into the next field (HAN-273).
+// It also centres the value.
+const DATE_RESET =
+  'min-w-0 appearance-none [&::-webkit-date-and-time-value]:text-left';
+
 const Input = React.forwardRef<HTMLInputElement, InputProps>(
   ({ className, type, ...props }, ref) => {
     return (
@@ -10,6 +16,7 @@ const Input = React.forwardRef<HTMLInputElement, InputProps>(
         type={type}
         className={cn(
           'flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm transition-colors file:border-0 file:bg-transparent file:text-sm file:font-medium file:text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50',
+          type === 'date' && DATE_RESET,
           className
         )}
         ref={ref}

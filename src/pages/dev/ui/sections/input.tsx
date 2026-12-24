@@ -11,6 +11,10 @@ export function Section(): ReactElement {
       <Input aria-label="Default" defaultValue="Text" />
       <Input aria-label="Placeholder" placeholder="Placeholder" />
       <Input aria-label="Disabled" defaultValue="Disabled" disabled />
+      <div className="flex max-w-xs gap-2">
+        <Input type="date" aria-label="Date" defaultValue="2026-09-30" />
+        <Input aria-label="Next to a date" defaultValue="Text" />
+      </div>
     </div>
   );
 }

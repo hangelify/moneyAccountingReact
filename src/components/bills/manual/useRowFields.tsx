@@ -58,8 +58,6 @@ function useInputFields(
         render={({ field }) => (
           <Input
             type="date"
-            // iOS centres the value and keeps a wide native box.
-            className="min-w-0 [&::-webkit-date-and-time-value]:text-left"
             {...base('bill_date')}
             {...field}
             onKeyDown={ignorePlainEnter}
