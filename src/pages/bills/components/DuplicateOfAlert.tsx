@@ -2,32 +2,43 @@ import type { ReactElement } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { Copy } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import type { PossibleDuplicate } from '@/types/bills';
 import { addedBy, shortBillDate } from '../describeDuplicate';
 import { useWithActiveHid } from '../useWithActiveHid';
 
-export interface DuplicateOfBadgeProps {
+export interface DuplicateOfAlertProps {
   original: PossibleDuplicate;
   onUnmark: () => void;
   busy?: boolean;
 }
 
 // Shown on a duplicate: links to its original, which is the counted bill.
-export function DuplicateOfBadge({
+export function DuplicateOfAlert({
   original,
   onUnmark,
   busy = false,
-}: DuplicateOfBadgeProps): ReactElement {
+}: DuplicateOfAlertProps): ReactElement {
   const { t, i18n } = useTranslation('bills');
   const location = useLocation();
   const withActiveHid = useWithActiveHid();
   return (
-    <div
+    <Alert
       role="status"
-      className="flex flex-wrap items-center gap-2 rounded-md border bg-muted p-3 text-sm"
+      icon={<Copy />}
+      actions={
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          disabled={busy}
+          onClick={onUnmark}
+        >
+          {t('duplicates.unmark')}
+        </Button>
+      }
     >
-      <Copy className="h-4 w-4" aria-hidden />
       <Link
         to={{
           pathname: `../${original.id}`,
@@ -41,16 +52,6 @@ export function DuplicateOfBadge({
           date: shortBillDate(original.bill_date, i18n.language),
         })}
       </Link>
-      <Button
-        type="button"
-        size="sm"
-        variant="outline"
-        className="ml-auto"
-        disabled={busy}
-        onClick={onUnmark}
-      >
-        {t('duplicates.unmark')}
-      </Button>
-    </div>
+    </Alert>
   );
 }

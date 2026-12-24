@@ -2,6 +2,7 @@ import type { ReactElement } from 'react';
 import { useEffect, useId, useRef } from 'react';
 import { Copy } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { Alert, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import type { PossibleDuplicate } from '@/types/bills';
 import {
@@ -19,9 +20,6 @@ export interface DuplicateBannerProps {
   onUndo?: () => void;
   busy?: boolean;
 }
-
-const BOX =
-  'flex flex-col gap-2 rounded-md border border-warning/40 bg-warning/10 p-3 text-sm text-warning';
 
 // Warns that a bill may already be added. Callers decide what Mark and
 // Keep both do: a pending link on drafts, an API call on confirmed bills.
@@ -44,9 +42,8 @@ export function DuplicateBanner({
 
   if (pendingOriginal) {
     return (
-      <div role="status" className={BOX}>
+      <Alert variant="warning" role="status" icon={<Copy />}>
         <div className="flex flex-wrap items-center gap-2">
-          <Copy className="h-4 w-4" aria-hidden />
           <span>
             {t('duplicates.pending', {
               name: addedBy(t, pendingOriginal),
@@ -67,7 +64,7 @@ export function DuplicateBanner({
             </Button>
           )}
         </div>
-      </div>
+      </Alert>
     );
   }
 
@@ -75,12 +72,9 @@ export function DuplicateBanner({
 
   const several = candidates.length > 1;
   return (
-    <div role="status" className={BOX}>
+    <Alert variant="warning" role="status" icon={<Copy />}>
       {several && (
-        <p className="flex items-center gap-2 font-medium">
-          <Copy className="h-4 w-4" aria-hidden />
-          {t('duplicates.several')}
-        </p>
+        <AlertTitle className="mb-2">{t('duplicates.several')}</AlertTitle>
       )}
       <ul className="flex flex-col gap-2">
         {candidates.map((d) => (
@@ -90,8 +84,7 @@ export function DuplicateBanner({
             key={d.id}
             className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between"
           >
-            <span id={`${ids}-${d.id}`} className="flex items-center gap-2">
-              {!several && <Copy className="h-4 w-4 shrink-0" aria-hidden />}
+            <span id={`${ids}-${d.id}`}>
               {describeDuplicate(t, d, i18n.language)}
             </span>
             <span className="flex shrink-0 gap-2">
@@ -118,6 +111,6 @@ export function DuplicateBanner({
           </li>
         ))}
       </ul>
-    </div>
+    </Alert>
   );
 }

@@ -746,10 +746,11 @@ describe('BillDetailDrawer failed bill', () => {
     mock.onGet(DETAIL).reply(200, failedBill);
     renderAt('/bills/drafts/d1');
     expect(await screen.findByLabelText('Market name')).toBeInTheDocument();
-    expect(screen.getByText('No receipt found in the photo')).toHaveAttribute(
-      'role',
-      'status'
-    );
+    expect(
+      screen
+        .getByText('No receipt found in the photo')
+        .closest('[role="status"]')
+    ).toHaveClass('bg-muted', 'border');
     expect(await screen.findByAltText('Receipt photo')).toHaveAttribute(
       'src',
       'blob:receipt'

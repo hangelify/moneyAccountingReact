@@ -1,5 +1,6 @@
 import type { ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Alert } from '@/components/ui/alert';
 import type { BillDetailResponseDto } from '@/types/bills';
 
 export interface FailedBillNoticeProps {
@@ -13,11 +14,8 @@ export function FailedBillNotice({
   const { t } = useTranslation('bills');
 
   return (
-    <p
-      role="status"
-      className="rounded-md bg-muted px-3 py-2 text-sm text-muted-foreground"
-    >
+    <Alert role="status">
       {bill.parse_error_message ?? t('failed.detailBanner')}
-    </p>
+    </Alert>
   );
 }

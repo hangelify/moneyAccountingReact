@@ -97,6 +97,19 @@ describe('DuplicateBanner', () => {
 });
 
 describe('DuplicateBanner accessibility', () => {
+  it('shows one icon for several candidates', () => {
+    render(
+      <DuplicateBanner
+        candidates={[cand('b0'), cand('b1', 'Ion')]}
+        onMark={vi.fn()}
+        onKeepBoth={vi.fn()}
+      />
+    );
+    const banner = screen.getByRole('status');
+    expect(banner).toHaveClass('bg-warning/10');
+    expect(banner.querySelectorAll('svg')).toHaveLength(1);
+  });
+
   it('describes each row button by its candidate', () => {
     render(
       <DuplicateBanner

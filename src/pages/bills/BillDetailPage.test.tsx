@@ -1029,10 +1029,11 @@ describe('BillDetailPage delete', () => {
       mock.onGet(DETAIL).reply(200, failedBill);
       renderAt('/bills/drafts/d1');
       expect(await screen.findByLabelText('Market name')).toBeInTheDocument();
-      expect(screen.getByText('No receipt found in the photo')).toHaveAttribute(
-        'role',
-        'status'
-      );
+      expect(
+        screen
+          .getByText('No receipt found in the photo')
+          .closest('[role="status"]')
+      ).toHaveClass('bg-muted', 'border');
       // One photo, not a second one by the error text.
       const img = await screen.findByAltText('Receipt photo');
       expect(img).toHaveAttribute('src', 'blob:receipt');
@@ -1044,11 +1045,10 @@ describe('BillDetailPage delete', () => {
         .onGet(DETAIL)
         .reply(200, { ...failedBill, parse_error_message: null });
       renderAt('/bills/drafts/d1');
-      expect(
-        await screen.findByText(
-          "This receipt couldn't be read. Enter it manually."
-        )
-      ).toHaveAttribute('role', 'status');
+      const text = await screen.findByText(
+        "This receipt couldn't be read. Enter it manually."
+      );
+      expect(text.closest('[role="status"]')).toHaveClass('bg-muted', 'border');
     });
 
     it('Confirm asks for a total and a line until both are there', async () => {
