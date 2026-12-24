@@ -53,10 +53,16 @@ describe('HouseholdsPage', () => {
   it('lists budgets with currency, role, bill count and active badge', () => {
     renderPage();
     const personal = screen.getByRole('article', { name: /Personal/ });
-    expect(within(personal).getByText('Owner')).toBeInTheDocument();
+    expect(within(personal).getByText('Owner')).toHaveClass(
+      'rounded-full',
+      'bg-secondary'
+    );
     expect(within(personal).getByText('EUR')).toBeInTheDocument();
     expect(within(personal).getByText('12 bills')).toBeInTheDocument();
-    expect(within(personal).getByText('Active')).toBeInTheDocument();
+    expect(within(personal).getByText('Active')).toHaveClass(
+      'rounded-full',
+      'bg-primary'
+    );
     const family = screen.getByRole('article', { name: /Family Budget/ });
     expect(within(family).getByText('Member')).toBeInTheDocument();
     expect(within(family).getByText('MDL')).toBeInTheDocument();

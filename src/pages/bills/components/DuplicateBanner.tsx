@@ -72,7 +72,13 @@ export function DuplicateBanner({
 
   const several = candidates.length > 1;
   return (
-    <Alert variant="warning" role="status" icon={<Copy />}>
+    <Alert
+      variant="warning"
+      role="status"
+      icon={<Copy />}
+      // One row: the icon lines up with its text, centred by the buttons.
+      className={several ? undefined : 'sm:items-center'}
+    >
       {several && (
         <AlertTitle className="mb-2">{t('duplicates.several')}</AlertTitle>
       )}

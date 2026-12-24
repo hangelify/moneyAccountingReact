@@ -150,6 +150,10 @@ describe('InvitesSection', () => {
       screen.getByRole('list', { name: 'Invites' })
     ).getAllByRole('listitem');
     expect(rows[0]).toHaveTextContent('Pending');
+    expect(screen.getByText('Pending')).toHaveClass(
+      'rounded-full',
+      'bg-secondary'
+    );
     expect(rows[1]).toHaveTextContent('Accepted');
     expect(rows[2]).toHaveTextContent('Revoked');
     expect(rows[3]).toHaveTextContent('Expired');

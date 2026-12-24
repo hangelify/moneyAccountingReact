@@ -41,7 +41,10 @@ describe('DuplicateOfAlert', () => {
   it('links to the original and unmarks', async () => {
     const onUnmark = vi.fn();
     renderAlert(onUnmark);
-    expect(screen.getByRole('status')).toHaveClass('bg-muted');
+    expect(screen.getByRole('status')).toHaveClass(
+      'bg-muted',
+      'sm:items-center'
+    );
     const link = screen.getByRole('link', {
       name: "Duplicate of Ana's bill on Oct 3",
     });

@@ -27,6 +27,7 @@ export function DuplicateOfAlert({
     <Alert
       role="status"
       icon={<Copy />}
+      className="sm:items-center"
       actions={
         <Button
           type="button"

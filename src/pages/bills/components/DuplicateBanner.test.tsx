@@ -97,6 +97,17 @@ describe('DuplicateBanner', () => {
 });
 
 describe('DuplicateBanner accessibility', () => {
+  it('centres the icon on the row of a single candidate', () => {
+    render(
+      <DuplicateBanner
+        candidates={[cand('b0')]}
+        onMark={vi.fn()}
+        onKeepBoth={vi.fn()}
+      />
+    );
+    expect(screen.getByRole('status')).toHaveClass('sm:items-center');
+  });
+
   it('shows one icon for several candidates', () => {
     render(
       <DuplicateBanner
@@ -108,6 +119,7 @@ describe('DuplicateBanner accessibility', () => {
     const banner = screen.getByRole('status');
     expect(banner).toHaveClass('bg-warning/10');
     expect(banner.querySelectorAll('svg')).toHaveLength(1);
+    expect(banner).not.toHaveClass('sm:items-center');
   });
 
   it('describes each row button by its candidate', () => {
