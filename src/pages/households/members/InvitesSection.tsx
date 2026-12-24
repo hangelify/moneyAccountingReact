@@ -3,6 +3,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '@/auth/apiError';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Form } from '@/components/ui/form';
 import { toast } from '@/components/ui/use-toast';
@@ -156,9 +157,7 @@ function InviteList({
           >
             <span className="min-w-0 truncate">{invite.invitee_email}</span>
             <span className="flex items-center gap-2 text-xs">
-              <span className="rounded bg-muted px-2 py-0.5">
-                {t(`invites.status.${status}`)}
-              </span>
+              <Badge variant="secondary">{t(`invites.status.${status}`)}</Badge>
               {status === 'pending' && (
                 <>
                   <span className="text-muted-foreground">

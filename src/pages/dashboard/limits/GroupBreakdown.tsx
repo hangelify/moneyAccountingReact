@@ -1,6 +1,7 @@
 import type { ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
+import { Badge } from '@/components/ui/badge';
 import { formatAmount } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import type { LimitReportGroupCategory } from '@/types/limitReport';
@@ -49,9 +50,9 @@ export function GroupBreakdown({
               {manual[i] ? t('breakdown.manual', { name }) : name}
             </Link>
             {line.category_archived && (
-              <span className="shrink-0 rounded bg-muted px-1.5 py-0.5 text-xs text-muted-foreground">
+              <Badge variant="secondary" size="sm" className="shrink-0">
                 {t('row.archived')}
-              </span>
+              </Badge>
             )}
           </span>
           <span className="shrink-0">

@@ -34,6 +34,8 @@ describe('DevUiPage', () => {
         'confirm-dialog',
         'table',
         'segmented-tabs',
+        'badge',
+        'alert',
       ])
     );
   });

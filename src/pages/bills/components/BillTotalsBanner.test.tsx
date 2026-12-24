@@ -28,6 +28,19 @@ describe('BillTotalsBanner', () => {
     expect(screen.getByText(/\+2/)).toBeInTheDocument();
   });
 
+  it('has no live role', () => {
+    render(
+      <BillTotalsBanner
+        items={[{ final_price: 5 }]}
+        totalAmount={10}
+        currency="EUR"
+      />
+    );
+    expect(screen.getByText(/-5/)).toBeInTheDocument();
+    expect(screen.queryByRole('status')).toBeNull();
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
   it('renders nothing while the total is empty', () => {
     const { container } = render(
       <BillTotalsBanner

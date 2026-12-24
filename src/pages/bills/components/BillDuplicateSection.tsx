@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import type { BillDetailResponseDto } from '@/types/bills';
 import type { BillDetailActions } from '../useBillDetailActions';
 import { DuplicateBanner } from './DuplicateBanner';
-import { DuplicateOfBadge } from './DuplicateOfBadge';
+import { DuplicateOfAlert } from './DuplicateOfAlert';
 
 export interface BillDuplicateSectionProps {
   bill: BillDetailResponseDto;
@@ -20,7 +20,7 @@ export interface BillDuplicateSectionProps {
 }
 
 // Duplicate state of a bill, above its details on both the page and the
-// drawer: a badge on a duplicate, look-alike warnings otherwise, and the
+// drawer: a notice on a duplicate, look-alike warnings otherwise, and the
 // receipt ids the match is based on.
 export function BillDuplicateSection({
   bill,
@@ -32,7 +32,7 @@ export function BillDuplicateSection({
   if (bill.status === 'duplicate' && bill.duplicate_of) {
     return (
       <div className="flex flex-col gap-3">
-        <DuplicateOfBadge
+        <DuplicateOfAlert
           original={bill.duplicate_of}
           onUnmark={actions.unmarkDuplicate}
           busy={actions.isDuplicateBusy}

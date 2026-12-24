@@ -111,6 +111,28 @@ describe('BillCard', () => {
     expect(screen.getByText(/date is a guess/i)).toBeInTheDocument();
   });
 
+  it('shows both warnings in amber on one draft', () => {
+    render(
+      <BillCard
+        bill={{
+          ...bill,
+          amount_mismatch: true,
+          bill_date_inferred: true,
+          items: [],
+        }}
+        onClick={vi.fn()}
+      />
+    );
+    expect(screen.getByText(/don't add up/i)).toHaveClass(
+      'bg-warning/10',
+      'text-warning'
+    );
+    expect(screen.getByText(/date is a guess/i)).toHaveClass(
+      'bg-warning/10',
+      'text-warning'
+    );
+  });
+
   it('is a button that reports its bill id on click', async () => {
     const onClick = vi.fn();
     render(<BillCard bill={bill} onClick={onClick} />);

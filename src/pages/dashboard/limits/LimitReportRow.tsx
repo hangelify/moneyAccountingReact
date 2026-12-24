@@ -1,6 +1,7 @@
 import type { ReactElement, ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
+import { Badge } from '@/components/ui/badge';
 import { formatAmount, formatSignedAmount } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import type { LimitReportFigures } from '@/types/limitReport';
@@ -69,9 +70,9 @@ function RowHeader({
         )}
         {addon}
         {archived && (
-          <span className="shrink-0 rounded bg-muted px-1.5 py-0.5 text-xs text-muted-foreground">
+          <Badge variant="secondary" size="sm" className="shrink-0">
             {t('row.archived')}
-          </span>
+          </Badge>
         )}
       </span>
       {percentText && <span className="shrink-0 text-sm">{percentText}</span>}

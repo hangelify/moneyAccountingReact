@@ -1,6 +1,7 @@
 import type { ReactElement } from 'react';
 import { AlertTriangle } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { Alert, AlertTitle } from '@/components/ui/alert';
 import type { BillDetailResponseDto } from '@/types/bills';
 
 interface BillTotalsBannerProps {
@@ -32,30 +33,29 @@ export function BillTotalsBanner({
   if (Math.abs(diff) <= TOLERANCE) return null;
 
   return (
-    <div className="flex flex-col gap-1 rounded-md border border-warning/40 bg-warning/10 p-3 text-sm text-warning sm:flex-row sm:items-center sm:gap-3">
-      <span className="flex items-center gap-2 font-medium">
-        <AlertTriangle className="h-4 w-4" aria-hidden />
-        {t('review.items.totalsMismatch.heading')}
-      </span>
-      <span>
-        {t('review.items.totalsMismatch.itemsSum', {
-          value: formatNumber(sum),
-          currency,
-        })}
-      </span>
-      <span>
-        {t('review.items.totalsMismatch.headerTotal', {
-          value: formatNumber(totalAmount),
-          currency,
-        })}
-      </span>
-      <span>
-        {t('review.items.totalsMismatch.difference', {
-          value: formatSigned(diff),
-          currency,
-        })}
-      </span>
-    </div>
+    <Alert variant="warning" icon={<AlertTriangle />}>
+      <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:gap-3">
+        <AlertTitle>{t('review.items.totalsMismatch.heading')}</AlertTitle>
+        <span>
+          {t('review.items.totalsMismatch.itemsSum', {
+            value: formatNumber(sum),
+            currency,
+          })}
+        </span>
+        <span>
+          {t('review.items.totalsMismatch.headerTotal', {
+            value: formatNumber(totalAmount),
+            currency,
+          })}
+        </span>
+        <span>
+          {t('review.items.totalsMismatch.difference', {
+            value: formatSigned(diff),
+            currency,
+          })}
+        </span>
+      </div>
+    </Alert>
   );
 }
 

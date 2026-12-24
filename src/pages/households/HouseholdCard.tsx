@@ -1,6 +1,7 @@
 import { useId, useState, type ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { useHouseholds } from '@/contexts/HouseholdContext';
 import type { Household } from '@/types/households';
@@ -39,15 +40,11 @@ export function HouseholdCard({
             </p>
           )}
         </div>
-        <div className="flex items-center gap-2 text-xs">
-          <span className="rounded bg-muted px-2 py-0.5">
+        <div className="flex items-center gap-2">
+          <Badge variant="secondary">
             {t(household.role === 'owner' ? 'card.owner' : 'card.member')}
-          </span>
-          {active && (
-            <span className="rounded bg-primary px-2 py-0.5 text-primary-foreground">
-              {t('card.active')}
-            </span>
-          )}
+          </Badge>
+          {active && <Badge>{t('card.active')}</Badge>}
         </div>
       </div>
       <p className="flex gap-3 text-sm text-muted-foreground">

@@ -30,6 +30,7 @@ import { SpendingLegend } from '@/components/charts/SpendingLegend';
 import { SpendingSunburst } from '@/components/charts/SpendingSunburst';
 import { ChartBreadcrumb } from '@/components/charts/ChartBreadcrumb';
 import { UnconvertedNote } from './UnconvertedNote';
+import { RefetchErrorAlert } from './RefetchErrorAlert';
 
 export function SpendingBreakdownCard(): ReactElement {
   const { t, i18n } = useTranslation('dashboard');
@@ -155,12 +156,11 @@ export function SpendingBreakdownCard(): ReactElement {
     body = (
       <div className="relative flex flex-col gap-4">
         {query.isError && (
-          <div className="flex items-center justify-between gap-3 rounded-md border border-destructive/40 bg-destructive/5 px-3 py-2 text-sm">
-            <span>{t('error')}</span>
-            <Button type="button" size="sm" variant="outline" onClick={retry}>
-              {t('retry')}
-            </Button>
-          </div>
+          <RefetchErrorAlert
+            text={t('error')}
+            retryLabel={t('retry')}
+            onRetry={retry}
+          />
         )}
         <CurrencyTabs
           tabs={tabs.map((x) => ({
