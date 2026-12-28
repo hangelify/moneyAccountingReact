@@ -1,10 +1,11 @@
 import type { ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Check, ChevronsUpDown, Plus } from 'lucide-react';
+import { Check, Plus } from 'lucide-react';
 import { useMarkets } from '@/hooks/useMarkets';
 import { focusSearchAtEnd } from '@/lib/comboboxKeys';
 import { useCombobox } from '@/hooks/useCombobox';
 import { cn } from '@/lib/utils';
+import { ComboboxTrigger } from '@/components/common/ComboboxTrigger';
 import { MAX_MANUAL_TEXT } from '@/const/bills';
 import {
   Command,
@@ -30,6 +31,8 @@ interface MarketComboboxProps {
   onChange: (next: MarketChoice | null) => void;
   id?: string;
   'aria-label'?: string | undefined;
+  'aria-invalid'?: boolean | undefined;
+  'aria-describedby'?: string | undefined;
   disabled?: boolean;
 }
 
@@ -98,9 +101,8 @@ function MarketOptions({
 export function MarketCombobox({
   value,
   onChange,
-  id,
-  'aria-label': ariaLabel,
   disabled,
+  ...labelling
 }: MarketComboboxProps): ReactElement {
   const { t } = useTranslation('bills');
   const { isPending } = useMarkets();
@@ -125,22 +127,17 @@ export function MarketCombobox({
   return (
     <Popover open={open} onOpenChange={onOpenChange}>
       <PopoverTrigger asChild>
-        <button
+        <ComboboxTrigger
           ref={setTrigger}
-          type="button"
-          id={id}
-          role="combobox"
-          aria-label={ariaLabel}
+          {...labelling}
           aria-expanded={open}
           onKeyDown={openFromKey}
           disabled={disabled === true || isPending}
-          className="flex h-9 w-full items-center justify-between gap-2 rounded-md border border-input bg-transparent px-2 py-1 text-left text-sm disabled:cursor-not-allowed disabled:opacity-60"
         >
           <span className="truncate">
             {value?.name ?? t('manual.market.placeholder')}
           </span>
-          <ChevronsUpDown aria-hidden className="h-4 w-4 shrink-0 opacity-50" />
-        </button>
+        </ComboboxTrigger>
       </PopoverTrigger>
       <PopoverContent
         inline

@@ -18,4 +18,17 @@ describe('Input', () => {
     render(<Input type="text" aria-label="Note" />);
     expect(screen.getByLabelText('Note')).not.toHaveClass('appearance-none');
   });
+
+  // The class only applies while aria-invalid is "true", so aria-invalid={false}
+  // (what FormControl sets on a valid field) keeps the usual border.
+  it('has a destructive border while invalid, also with its own className', () => {
+    render(<Input aria-label="Name" aria-invalid className="w-40" />);
+    const input = screen.getByLabelText('Name');
+    expect(input).toHaveAttribute('aria-invalid', 'true');
+    expect(input).toHaveClass(
+      'border-input',
+      'aria-[invalid=true]:border-destructive',
+      'w-40'
+    );
+  });
 });

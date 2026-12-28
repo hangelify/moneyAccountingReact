@@ -89,6 +89,7 @@ describe('DecimalInput', () => {
     );
     expect(field()).toHaveAttribute('aria-invalid', 'true');
     expect(field()).toHaveAccessibleDescription('Enter an amount');
+    expect(field()).toHaveClass('aria-[invalid=true]:border-destructive');
   });
 
   it('shows no message while the field has a value', () => {

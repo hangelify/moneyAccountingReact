@@ -114,6 +114,27 @@ describe('ManualExpensesForm saving', () => {
     expect(draft?.pending).toBeUndefined();
   });
 
+  it.each([
+    ['category_id', 'category'],
+    ['market_id', 'market'],
+    ['currency', 'currency'],
+  ])('a 400 on %s marks the %s field and links its error', async (name, id) => {
+    seed();
+    mock.onPost(BATCH_URL).reply(400, {
+      message: 'Some rows are invalid',
+      errors: [{ index: 1, field: name, message: 'Not accepted' }],
+    });
+    renderForm();
+    await ready();
+    expect(field(1, 'category')).not.toHaveAttribute('aria-invalid');
+    await save();
+
+    await screen.findByText('Not accepted');
+    expect(field(1, id)).toHaveAttribute('aria-invalid', 'true');
+    expect(field(1, id)).toHaveAccessibleDescription('Not accepted');
+    expect(field(0, 'category')).not.toHaveAttribute('aria-invalid');
+  });
+
   it('a network error locks the rows and Retry resends the stored body with the same key', async () => {
     seed();
     mock.onPost(BATCH_URL).networkErrorOnce();

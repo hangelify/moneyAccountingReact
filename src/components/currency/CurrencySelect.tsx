@@ -17,6 +17,8 @@ export interface CurrencySelectProps {
   emptyLabel?: string;
   id?: string;
   'aria-label'?: string | undefined;
+  'aria-invalid'?: boolean | undefined;
+  'aria-describedby'?: string | undefined;
 }
 
 export function CurrencySelect({
@@ -27,6 +29,8 @@ export function CurrencySelect({
   emptyLabel,
   id,
   'aria-label': ariaLabel,
+  'aria-invalid': ariaInvalid,
+  'aria-describedby': ariaDescribedBy,
 }: CurrencySelectProps): ReactElement {
   const { t } = useTranslation('bills');
 
@@ -42,6 +46,8 @@ export function CurrencySelect({
     <Select
       id={id}
       aria-label={ariaLabel}
+      aria-invalid={ariaInvalid}
+      aria-describedby={ariaDescribedBy}
       value={value ?? ''}
       disabled={disabled}
       onChange={(e) => handleChange(e.target.value)}

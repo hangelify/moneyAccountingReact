@@ -13,7 +13,6 @@ import { ManualAmountInput } from './ManualAmountInput';
 import { ManualNoteInput } from './ManualNoteInput';
 import { ManualTargetPicker } from './ManualTargetPicker';
 import {
-  aria,
   baseProps,
   ignorePlainEnter,
   useFieldShell,
@@ -45,10 +44,8 @@ function useInputFields(
   shell: Shell
 ): Pick<RowFields, 'date' | 'amount' | 'note'> {
   const { control } = useFormContext<ManualForm>();
-  const base = (field: ManualField): BaseProps & Record<string, unknown> => ({
-    ...baseProps(index, actions, shell, field),
-    ...aria(shell, index, field),
-  });
+  const base = (field: ManualField): BaseProps =>
+    baseProps(index, actions, shell, field);
   return {
     date: shell.shell(
       'bill_date',

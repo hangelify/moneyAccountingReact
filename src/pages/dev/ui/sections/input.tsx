@@ -10,6 +10,7 @@ export function Section(): ReactElement {
     <div className="grid gap-2">
       <Input aria-label="Default" defaultValue="Text" />
       <Input aria-label="Placeholder" placeholder="Placeholder" />
+      <Input aria-label="Invalid" defaultValue="Invalid" aria-invalid />
       <Input aria-label="Disabled" defaultValue="Disabled" disabled />
       <div className="flex max-w-xs gap-2">
         <Input type="date" aria-label="Date" defaultValue="2026-09-30" />
