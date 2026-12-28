@@ -4,6 +4,8 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Navigate, useLocation, type Location } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import { Card } from '@/components/ui/card';
+import { PageContainer } from '@/components/ui/page';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import {
@@ -103,83 +105,75 @@ export function Login(): React.ReactElement {
   if (user) return <Navigate to={from} replace />;
 
   return (
-    <div className="container mx-auto px-4 py-8 md:py-16">
-      <div className="mx-auto max-w-md">
-        <div className="space-y-6">
-          <div className="space-y-2 text-center">
-            <h1 className="text-2xl font-bold sm:text-3xl">
-              {t('login.title')}
-            </h1>
-            <p className="text-muted-foreground">{t('login.description')}</p>
-          </div>
-          <Form
-            form={form}
-            onSubmit={form.handleSubmit(onSubmit)}
-            className="space-y-4 rounded-lg border bg-card p-4 sm:p-6"
-          >
-            <FormField
-              control={form.control}
-              name="email"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>{t('login.fields.email')}</FormLabel>
-                  <FormControl>
-                    <Input
-                      type="email"
-                      placeholder={t('login.fields.emailPlaceholder')}
-                      disabled={isLoading}
-                      {...field}
-                    />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-            <FormField
-              control={form.control}
-              name="password"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>{t('login.fields.password')}</FormLabel>
-                  <FormControl>
-                    <Input
-                      type="password"
-                      placeholder={t('login.fields.passwordPlaceholder')}
-                      disabled={isLoading}
-                      {...field}
-                    />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-            {formError && (
-              <p role="alert" className="text-sm font-medium text-destructive">
-                {formError}
-              </p>
-            )}
-            {secondsLeft > 0 && (
-              <p role="alert" className="text-sm font-medium text-destructive">
-                {t('errors.accountLocked', { seconds: secondsLeft })}
-              </p>
-            )}
-            <Button
-              type="submit"
-              className="w-full"
-              disabled={isLoading || secondsLeft > 0}
-            >
-              {isLoading ? (
-                <>
-                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                  {t('login.submitting')}
-                </>
-              ) : (
-                t('login.submit')
-              )}
-            </Button>
-          </Form>
-        </div>
+    <PageContainer width="md" gap={6} className="py-8 md:py-16">
+      <div className="space-y-2 text-center">
+        <h1 className="text-2xl font-bold sm:text-3xl">{t('login.title')}</h1>
+        <p className="text-muted-foreground">{t('login.description')}</p>
       </div>
-    </div>
+      <Card asChild padding="lg" className="space-y-4">
+        <Form form={form} onSubmit={form.handleSubmit(onSubmit)}>
+          <FormField
+            control={form.control}
+            name="email"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>{t('login.fields.email')}</FormLabel>
+                <FormControl>
+                  <Input
+                    type="email"
+                    placeholder={t('login.fields.emailPlaceholder')}
+                    disabled={isLoading}
+                    {...field}
+                  />
+                </FormControl>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+          <FormField
+            control={form.control}
+            name="password"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>{t('login.fields.password')}</FormLabel>
+                <FormControl>
+                  <Input
+                    type="password"
+                    placeholder={t('login.fields.passwordPlaceholder')}
+                    disabled={isLoading}
+                    {...field}
+                  />
+                </FormControl>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+          {formError && (
+            <p role="alert" className="text-sm font-medium text-destructive">
+              {formError}
+            </p>
+          )}
+          {secondsLeft > 0 && (
+            <p role="alert" className="text-sm font-medium text-destructive">
+              {t('errors.accountLocked', { seconds: secondsLeft })}
+            </p>
+          )}
+          <Button
+            type="submit"
+            className="w-full"
+            disabled={isLoading || secondsLeft > 0}
+          >
+            {isLoading ? (
+              <>
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                {t('login.submitting')}
+              </>
+            ) : (
+              t('login.submit')
+            )}
+          </Button>
+        </Form>
+      </Card>
+    </PageContainer>
   );
 }
