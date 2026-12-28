@@ -166,8 +166,13 @@ describe('App /dev/ui', () => {
       </ThemeProvider>
     );
 
+    // The lazy page imports every showcase section: over 1 s on a busy machine.
     expect(
-      await screen.findByRole('heading', { name: 'UI showcase' })
+      await screen.findByRole(
+        'heading',
+        { name: 'UI showcase' },
+        { timeout: 4000 }
+      )
     ).toBeInTheDocument();
   });
 });
