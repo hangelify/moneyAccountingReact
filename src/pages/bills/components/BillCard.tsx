@@ -2,6 +2,7 @@ import type { ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AlertTriangle, Copy } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
+import { Card } from '@/components/ui/card';
 import { cn } from '@/lib/utils';
 import { HouseholdAmount } from '@/components/currency/HouseholdAmount';
 import type { BillResponseDto, DraftBillDto } from '@/types/bills';
@@ -49,56 +50,60 @@ export function BillCard({
     else if (selectable) selection.toggle(bill.id);
   };
   return (
-    <button
-      type="button"
-      aria-label={label}
-      {...(selection &&
-        (selectable
-          ? { role: 'checkbox', 'aria-checked': checked }
-          : { 'aria-disabled': true }))}
-      data-bill-id={bill.id}
-      onClick={handleClick}
+    <Card
+      asChild
       className={cn(
-        'flex w-full flex-col gap-3 rounded-lg border bg-card p-4 text-left shadow-sm outline-none transition-colors hover:bg-accent/40 focus-visible:ring-2 focus-visible:ring-ring',
+        'flex w-full flex-col gap-3 text-left shadow-sm outline-none transition-colors hover:bg-accent/40 focus-visible:ring-2 focus-visible:ring-ring',
         isDuplicate && 'opacity-60',
         checked && 'ring-2 ring-primary',
         selection && !selectable && 'cursor-default hover:bg-card'
       )}
     >
-      <div className="flex items-start justify-between gap-2">
-        {selectable && <SelectMark checked={checked} />}
-        <span className="min-w-0 flex-1 truncate font-medium">
-          {bill.market?.name ?? bill.market_name_raw ?? t('cards.noMarket')}
-        </span>
-        <span className="shrink-0 text-sm text-muted-foreground">
-          {bill.bill_date.slice(0, 10)}
-        </span>
-      </div>
-      <BillCardAmounts bill={bill} slice={slice} />
-      <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
-        {itemsCount != null && (
-          <span>{t('cards.itemsCount', { count: itemsCount })}</span>
-        )}
-        {isDuplicate && (
-          <Badge variant="secondary">
-            <Copy className="h-3 w-3" aria-hidden />
-            {t('duplicates.badge')}
-          </Badge>
-        )}
-        {bill.amount_mismatch && (
-          <Badge variant="warning">
-            <AlertTriangle className="h-3 w-3" aria-hidden />
-            {t('cards.mismatch')}
-          </Badge>
-        )}
-        {bill.bill_date_inferred && (
-          <Badge variant="warning">
-            <AlertTriangle className="h-3 w-3" aria-hidden />
-            {t('cards.dateInferred')}
-          </Badge>
-        )}
-      </div>
-    </button>
+      <button
+        type="button"
+        aria-label={label}
+        {...(selection &&
+          (selectable
+            ? { role: 'checkbox', 'aria-checked': checked }
+            : { 'aria-disabled': true }))}
+        data-bill-id={bill.id}
+        onClick={handleClick}
+      >
+        <div className="flex items-start justify-between gap-2">
+          {selectable && <SelectMark checked={checked} />}
+          <span className="min-w-0 flex-1 truncate font-medium">
+            {bill.market?.name ?? bill.market_name_raw ?? t('cards.noMarket')}
+          </span>
+          <span className="shrink-0 text-sm text-muted-foreground">
+            {bill.bill_date.slice(0, 10)}
+          </span>
+        </div>
+        <BillCardAmounts bill={bill} slice={slice} />
+        <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+          {itemsCount != null && (
+            <span>{t('cards.itemsCount', { count: itemsCount })}</span>
+          )}
+          {isDuplicate && (
+            <Badge variant="secondary">
+              <Copy className="h-3 w-3" aria-hidden />
+              {t('duplicates.badge')}
+            </Badge>
+          )}
+          {bill.amount_mismatch && (
+            <Badge variant="warning">
+              <AlertTriangle className="h-3 w-3" aria-hidden />
+              {t('cards.mismatch')}
+            </Badge>
+          )}
+          {bill.bill_date_inferred && (
+            <Badge variant="warning">
+              <AlertTriangle className="h-3 w-3" aria-hidden />
+              {t('cards.dateInferred')}
+            </Badge>
+          )}
+        </div>
+      </button>
+    </Card>
   );
 }
 

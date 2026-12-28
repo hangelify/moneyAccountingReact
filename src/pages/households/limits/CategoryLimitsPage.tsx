@@ -20,6 +20,7 @@ import {
   type LimitRowModel,
   type LimitSection,
 } from './limitRows';
+import { Card } from '@/components/ui/card';
 
 /** `/households/:id/limits`: the spending limits of one budget. */
 export function CategoryLimitsPage(): ReactElement {
@@ -148,12 +149,14 @@ function Sections({
               {t(`section.${section.kind}`)}
             </h2>
           )}
-          <ul className="rounded-lg border bg-card px-4">
-            {section.kind === 'group' && renderRow(section.group)}
-            {section.rows.map((row) =>
-              renderRow(row, section.kind === 'group')
-            )}
-          </ul>
+          <Card asChild padding="none" className="px-4">
+            <ul>
+              {section.kind === 'group' && renderRow(section.group)}
+              {section.rows.map((row) =>
+                renderRow(row, section.kind === 'group')
+              )}
+            </ul>
+          </Card>
         </section>
       ))}
     </div>

@@ -1,6 +1,8 @@
 import type { ReactElement } from 'react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Card } from '@/components/ui/card';
+import { PageContainer, PageHeader } from '@/components/ui/page';
 import { Button } from '@/components/ui/button';
 import { DateRangePicker } from '@/components/common/DateRangePicker';
 import { useActiveHouseholdId } from '@/contexts/HouseholdContext';
@@ -46,13 +48,11 @@ export function DuplicateSuggestions(): ReactElement {
     !!range.date_from && !!range.date_to && range.date_to < range.date_from;
 
   return (
-    <div className="container mx-auto flex flex-col gap-4 px-4 py-6 sm:py-8">
-      <h1 className="text-2xl font-bold sm:text-3xl">
-        {t('duplicates.cleanup.title')}
-      </h1>
+    <PageContainer>
+      <PageHeader title={t('duplicates.cleanup.title')} />
       <BillsTabs />
 
-      <div className="rounded-lg border bg-card p-3 sm:max-w-md sm:p-4">
+      <Card padding="sm" className="sm:max-w-md">
         <DateRangePicker
           from={range.date_from}
           to={range.date_to}
@@ -60,7 +60,7 @@ export function DuplicateSuggestions(): ReactElement {
             setRange({ date_from: from, date_to: to })
           }
         />
-      </div>
+      </Card>
 
       {q.isPending && !invalidRange && (
         <p className="text-sm text-muted-foreground">
@@ -80,9 +80,9 @@ export function DuplicateSuggestions(): ReactElement {
       )}
 
       {q.isSuccess && pairs.length === 0 && (
-        <div className="rounded-lg border bg-card p-6 text-sm">
+        <Card padding="xl" className="text-sm">
           {t('duplicates.cleanup.empty')}
-        </div>
+        </Card>
       )}
 
       {pairs.length > 0 && (
@@ -109,6 +109,6 @@ export function DuplicateSuggestions(): ReactElement {
           ))}
         </div>
       )}
-    </div>
+    </PageContainer>
   );
 }

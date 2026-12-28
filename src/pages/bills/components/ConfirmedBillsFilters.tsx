@@ -1,6 +1,7 @@
 import type { ReactElement } from 'react';
 import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { DateRangePicker } from '@/components/common/DateRangePicker';
@@ -26,7 +27,7 @@ export function ConfirmedBillsFilters({
   const duplicatesId = useId();
 
   return (
-    <div className="flex flex-col gap-3 rounded-lg border bg-card p-3 sm:p-4">
+    <Card padding="sm" className="flex flex-col gap-3">
       <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-4">
         <DateRangePicker
           from={value.date_from}
@@ -78,6 +79,6 @@ export function ConfirmedBillsFilters({
           {t('confirmed.filters.clear')}
         </Button>
       </div>
-    </div>
+    </Card>
   );
 }

@@ -6,6 +6,7 @@ import { useFailedBills } from '@/hooks/useFailedBills';
 import { DEFAULT_LIMIT } from '@/types/pagination';
 import { FailedBillCard } from './FailedBillCard';
 import { Pagination } from './Pagination';
+import { Section } from '@/components/ui/page';
 
 // Bills the AI could not read, above the drafts. Hidden when there are none.
 export function FailedBillsGroup(): ReactElement | null {
@@ -35,8 +36,10 @@ export function FailedBillsGroup(): ReactElement | null {
   const Chevron = open ? ChevronDown : ChevronRight;
 
   return (
-    <section id="failed" ref={ref} className="flex flex-col gap-3">
-      <h2 className="text-lg font-semibold">
+    <Section
+      id="failed"
+      ref={ref}
+      title={
         <button
           type="button"
           className="flex items-center gap-1"
@@ -46,7 +49,8 @@ export function FailedBillsGroup(): ReactElement | null {
           <Chevron className="h-4 w-4" aria-hidden="true" />
           {t('failed.title', { count: total })}
         </button>
-      </h2>
+      }
+    >
       {open && (
         <>
           <ul className="flex flex-col gap-2">
@@ -57,6 +61,6 @@ export function FailedBillsGroup(): ReactElement | null {
           <Pagination meta={q.data.meta} onPageChange={setPage} />
         </>
       )}
-    </section>
+    </Section>
   );
 }

@@ -3,6 +3,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '@/auth/apiError';
+import { Section } from '@/components/ui/page';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Form } from '@/components/ui/form';
@@ -36,10 +37,7 @@ export function InvitesSection({
   const [created, setCreated] = useState<CreatedLink | null>(null);
 
   return (
-    <section aria-labelledby={titleId} className="space-y-2">
-      <h3 id={titleId} className="text-sm font-semibold">
-        {t('invites.title')}
-      </h3>
+    <Section size="sm" title={t('invites.title')} titleId={titleId}>
       <InviteForm hid={household.id} onCreated={setCreated} />
       {created && (
         <InviteLink
@@ -49,7 +47,7 @@ export function InvitesSection({
         />
       )}
       <InviteList hid={household.id} labelId={titleId} />
-    </section>
+    </Section>
   );
 }
 

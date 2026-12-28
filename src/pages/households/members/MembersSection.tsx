@@ -1,6 +1,7 @@
 import { useId, useRef, type ReactElement, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { householdErrorReason } from '@/auth/householdErrorReason';
+import { Section } from '@/components/ui/page';
 import { Button } from '@/components/ui/button';
 import { toast } from '@/components/ui/use-toast';
 import { Badge } from '@/components/ui/badge';
@@ -69,12 +70,9 @@ export function MembersSection({
   }
 
   return (
-    <section aria-labelledby={titleId} className="space-y-2">
-      <h3 id={titleId} className="text-sm font-semibold">
-        {t('members.title')}
-      </h3>
+    <Section size="sm" title={t('members.title')} titleId={titleId}>
       {body}
-    </section>
+    </Section>
   );
 }
 

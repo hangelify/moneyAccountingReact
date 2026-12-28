@@ -4,6 +4,8 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Link, Navigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import { Card } from '@/components/ui/card';
+import { PageContainer } from '@/components/ui/page';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import {
@@ -115,137 +117,131 @@ export function Register(): React.ReactElement {
   if (user) return <Navigate to="/dashboard" replace />;
 
   return (
-    <div className="container mx-auto px-4 py-8 md:py-16">
-      <div className="mx-auto max-w-md">
-        <div className="space-y-6">
-          <div className="text-center space-y-2">
-            <h1 className="text-2xl font-bold sm:text-3xl">
-              {t('register.title')}
-            </h1>
-            <p className="text-muted-foreground">{t('register.description')}</p>
-          </div>
-          <Form
-            form={form}
-            onSubmit={form.handleSubmit(onSubmit)}
-            className="rounded-lg border bg-card p-4 sm:p-6 space-y-4"
-          >
-            <FormField
-              control={form.control}
-              name="email"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>{t('login.fields.email')}</FormLabel>
-                  <FormControl>
-                    <Input
-                      type="email"
-                      placeholder={t('login.fields.emailPlaceholder')}
-                      disabled={isLoading}
-                      {...field}
-                    />
-                  </FormControl>
-                  <FormMessage />
-                  {userExists && (
-                    <Link
-                      to="/login"
-                      className="text-sm font-medium text-primary underline"
-                    >
-                      {t('errors.signInInstead')}
-                    </Link>
-                  )}
-                </FormItem>
-              )}
-            />
-            <FormField
-              control={form.control}
-              name="password"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>{t('login.fields.password')}</FormLabel>
-                  <FormControl>
-                    <Input
-                      type="password"
-                      placeholder={t('login.fields.passwordPlaceholder')}
-                      disabled={isLoading}
-                      {...field}
-                    />
-                  </FormControl>
-                  <FormDescription>
-                    {t('register.fields.passwordHint')}
-                  </FormDescription>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-            <FormField
-              control={form.control}
-              name="first_name"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>
-                    {t('register.fields.firstName')}{' '}
-                    <span className="text-destructive">*</span>
-                  </FormLabel>
-                  <FormControl>
-                    <Input
-                      type="text"
-                      placeholder={t('register.fields.firstNamePlaceholder')}
-                      disabled={isLoading}
-                      {...field}
-                    />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-            <FormField
-              control={form.control}
-              name="last_name"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>{t('register.fields.lastName')}</FormLabel>
-                  <FormControl>
-                    <Input
-                      type="text"
-                      placeholder={t('register.fields.lastNamePlaceholder')}
-                      disabled={isLoading}
-                      {...field}
-                    />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-            <FormField
-              control={form.control}
-              name="username"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>{t('register.fields.username')}</FormLabel>
-                  <FormControl>
-                    <Input
-                      type="text"
-                      placeholder={t('register.fields.usernamePlaceholder')}
-                      disabled={isLoading}
-                      {...field}
-                    />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
-            <Button type="submit" className="w-full" disabled={isLoading}>
-              {isLoading ? (
-                <>
-                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                  {t('register.submitting')}
-                </>
-              ) : (
-                t('register.submit')
-              )}
-            </Button>
-          </Form>
-        </div>
+    <PageContainer width="md" gap={6} className="py-8 md:py-16">
+      <div className="text-center space-y-2">
+        <h1 className="text-2xl font-bold sm:text-3xl">
+          {t('register.title')}
+        </h1>
+        <p className="text-muted-foreground">{t('register.description')}</p>
       </div>
-    </div>
+      <Card asChild padding="lg" className="space-y-4">
+        <Form form={form} onSubmit={form.handleSubmit(onSubmit)}>
+          <FormField
+            control={form.control}
+            name="email"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>{t('login.fields.email')}</FormLabel>
+                <FormControl>
+                  <Input
+                    type="email"
+                    placeholder={t('login.fields.emailPlaceholder')}
+                    disabled={isLoading}
+                    {...field}
+                  />
+                </FormControl>
+                <FormMessage />
+                {userExists && (
+                  <Link
+                    to="/login"
+                    className="text-sm font-medium text-primary underline"
+                  >
+                    {t('errors.signInInstead')}
+                  </Link>
+                )}
+              </FormItem>
+            )}
+          />
+          <FormField
+            control={form.control}
+            name="password"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>{t('login.fields.password')}</FormLabel>
+                <FormControl>
+                  <Input
+                    type="password"
+                    placeholder={t('login.fields.passwordPlaceholder')}
+                    disabled={isLoading}
+                    {...field}
+                  />
+                </FormControl>
+                <FormDescription>
+                  {t('register.fields.passwordHint')}
+                </FormDescription>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+          <FormField
+            control={form.control}
+            name="first_name"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>
+                  {t('register.fields.firstName')}{' '}
+                  <span className="text-destructive">*</span>
+                </FormLabel>
+                <FormControl>
+                  <Input
+                    type="text"
+                    placeholder={t('register.fields.firstNamePlaceholder')}
+                    disabled={isLoading}
+                    {...field}
+                  />
+                </FormControl>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+          <FormField
+            control={form.control}
+            name="last_name"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>{t('register.fields.lastName')}</FormLabel>
+                <FormControl>
+                  <Input
+                    type="text"
+                    placeholder={t('register.fields.lastNamePlaceholder')}
+                    disabled={isLoading}
+                    {...field}
+                  />
+                </FormControl>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+          <FormField
+            control={form.control}
+            name="username"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>{t('register.fields.username')}</FormLabel>
+                <FormControl>
+                  <Input
+                    type="text"
+                    placeholder={t('register.fields.usernamePlaceholder')}
+                    disabled={isLoading}
+                    {...field}
+                  />
+                </FormControl>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+          <Button type="submit" className="w-full" disabled={isLoading}>
+            {isLoading ? (
+              <>
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                {t('register.submitting')}
+              </>
+            ) : (
+              t('register.submit')
+            )}
+          </Button>
+        </Form>
+      </Card>
+    </PageContainer>
   );
 }

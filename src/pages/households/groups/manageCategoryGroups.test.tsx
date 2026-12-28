@@ -127,6 +127,8 @@ describe('creating a category group', () => {
     api.list.mockResolvedValue(
       listOf(GROCERIES, HOME, PETS, group('g4', 'Food', 3))
     );
+    // The page is a column: without it the button takes the whole width.
+    expect(button('New group')).toHaveClass('self-start');
     await userEvent.click(button('New group'));
     await userEvent.type(nameField(), '  Food ');
     await userEvent.click(button('Create'));

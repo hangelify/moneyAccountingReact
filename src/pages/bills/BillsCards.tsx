@@ -1,6 +1,7 @@
 import type { ReactElement } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { useDraftBills } from '@/hooks/useDraftBills';
 import { DEFAULT_LIMIT, DEFAULT_PAGE } from '@/types/pagination';
@@ -19,13 +20,13 @@ export function BillsCards(): ReactElement {
       header={<BillsTabs />}
       emptyNoBills={
         draftsTotal > 0 ? (
-          <div className="flex flex-col items-start gap-3 rounded-lg border bg-card p-6">
+          <Card padding="xl" className="flex flex-col items-start gap-3">
             <Button asChild size="sm">
               <Link to="/bills/drafts">
                 {t('drafts.toReview', { count: draftsTotal })}
               </Link>
             </Button>
-          </div>
+          </Card>
         ) : undefined
       }
       renderBills={(bills, openBill, selection, slice) => (

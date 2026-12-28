@@ -1,6 +1,7 @@
 import { useId, useState, type ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
+import { Card, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { useHouseholds } from '@/contexts/HouseholdContext';
@@ -25,63 +26,62 @@ export function HouseholdCard({
   const editorId = useId();
 
   return (
-    <article
-      aria-labelledby={titleId}
-      className="space-y-2 rounded-lg border bg-card p-4"
-    >
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="min-w-0">
-          <h2 id={titleId} className="truncate font-semibold">
-            {household.name}
-          </h2>
-          {household.original_name !== household.name && (
-            <p className="text-xs text-muted-foreground">
-              {t('card.originalName', { name: household.original_name })}
-            </p>
+    <Card asChild className="space-y-2">
+      <article aria-labelledby={titleId}>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="min-w-0">
+            <CardTitle id={titleId} className="truncate">
+              {household.name}
+            </CardTitle>
+            {household.original_name !== household.name && (
+              <p className="text-xs text-muted-foreground">
+                {t('card.originalName', { name: household.original_name })}
+              </p>
+            )}
+          </div>
+          <div className="flex items-center gap-2">
+            <Badge variant="secondary">
+              {t(household.role === 'owner' ? 'card.owner' : 'card.member')}
+            </Badge>
+            {active && <Badge>{t('card.active')}</Badge>}
+          </div>
+        </div>
+        <p className="flex gap-3 text-sm text-muted-foreground">
+          <span>{household.currency}</span>
+          <span>{t('billCount', { count: household.bill_count })}</span>
+        </p>
+        <div className="flex flex-wrap gap-2">
+          {!active && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              aria-label={t('card.makeActiveLabel', { name: household.name })}
+              onClick={() => setActiveHouseholdId(household.id)}
+            >
+              {t('card.makeActive')}
+            </Button>
           )}
-        </div>
-        <div className="flex items-center gap-2">
-          <Badge variant="secondary">
-            {t(household.role === 'owner' ? 'card.owner' : 'card.member')}
-          </Badge>
-          {active && <Badge>{t('card.active')}</Badge>}
-        </div>
-      </div>
-      <p className="flex gap-3 text-sm text-muted-foreground">
-        <span>{household.currency}</span>
-        <span>{t('billCount', { count: household.bill_count })}</span>
-      </p>
-      <div className="flex flex-wrap gap-2">
-        {!active && (
           <Button
             type="button"
             variant="outline"
             size="sm"
-            aria-label={t('card.makeActiveLabel', { name: household.name })}
-            onClick={() => setActiveHouseholdId(household.id)}
+            aria-label={t('card.editLabel', { name: household.name })}
+            aria-expanded={editing}
+            aria-controls={editorId}
+            onClick={() => setEditing((v) => !v)}
           >
-            {t('card.makeActive')}
+            {t('card.edit')}
           </Button>
-        )}
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          aria-label={t('card.editLabel', { name: household.name })}
-          aria-expanded={editing}
-          aria-controls={editorId}
-          onClick={() => setEditing((v) => !v)}
-        >
-          {t('card.edit')}
-        </Button>
-        <PageLinks household={household} />
-      </div>
-      {editing && (
-        <div id={editorId}>
-          <HouseholdEditor household={household} onDeleted={onDeleted} />
+          <PageLinks household={household} />
         </div>
-      )}
-    </article>
+        {editing && (
+          <div id={editorId}>
+            <HouseholdEditor household={household} onDeleted={onDeleted} />
+          </div>
+        )}
+      </article>
+    </Card>
   );
 }
 
