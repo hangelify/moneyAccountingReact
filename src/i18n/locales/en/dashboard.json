@@ -13,6 +13,8 @@
     "5y": "5Y",
     "custom": "Custom"
   },
+  "periodType": "Period",
+  "currencyTabs": "Currency",
   "previous": "Previous period",
   "next": "Next period",
   "uncategorized": "Uncategorized",

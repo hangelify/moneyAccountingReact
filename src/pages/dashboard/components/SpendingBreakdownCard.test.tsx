@@ -1,5 +1,11 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import MockAdapter from 'axios-mock-adapter';
@@ -81,7 +87,8 @@ describe('SpendingBreakdownCard', () => {
     mock.onGet(URL).reply(200, breakdown([MDL]));
     renderCard();
     await screen.findByRole('button', { name: /^Food,/ });
-    expect(screen.queryByRole('tablist')).toBeNull();
+    expect(screen.queryByRole('tablist', { name: 'Currency' })).toBeNull();
+    expect(screen.queryByRole('tabpanel')).toBeNull();
   });
 
   it('shows tabs for two currencies and selects the largest', async () => {
@@ -94,6 +101,22 @@ describe('SpendingBreakdownCard', () => {
     fireEvent.click(screen.getByRole('tab', { name: 'MDL' }));
     expect(
       await screen.findByRole('button', { name: /^Food, MDL/ })
+    ).toBeInTheDocument();
+  });
+
+  it('arrow keys move between currencies and rename the panel', async () => {
+    mock.onGet(URL).reply(200, breakdown([EUR, MDL]));
+    renderCard();
+    const eur = await screen.findByRole('tab', { name: 'EUR' });
+    expect(screen.getByRole('tabpanel')).toHaveAccessibleName('EUR');
+    eur.focus();
+    fireEvent.keyDown(eur, { key: 'ArrowRight' });
+    const mdl = screen.getByRole('tab', { name: 'MDL' });
+    expect(mdl).toHaveAttribute('aria-selected', 'true');
+    expect(mdl).toHaveFocus();
+    expect(screen.getByRole('tabpanel')).toHaveAccessibleName('MDL');
+    expect(
+      screen.getByRole('button', { name: /^Food, MDL/ })
     ).toBeInTheDocument();
   });
 
@@ -123,11 +146,12 @@ describe('SpendingBreakdownCard', () => {
       mock.onGet(URL).reply(200, breakdown([EUR, MDL], RANGE, converted));
       renderCard();
       await screen.findByRole('tab', { name: 'EUR' });
-      expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual([
-        'EUR',
-        'MDL',
-        'All in EUR',
-      ]);
+      const list = screen.getByRole('tablist', { name: 'Currency' });
+      expect(
+        within(list)
+          .getAllByRole('tab')
+          .map((t) => t.textContent)
+      ).toEqual(['EUR', 'MDL', 'All in EUR']);
       expect(screen.getByRole('tab', { name: 'EUR' })).toHaveAttribute(
         'aria-selected',
         'true'

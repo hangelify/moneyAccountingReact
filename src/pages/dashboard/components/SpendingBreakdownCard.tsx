@@ -172,8 +172,7 @@ export function SpendingBreakdownCard(): ReactElement {
           }))}
           selected={tab.key}
           onSelect={setPicked}
-        />
-        <div className="flex flex-col gap-3">
+        >
           <ChartBreadcrumb
             currency={current.currency}
             total={current.total}
@@ -221,7 +220,7 @@ export function SpendingBreakdownCard(): ReactElement {
               />
             </div>
           </div>
-        </div>
+        </CurrencyTabs>
         {query.isFetching && query.isPlaceholderData && (
           <Loader2
             className="absolute right-0 top-0 h-4 w-4 animate-spin text-muted-foreground"

@@ -1,8 +1,9 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { useState, type ReactElement } from 'react';
 import type { SpendingBreakdownParams } from '@/types/dashboard';
 import { rangeForParams } from '@/lib/period';
+import { mockMatchMedia } from '@/test/matchMedia';
 import { PeriodPicker } from './PeriodPicker';
 
 // A parent that keeps params in state, like the card does with the URL.
@@ -43,14 +44,18 @@ function setup(initial: SpendingBreakdownParams = MONTH): {
 const fromInput = (): HTMLInputElement => screen.getByLabelText('From');
 const toInput = (): HTMLInputElement => screen.getByLabelText('To');
 
+let media: ReturnType<typeof mockMatchMedia>;
+
 describe('PeriodPicker', () => {
   beforeEach(() => {
+    media = mockMatchMedia(true); // desktop
     vi.useFakeTimers({
       now: new Date(2026, 9, 31, 12),
       toFake: ['setTimeout', 'clearTimeout', 'Date'],
     });
   });
   afterEach(() => {
+    media.restore();
     vi.useRealTimers();
   });
 
@@ -187,5 +192,70 @@ describe('PeriodPicker', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Previous period' }));
     expect(fromInput().value).toBe('2026-02-17');
     expect(toInput().value).toBe('2026-03-04');
+  });
+});
+
+describe('PeriodPicker on a phone', () => {
+  beforeEach(() => {
+    media = mockMatchMedia(false);
+    vi.useFakeTimers({ now: new Date(2026, 9, 31, 12), toFake: ['Date'] });
+  });
+  afterEach(() => {
+    media.restore();
+    vi.useRealTimers();
+  });
+
+  const tab = (name: string): HTMLElement => screen.getByRole('tab', { name });
+
+  it('shows the six periods as tabs with the current one selected', () => {
+    setup();
+    const list = screen.getByRole('tablist', { name: 'Period' });
+    expect(
+      within(list)
+        .getAllByRole('tab')
+        .map((el) => el.textContent)
+    ).toEqual(['Week', 'Month', 'Quarter', 'Year', '5Y', 'Custom']);
+    expect(tab('Month')).toHaveAttribute('aria-selected', 'true');
+    expect(tab('Week')).toHaveAttribute('aria-selected', 'false');
+  });
+
+  it('a tap picks the period; the current one changes nothing', () => {
+    const { onChange } = setup();
+    fireEvent.click(tab('Month'));
+    expect(onChange).not.toHaveBeenCalled();
+    fireEvent.click(tab('Week'));
+    expect(onChange).toHaveBeenCalledWith({
+      period: 'week',
+      anchor: '2026-10-31',
+    });
+  });
+
+  it('ArrowRight picks the next period', () => {
+    const { onChange } = setup();
+    tab('Month').focus();
+    fireEvent.keyDown(tab('Month'), { key: 'ArrowRight' });
+    expect(onChange).toHaveBeenCalledWith({
+      period: 'quarter',
+      anchor: '2026-10-31',
+    });
+    expect(tab('Quarter')).toHaveFocus();
+  });
+
+  it('End opens the custom range and keeps focus on the tab', () => {
+    setup();
+    tab('Month').focus();
+    fireEvent.keyDown(tab('Month'), { key: 'End' });
+    expect(fromInput().value).toBe('2026-10-01');
+    expect(tab('Custom')).toHaveFocus();
+  });
+
+  it('keeps the period when the window becomes wide', () => {
+    setup({ period: 'year', anchor: '2026-10-31' });
+    act(() => media.setMatches(true));
+    expect(screen.queryByRole('tablist')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Year' })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    );
   });
 });

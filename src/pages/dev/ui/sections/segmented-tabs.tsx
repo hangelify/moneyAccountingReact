@@ -42,6 +42,21 @@ function Tabs({ variant }: { variant: SegmentedVariant }): ReactElement {
   );
 }
 
+const PERIODS = ['Week', 'Month', 'Quarter', 'Year', '5Y', 'Custom'];
+
+function FullWidthTabs(): ReactElement {
+  const [period, setPeriod] = useState('Month');
+  return (
+    <SegmentedTabs
+      fullWidth
+      aria-label="Periods (fullWidth)"
+      value={period}
+      onValueChange={setPeriod}
+      items={PERIODS.map((p) => ({ value: p, label: p }))}
+    />
+  );
+}
+
 function Nav(): ReactElement {
   return (
     <SegmentedNav
@@ -62,6 +77,7 @@ export function Section(): ReactElement {
     <div className="grid gap-4">
       <Tabs variant="pill" />
       <Tabs variant="underline" />
+      <FullWidthTabs />
       <div className="grid gap-1">
         {inRouter ? (
           <Nav />
