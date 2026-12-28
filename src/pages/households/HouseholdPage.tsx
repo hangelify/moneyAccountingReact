@@ -2,6 +2,7 @@ import type { ReactElement, ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useParams } from 'react-router-dom';
 import { LoadingFallback } from '@/components/common/LoadingFallback';
+import { PageContainer, PageHeader } from '@/components/ui/page';
 import { Button } from '@/components/ui/button';
 import { useHouseholds } from '@/contexts/HouseholdContext';
 import type { Household } from '@/types/households';
@@ -53,11 +54,7 @@ export function HouseholdPageShell({
 }: {
   children: ReactNode;
 }): ReactElement {
-  return (
-    <div className="container mx-auto px-4 py-6 sm:py-8">
-      <div className="mx-auto max-w-2xl space-y-4">{children}</div>
-    </div>
-  );
+  return <PageContainer width="2xl">{children}</PageContainer>;
 }
 
 /** The link back to the budgets, the title and an optional subtitle. */
@@ -70,16 +67,19 @@ export function HouseholdPageHeader({
 }): ReactElement {
   const { t } = useTranslation('households');
   return (
-    <div className="space-y-1">
-      <Link
-        to="/households"
-        className="text-sm text-muted-foreground underline"
-      >
-        ← {t('page.back')}
-      </Link>
-      <h1 className="text-2xl font-bold sm:text-3xl">{title}</h1>
+    <PageHeader
+      title={title}
+      back={
+        <Link
+          to="/households"
+          className="text-sm text-muted-foreground underline"
+        >
+          ← {t('page.back')}
+        </Link>
+      }
+    >
       {children}
-    </div>
+    </PageHeader>
   );
 }
 

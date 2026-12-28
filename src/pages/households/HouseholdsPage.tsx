@@ -1,6 +1,7 @@
 import { useId, useRef, useState, type ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
 import { LoadingFallback } from '@/components/common/LoadingFallback';
+import { PageContainer, PageHeader } from '@/components/ui/page';
 import { Button } from '@/components/ui/button';
 import { MAX_HOUSEHOLDS } from '@/const/households';
 import { useHouseholds } from '@/contexts/HouseholdContext';
@@ -55,26 +56,19 @@ export function HouseholdsPage(): ReactElement {
   }
 
   return (
-    <div className="container mx-auto px-4 py-6 sm:py-8">
-      <div className="mx-auto max-w-2xl space-y-6">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <h1
-            ref={headingRef}
-            tabIndex={-1}
-            className="text-2xl font-bold outline-none sm:text-3xl"
-          >
-            {t('list.title')}
-          </h1>
-          {status === 'ready' && newButton}
-        </div>
-        {body}
-        <CreateHouseholdDialog
-          open={creating}
-          onOpenChange={setCreating}
-          defaultCurrency={activeHousehold?.currency ?? 'EUR'}
-        />
-      </div>
-    </div>
+    <PageContainer width="2xl" gap={6}>
+      <PageHeader
+        title={t('list.title')}
+        titleRef={headingRef}
+        actions={status === 'ready' && newButton}
+      />
+      {body}
+      <CreateHouseholdDialog
+        open={creating}
+        onOpenChange={setCreating}
+        defaultCurrency={activeHousehold?.currency ?? 'EUR'}
+      />
+    </PageContainer>
   );
 }
 
