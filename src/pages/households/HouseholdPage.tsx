@@ -39,10 +39,12 @@ export function HouseholdPage({
   if (!household) {
     return (
       <HouseholdPageShell>
-        <p className="text-muted-foreground">{t('page.notFound')}</p>
-        <Link to="/households" className="text-sm underline">
-          {t('page.backToList')}
-        </Link>
+        <div>
+          <p className="text-muted-foreground">{t('page.notFound')}</p>
+          <Link to="/households" className="text-sm underline">
+            {t('page.backToList')}
+          </Link>
+        </div>
       </HouseholdPageShell>
     );
   }

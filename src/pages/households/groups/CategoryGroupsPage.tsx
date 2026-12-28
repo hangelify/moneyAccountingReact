@@ -78,6 +78,7 @@ function Groups({
         type="button"
         variant="outline"
         size="sm"
+        className="self-start"
         onClick={() => {
           setCreating(true);
         }}
