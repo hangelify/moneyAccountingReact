@@ -155,6 +155,7 @@ describe('SegmentedTabs', () => {
     expect(tab('A')).toHaveClass('text-[11px]', 'py-1.5', 'px-0');
     expect(tab('A')).not.toHaveClass('px-3');
     expect(tab('A')).toHaveClass('bg-background', 'text-foreground');
+    expect(tab('B')).toHaveClass('hover:text-foreground');
   });
 
   it('underline variant classes', () => {

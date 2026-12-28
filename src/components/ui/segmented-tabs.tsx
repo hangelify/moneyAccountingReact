@@ -39,6 +39,12 @@ const itemVariants = cva(
         className: 'bg-background text-foreground shadow-sm',
       },
       {
+        variant: 'pill',
+        active: false,
+        fullWidth: true,
+        className: 'hover:text-foreground',
+      },
+      {
         variant: 'underline',
         active: true,
         className: 'border-foreground text-foreground',
