@@ -63,7 +63,7 @@ export const DecimalInput = forwardRef<HTMLInputElement, DecimalInputProps>(
           type="text"
           inputMode="decimal"
           autoComplete="off"
-          className={cn('aria-[invalid=true]:border-destructive', className)}
+          className={className}
           value={text}
           onChange={(e) => {
             const next = e.target.value;

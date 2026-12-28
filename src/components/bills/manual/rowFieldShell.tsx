@@ -83,8 +83,11 @@ export interface BaseProps {
   id: string;
   'aria-label': string;
   disabled: boolean;
+  'aria-invalid'?: boolean;
+  'aria-describedby'?: string;
 }
 
+/** A field's id, name and, when it has an error, the link to its text. */
 export function baseProps(
   index: number,
   actions: RowActions,
@@ -95,18 +98,11 @@ export function baseProps(
     id: fieldId(index, field),
     'aria-label': shell.label(field),
     disabled: actions.locked,
+    ...(shell.invalid(field)
+      ? {
+          'aria-invalid': true,
+          'aria-describedby': `${fieldId(index, field)}-error`,
+        }
+      : {}),
   };
-}
-
-export function aria(
-  shell: Shell,
-  index: number,
-  field: ManualField
-): Record<string, string | boolean> {
-  return shell.invalid(field)
-    ? {
-        'aria-invalid': true,
-        'aria-describedby': `${fieldId(index, field)}-error`,
-      }
-    : {};
 }

@@ -1,14 +1,13 @@
 import type { ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ChevronsUpDown } from 'lucide-react';
 import { useActiveHouseholdId } from '@/contexts/HouseholdContext';
 import { useCategoryTree } from '@/hooks/useCategoryTree';
 import { useCategoryGroupsQuery } from '@/hooks/useCategoryGroups';
 import { buildGroupedTree } from '@/hooks/categoryTree';
 import { formatTarget } from '@/lib/lineCategory';
-import { cn } from '@/lib/utils';
 import { focusSearchAtEnd } from '@/lib/comboboxKeys';
 import { useCombobox } from '@/hooks/useCombobox';
+import { ComboboxTrigger } from '@/components/common/ComboboxTrigger';
 import { OverflowTooltip } from '@/components/common/OverflowTooltip';
 import { Command, CommandInput, CommandList } from '@/components/ui/command';
 import {
@@ -91,21 +90,16 @@ export function CategoryPicker({
   // typing in its search must not reach the tooltip.
   const trigger = (
     <PopoverTrigger asChild>
-      <button
+      <ComboboxTrigger
         ref={setTrigger}
-        type="button"
         id={id}
-        role="combobox"
         aria-label={ariaLabel}
         aria-invalid={ariaInvalid}
         aria-describedby={ariaDescribedBy}
         aria-expanded={open}
         onKeyDown={openFromKey}
         disabled={disabled === true || status === 'pending'}
-        className={cn(
-          'flex w-full items-center justify-between gap-2 rounded-md border border-input bg-transparent px-2 py-1 text-left text-sm disabled:cursor-not-allowed disabled:opacity-60',
-          wrapOnPhone ? 'min-h-9 md:h-9' : 'h-9'
-        )}
+        className={wrapOnPhone ? 'h-auto min-h-9 md:h-9' : undefined}
       >
         <span
           className={
@@ -116,8 +110,7 @@ export function CategoryPicker({
             ? t('review.items.categoryLoading')
             : (label ?? emptyLabel ?? t('review.items.categoryPlaceholder'))}
         </span>
-        <ChevronsUpDown aria-hidden className="h-4 w-4 shrink-0 opacity-50" />
-      </button>
+      </ComboboxTrigger>
     </PopoverTrigger>
   );
 

@@ -84,6 +84,22 @@ describe('CategoryPicker', () => {
     expect(trigger).toHaveTextContent('No category');
   });
 
+  it('marks the trigger invalid with a destructive border', () => {
+    mockLists(mock);
+    render(
+      <CategoryPicker
+        value={EMPTY}
+        onChange={vi.fn()}
+        aria-label="Category"
+        aria-invalid
+      />,
+      { wrapper: Wrapper }
+    );
+    const trigger = screen.getByRole('combobox', { name: 'Category' });
+    expect(trigger).toHaveAttribute('aria-invalid', 'true');
+    expect(trigger).toHaveClass('aria-[invalid=true]:border-destructive');
+  });
+
   it("shows the line's category on the trigger", () => {
     mockLists(mock);
     renderPicker({ category: dairy, sub_category: cheese });

@@ -57,6 +57,26 @@ describe('MarketCombobox', () => {
     mock.restore();
   });
 
+  it('marks the trigger invalid and links its error', () => {
+    render(
+      <>
+        <MarketCombobox
+          value={null}
+          onChange={vi.fn()}
+          aria-label="Market"
+          aria-invalid
+          aria-describedby="error"
+        />
+        <p id="error">Market not found</p>
+      </>,
+      { wrapper: Wrapper }
+    );
+    const trigger = screen.getByRole('combobox', { name: 'Market' });
+    expect(trigger).toHaveAttribute('aria-invalid', 'true');
+    expect(trigger).toHaveAccessibleDescription('Market not found');
+    expect(trigger).toHaveClass('aria-[invalid=true]:border-destructive');
+  });
+
   it('lists markets and picks one as {id, name}', async () => {
     const onChange = vi.fn();
     await open(null, onChange);
