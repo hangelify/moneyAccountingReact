@@ -1,6 +1,7 @@
 import { useId, useState, type ReactElement } from 'react';
 import { Plus } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { Section } from '@/components/ui/page';
 import { Button } from '@/components/ui/button';
 import {
   Table,
@@ -51,9 +52,7 @@ export function BillItemsTable({
   };
 
   return (
-    <section className="space-y-3">
-      <h2 className="text-lg font-semibold">{t('review.items.heading')}</h2>
-
+    <Section title={t('review.items.heading')}>
       {/* Desktop table */}
       {/* Fixed layout so the weights below hold: Name and Category get the
           most room, and the table scrolls instead of squeezing them. */}
@@ -159,6 +158,6 @@ export function BillItemsTable({
         <Plus className="mr-2 h-4 w-4" />
         {t('review.items.addRow')}
       </Button>
-    </section>
+    </Section>
   );
 }

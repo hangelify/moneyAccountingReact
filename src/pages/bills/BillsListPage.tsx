@@ -2,6 +2,8 @@ import type { ReactElement, ReactNode } from 'react';
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import { Card } from '@/components/ui/card';
+import { PageContainer, PageHeader } from '@/components/ui/page';
 import { Button } from '@/components/ui/button';
 import { SliceHeader } from './components/SliceHeader';
 import { ConfirmedBillsFilters } from './components/ConfirmedBillsFilters';
@@ -166,8 +168,8 @@ function BillsListPageBody({
 
   return (
     <>
-      <div className="container mx-auto flex flex-col gap-4 px-4 py-6 sm:py-8">
-        <h1 className="text-2xl font-bold sm:text-3xl">{title}</h1>
+      <PageContainer>
+        <PageHeader title={title} />
         {header}
 
         <ConfirmedBillsFilters
@@ -221,7 +223,7 @@ function BillsListPageBody({
         {isEmpty && !hasActiveFilters && emptyNoBills}
 
         {isEmpty && (hasActiveFilters || !emptyNoBills) && (
-          <div className="flex flex-col items-start gap-3 rounded-lg border bg-card p-6">
+          <Card padding="xl" className="flex flex-col items-start gap-3">
             <p className="text-sm">
               {hasActiveFilters
                 ? t('confirmed.empty.noMatches')
@@ -236,7 +238,7 @@ function BillsListPageBody({
                 <Link to="/">{t('confirmed.empty.newBill')}</Link>
               </Button>
             )}
-          </div>
+          </Card>
         )}
 
         {data && data.data.length > 0 && (
@@ -261,7 +263,7 @@ function BillsListPageBody({
           count={pickedCount}
           onMove={moveSelected}
         />
-      </div>
+      </PageContainer>
       {outlet}
     </>
   );

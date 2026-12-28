@@ -7,6 +7,7 @@ import {
   formatLineLabel,
   lineGroupText,
 } from '@/components/categories/lineGroupText';
+import { Section } from '@/components/ui/page';
 import {
   Table,
   TableBody,
@@ -66,10 +67,7 @@ export function BillDetailTable({ bill }: BillDetailTableProps): ReactElement {
         </div>
       </dl>
 
-      <section>
-        <h2 className="mb-2 text-lg font-semibold">
-          {t('confirmed.detail.items')}
-        </h2>
+      <Section title={t('confirmed.detail.items')} className="gap-2">
         {bill.items.length === 0 ? (
           <p className="text-sm text-muted-foreground">
             {t('confirmed.detail.noItems')}
@@ -135,7 +133,7 @@ export function BillDetailTable({ bill }: BillDetailTableProps): ReactElement {
             </TableFooter>
           </Table>
         )}
-      </section>
+      </Section>
     </div>
   );
 }

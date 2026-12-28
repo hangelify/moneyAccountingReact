@@ -2,6 +2,8 @@ import type { ReactElement } from 'react';
 import { useMemo } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import { Card } from '@/components/ui/card';
+import { PageContainer, PageHeader } from '@/components/ui/page';
 import { Button } from '@/components/ui/button';
 import { useDraftBills } from '@/hooks/useDraftBills';
 import { DEFAULT_LIMIT } from '@/types/pagination';
@@ -40,8 +42,8 @@ function DraftBillsBody(): ReactElement {
 
   return (
     <>
-      <div className="container mx-auto flex flex-col gap-4 px-4 py-6 sm:py-8">
-        <h1 className="text-2xl font-bold sm:text-3xl">{t('cards.title')}</h1>
+      <PageContainer>
+        <PageHeader title={t('cards.title')} />
         <BillsTabs />
 
         <FailedBillsGroup />
@@ -68,9 +70,9 @@ function DraftBillsBody(): ReactElement {
         )}
 
         {q.data?.data.length === 0 && (
-          <div className="rounded-lg border bg-card p-6">
+          <Card padding="xl">
             <p className="text-sm">{t('drafts.empty')}</p>
-          </div>
+          </Card>
         )}
 
         {q.data && q.data.data.length > 0 && (
@@ -79,7 +81,7 @@ function DraftBillsBody(): ReactElement {
             <Pagination meta={q.data.meta} onPageChange={setPage} />
           </>
         )}
-      </div>
+      </PageContainer>
       {outlet}
     </>
   );

@@ -2,6 +2,7 @@ import type { ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useBillDetail } from '@/hooks/useBillDetail';
 import { ApiError } from '@/auth/apiError';
+import { Section } from '@/components/ui/page';
 import { Button } from '@/components/ui/button';
 import type { BillDetailResponseDto, BillEdits } from '@/types/bills';
 import type { BillEditError } from '../billEditErrors';
@@ -130,10 +131,7 @@ function BillDetailSummary({
         </div>
       </dl>
 
-      <section>
-        <h3 className="mb-2 text-sm font-semibold">
-          {t('confirmed.detail.items')}
-        </h3>
+      <Section size="sm" title={t('confirmed.detail.items')}>
         {bill.items.length === 0 ? (
           <p className="text-sm text-muted-foreground">
             {t('confirmed.detail.noItems')}
@@ -178,7 +176,7 @@ function BillDetailSummary({
             ))}
           </ul>
         )}
-      </section>
+      </Section>
     </div>
   );
 }

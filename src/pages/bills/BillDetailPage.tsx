@@ -3,6 +3,7 @@ import { useEffect, useRef, type ReactElement } from 'react';
 import { useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { ArrowLeft } from 'lucide-react';
+import { PageContainer } from '@/components/ui/page';
 import { Button } from '@/components/ui/button';
 import { useBillDetail } from '@/hooks/useBillDetail';
 import { ApiError } from '@/auth/apiError';
@@ -136,7 +137,7 @@ export function BillDetailPage(): ReactElement | null {
   };
 
   return (
-    <div className="container mx-auto flex flex-col gap-6 px-4 py-6 sm:py-8">
+    <PageContainer gap={6}>
       <header className="flex flex-wrap items-center gap-3">
         <Button variant="ghost" size="sm" onClick={close}>
           <ArrowLeft className="mr-1 h-4 w-4" />
@@ -199,6 +200,6 @@ export function BillDetailPage(): ReactElement | null {
           />
         </div>
       )}
-    </div>
+    </PageContainer>
   );
 }

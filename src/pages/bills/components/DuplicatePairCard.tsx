@@ -2,6 +2,7 @@ import type { ReactElement } from 'react';
 import { useId } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { formatAmount } from '@/lib/format';
@@ -36,26 +37,28 @@ export function DuplicatePairCard({
     />
   );
   return (
-    <article className="flex flex-col gap-3 rounded-lg border bg-card p-4">
-      <div className="flex items-center justify-between gap-2">
-        <Badge variant="secondary" className="font-medium">
-          {t(`duplicates.cleanup.matchLabel.${pair.match}`)}
-        </Badge>
-        <Button
-          type="button"
-          size="sm"
-          variant="outline"
-          disabled={busy}
-          onClick={onKeepBoth}
-        >
-          {t('duplicates.keepBoth')}
-        </Button>
-      </div>
-      <div className="grid gap-3 sm:grid-cols-2">
-        {side(pair.bill, pair.other)}
-        {side(pair.other, pair.bill)}
-      </div>
-    </article>
+    <Card asChild className="flex flex-col gap-3">
+      <article>
+        <div className="flex items-center justify-between gap-2">
+          <Badge variant="secondary" className="font-medium">
+            {t(`duplicates.cleanup.matchLabel.${pair.match}`)}
+          </Badge>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            disabled={busy}
+            onClick={onKeepBoth}
+          >
+            {t('duplicates.keepBoth')}
+          </Button>
+        </div>
+        <div className="grid gap-3 sm:grid-cols-2">
+          {side(pair.bill, pair.other)}
+          {side(pair.other, pair.bill)}
+        </div>
+      </article>
+    </Card>
   );
 }
 

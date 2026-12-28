@@ -2,6 +2,7 @@ import { useState, type ReactElement } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
+import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { ConfirmDialog } from '@/components/common/ConfirmDialog';
 import { toast } from '@/components/ui/use-toast';
@@ -130,56 +131,58 @@ export function FailedBillCard({ bill }: { bill: DraftBillDto }): ReactElement {
   );
 
   return (
-    <li className="flex gap-3 rounded-lg border bg-card p-3">
-      {image.url ? (
-        <ReceiptPhoto
-          url={image.url}
-          className="h-16 w-16 shrink-0 overflow-hidden rounded-md"
-          imgClassName="h-16 w-16 object-cover"
-        />
-      ) : (
-        <div
-          data-testid="failed-thumb-placeholder"
-          className="h-16 w-16 shrink-0 rounded-md bg-muted"
-          aria-hidden="true"
-        />
-      )}
-      <div className="flex min-w-0 flex-1 flex-col gap-2">
-        <p className="text-xs text-muted-foreground">
-          {new Date(bill.created_at).toLocaleDateString()}
-        </p>
-        <p className="text-sm">{message}</p>
-        <div className="flex flex-wrap gap-2">
-          {canRetry && !isBudget ? (
-            <>
-              {retryButton}
-              {enterManually}
-            </>
-          ) : (
-            <>
-              {enterManually}
-              {isBudget && retryButton}
-            </>
-          )}
-          <Button
-            size="sm"
-            variant="ghost"
-            className="text-destructive"
-            onClick={() => setConfirmOpen(true)}
-          >
-            {t('failed.delete')}
-          </Button>
+    <Card asChild className="flex gap-3 p-3">
+      <li>
+        {image.url ? (
+          <ReceiptPhoto
+            url={image.url}
+            className="h-16 w-16 shrink-0 overflow-hidden rounded-md"
+            imgClassName="h-16 w-16 object-cover"
+          />
+        ) : (
+          <div
+            data-testid="failed-thumb-placeholder"
+            className="h-16 w-16 shrink-0 rounded-md bg-muted"
+            aria-hidden="true"
+          />
+        )}
+        <div className="flex min-w-0 flex-1 flex-col gap-2">
+          <p className="text-xs text-muted-foreground">
+            {new Date(bill.created_at).toLocaleDateString()}
+          </p>
+          <p className="text-sm">{message}</p>
+          <div className="flex flex-wrap gap-2">
+            {canRetry && !isBudget ? (
+              <>
+                {retryButton}
+                {enterManually}
+              </>
+            ) : (
+              <>
+                {enterManually}
+                {isBudget && retryButton}
+              </>
+            )}
+            <Button
+              size="sm"
+              variant="ghost"
+              className="text-destructive"
+              onClick={() => setConfirmOpen(true)}
+            >
+              {t('failed.delete')}
+            </Button>
+          </div>
         </div>
-      </div>
-      <ConfirmDialog
-        open={confirmOpen}
-        onOpenChange={setConfirmOpen}
-        title={t('failed.deleteTitle')}
-        description={t('failed.deleteDescription')}
-        confirmLabel={t('failed.delete')}
-        variant="destructive"
-        onConfirm={remove}
-      />
-    </li>
+        <ConfirmDialog
+          open={confirmOpen}
+          onOpenChange={setConfirmOpen}
+          title={t('failed.deleteTitle')}
+          description={t('failed.deleteDescription')}
+          confirmLabel={t('failed.delete')}
+          variant="destructive"
+          onConfirm={remove}
+        />
+      </li>
+    </Card>
   );
 }
