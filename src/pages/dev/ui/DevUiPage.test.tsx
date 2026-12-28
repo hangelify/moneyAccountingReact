@@ -36,6 +36,8 @@ describe('DevUiPage', () => {
         'segmented-tabs',
         'badge',
         'alert',
+        'card',
+        'page',
       ])
     );
   });
