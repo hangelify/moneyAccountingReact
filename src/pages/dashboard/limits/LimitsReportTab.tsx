@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { Link, useSearchParams } from 'react-router-dom';
 import { ApiError } from '@/auth/apiError';
 import { isHouseholdForbidden } from '@/auth/isHouseholdForbidden';
+import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { useActiveHouseholdId } from '@/contexts/HouseholdContext';
 import { useCategoryGroupsQuery } from '@/hooks/useCategoryGroups';
@@ -104,33 +105,35 @@ function LimitsReport({ hid }: { hid: string }): ReactElement | null {
         });
 
   return (
-    <section className="flex flex-col gap-4 rounded-lg border bg-card p-4 sm:p-6">
-      <LimitPeriodControls
-        type={ptype}
-        start={pstart}
-        hid={hid}
-        onChange={(p) => setSearchParams(toLimitReportSearchParams(p))}
-      />
-      <div
-        role="tabpanel"
-        id="limit-period-panel"
-        aria-labelledby={`limit-period-tab-${ptype}`}
-        className="border-t pt-5"
-      >
-        {query.data ? (
-          <ReportBody
-            report={query.data}
-            hid={hid}
-            emptyText={emptyText}
-            stale={query.isPlaceholderData}
-            failed={query.isError}
-            onRetry={() => void query.refetch()}
-          />
-        ) : (
-          <ErrorBox onRetry={() => void query.refetch()} />
-        )}
-      </div>
-    </section>
+    <Card asChild padding="lg" className="flex flex-col gap-4">
+      <section>
+        <LimitPeriodControls
+          type={ptype}
+          start={pstart}
+          hid={hid}
+          onChange={(p) => setSearchParams(toLimitReportSearchParams(p))}
+        />
+        <div
+          role="tabpanel"
+          id="limit-period-panel"
+          aria-labelledby={`limit-period-tab-${ptype}`}
+          className="border-t pt-5"
+        >
+          {query.data ? (
+            <ReportBody
+              report={query.data}
+              hid={hid}
+              emptyText={emptyText}
+              stale={query.isPlaceholderData}
+              failed={query.isError}
+              onRetry={() => void query.refetch()}
+            />
+          ) : (
+            <ErrorBox onRetry={() => void query.refetch()} />
+          )}
+        </div>
+      </section>
+    </Card>
   );
 }
 

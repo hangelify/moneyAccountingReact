@@ -5,6 +5,7 @@ import { useSearchParams } from 'react-router-dom';
 import { Loader2 } from 'lucide-react';
 import { ApiError } from '@/auth/apiError';
 import { isHouseholdForbidden } from '@/auth/isHouseholdForbidden';
+import { Card, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { useActiveHouseholdId } from '@/contexts/HouseholdContext';
 import { useSpendingBreakdown } from '@/hooks/useSpendingBreakdown';
@@ -232,17 +233,19 @@ export function SpendingBreakdownCard(): ReactElement {
   }
 
   return (
-    <section className="flex flex-col gap-4 rounded-lg border bg-card p-4 sm:p-6">
-      <h2 className="text-lg font-semibold">{t('title')}</h2>
-      <PeriodPicker
-        params={params}
-        range={range}
-        label={label}
-        onChange={setParams}
-      />
-      {/* Controls above the line, data below it. */}
-      {body && <div className="border-t pt-5">{body}</div>}
-    </section>
+    <Card asChild padding="lg" className="flex flex-col gap-4">
+      <section>
+        <CardTitle className="text-lg">{t('title')}</CardTitle>
+        <PeriodPicker
+          params={params}
+          range={range}
+          label={label}
+          onChange={setParams}
+        />
+        {/* Controls above the line, data below it. */}
+        {body && <div className="border-t pt-5">{body}</div>}
+      </section>
+    </Card>
   );
 }
 
