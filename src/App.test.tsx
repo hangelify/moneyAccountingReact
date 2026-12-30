@@ -6,6 +6,7 @@ import { AuthProvider } from '@/contexts/AuthContext';
 import { ThemeProvider } from '@/contexts/ThemeContext';
 import '@/i18n';
 import type * as ApiClientModule from '@/auth/apiClient';
+import { ApiError } from '@/auth/apiError';
 import App from './App';
 
 // Startup refresh: no session cookie in tests, so start signed out without
@@ -14,7 +15,9 @@ vi.mock('@/auth/apiClient', async (importOriginal) => {
   const actual = await importOriginal<typeof ApiClientModule>();
   return {
     ...actual,
-    refreshAccessToken: vi.fn(() => Promise.reject(new Error('no session'))),
+    refreshAccessToken: vi.fn(() =>
+      Promise.reject(new ApiError(401, undefined))
+    ),
   };
 });
 

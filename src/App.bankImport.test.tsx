@@ -5,6 +5,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { AuthProvider } from '@/contexts/AuthContext';
 import { ThemeProvider } from '@/contexts/ThemeContext';
 import type * as ApiClientModule from '@/auth/apiClient';
+import { ApiError } from '@/auth/apiError';
 import type * as BankImportsConst from '@/const/bankImports';
 import App from './App';
 
@@ -20,7 +21,7 @@ vi.mock('@/const/bankImports', async (importOriginal) => ({
 // Signed out, without touching the network.
 vi.mock('@/auth/apiClient', async (importOriginal) => ({
   ...(await importOriginal<typeof ApiClientModule>()),
-  refreshAccessToken: vi.fn(() => Promise.reject(new Error('no session'))),
+  refreshAccessToken: vi.fn(() => Promise.reject(new ApiError(401, undefined))),
 }));
 
 function renderApp(): void {

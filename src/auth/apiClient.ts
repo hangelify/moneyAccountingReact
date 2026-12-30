@@ -20,7 +20,7 @@ export const apiClient = axios.create({
 export const AUTH_LOGOUT_EVENT = 'auth:logout';
 export const AUTH_TOKEN_EVENT = 'auth:token';
 
-const REFRESH_LOCK_NAME = 'auth-refresh';
+const SESSION_LOCK_NAME = 'auth-refresh';
 
 const REVOKED_MESSAGES = [
   'Session not found or revoked',
@@ -59,7 +59,7 @@ function reasonFrom(error: unknown): SignOutReason {
 }
 
 /** Only a 401 from /auth/refresh means the session is over. */
-function isSessionOver(error: unknown): boolean {
+export function isSessionOver(error: unknown): boolean {
   return error instanceof ApiError && error.status === 401;
 }
 
@@ -88,14 +88,30 @@ export function signOut(reason: SignOutReason): void {
   );
 }
 
+let lastExclusive: Promise<unknown> = Promise.resolve();
+
+/**
+ * Runs one session change (refresh, sign-in) at a time, across tabs where Web
+ * Locks exist. Overlapping ones could leave one account's token and cookie
+ * under another account's profile.
+ */
+export async function withSessionLock<T>(change: () => Promise<T>): Promise<T> {
+  // `locks` is missing in older browsers and jsdom despite the DOM typings.
+  const locks = (navigator as Partial<Navigator>).locks;
+  if (locks) return await locks.request(SESSION_LOCK_NAME, change);
+  const result = lastExclusive.then(change);
+  lastExclusive = result.catch(() => undefined);
+  return result;
+}
+
 let refreshInFlight: Promise<void> | null = null;
 
 async function runRefresh(): Promise<void> {
   const versionAtStart = tokenStorage.getVersion();
-  const cb = async (): Promise<void> => {
-    // Another tab refreshed (and broadcast) while we waited for the lock:
-    // its rotated token is already ours, so presenting the cookie again
-    // would revoke the session.
+  await withSessionLock(async () => {
+    // A sign-in here, or a refresh in another tab (broadcast), finished while
+    // we waited for the lock: its token is already ours, and presenting a
+    // rotated cookie again would revoke the session.
     if (
       tokenStorage.getVersion() !== versionAtStart &&
       tokenStorage.getAccessToken()
@@ -111,10 +127,7 @@ async function runRefresh(): Promise<void> {
       AUTH_ENDPOINTS.REFRESH
     );
     tokenStorage.set(res);
-  };
-  // `locks` is missing in older browsers and jsdom despite the DOM typings.
-  const locks = (navigator as Partial<Navigator>).locks;
-  await (locks?.request(REFRESH_LOCK_NAME, cb) ?? cb());
+  });
 }
 
 /**

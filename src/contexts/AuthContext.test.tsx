@@ -181,6 +181,168 @@ describe('AuthProvider startup', () => {
   });
 });
 
+describe('AuthProvider startup failures', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  const pass = (ms: number): Promise<void> =>
+    act(async () => {
+      await vi.advanceTimersByTimeAsync(ms);
+    });
+
+  it.each([
+    ['429', new ApiError(429, undefined, {}, 'slow down')],
+    ['503', new ApiError(503, undefined, {}, 'down')],
+    ['network error', new ApiError(undefined, undefined, {}, 'net')],
+  ])('refresh %s → the session stays undecided', async (_name, error) => {
+    refreshMock.mockRejectedValue(error);
+    renderAuth();
+    await pass(0);
+
+    expect(screen.getByText('loading')).toBeInTheDocument();
+    expect(getAuth().user).toBeUndefined();
+    expect(getAuth().startupRetry?.retryAt).toBeGreaterThan(Date.now());
+  });
+
+  it('a failed profile load is retried too, even a 401', async () => {
+    refreshMock.mockResolvedValue(undefined);
+    api.me
+      .mockRejectedValueOnce(new ApiError(401, undefined, {}, 'boom'))
+      .mockResolvedValueOnce(profile);
+    renderAuth();
+    await pass(0);
+    expect(screen.getByText('loading')).toBeInTheDocument();
+
+    await pass(5_000);
+    expect(screen.getByText('hello A')).toBeInTheDocument();
+    expect(getAuth().startupRetry).toBeNull();
+  });
+
+  it('a 401 on a later attempt ends the session', async () => {
+    refreshMock
+      .mockRejectedValueOnce(new ApiError(503, undefined, {}, 'down'))
+      .mockRejectedValueOnce(new ApiError(401, undefined, {}, 'nope'));
+    renderAuth();
+    await pass(0);
+    await pass(5_000);
+
+    expect(screen.getByText('logged-out')).toBeInTheDocument();
+    expect(getAuth().startupRetry).toBeNull();
+    await pass(120_000);
+    expect(refreshMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('waits 5, 10, 20, then 30 s between attempts', async () => {
+    refreshMock.mockRejectedValue(new ApiError(503, undefined, {}, 'down'));
+    renderAuth();
+    await pass(0);
+
+    let calls = 1;
+    for (const seconds of [5, 10, 20, 30, 30]) {
+      await pass(seconds * 1000 - 1);
+      expect(refreshMock).toHaveBeenCalledTimes(calls);
+      await pass(1);
+      calls += 1;
+      expect(refreshMock).toHaveBeenCalledTimes(calls);
+    }
+  });
+
+  it.each([
+    ['30 s without Retry-After', {}, 30],
+    ['as long as Retry-After says', { 'retry-after': '42' }, 42],
+  ])('after a 429 waits %s', async (_name, headers, seconds) => {
+    refreshMock.mockRejectedValue(new ApiError(429, undefined, headers));
+    renderAuth();
+    await pass(seconds * 1000 - 1);
+    expect(refreshMock).toHaveBeenCalledTimes(1);
+    await pass(1);
+    expect(refreshMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('retryNow tries at once and drops the planned attempt', async () => {
+    refreshMock.mockRejectedValueOnce(new ApiError(429, undefined, {}));
+    renderAuth();
+    await pass(0);
+    let finish!: () => void;
+    refreshMock.mockReturnValue(
+      new Promise<void>((resolve) => {
+        finish = resolve;
+      })
+    );
+    api.me.mockResolvedValue(profile);
+
+    act(() => getAuth().startupRetry?.retryNow());
+    expect(getAuth().startupRetry?.retryAt).toBeNull();
+    await pass(60_000);
+    expect(refreshMock).toHaveBeenCalledTimes(2);
+
+    finish();
+    await pass(0);
+    expect(screen.getByText('hello A')).toBeInTheDocument();
+  });
+
+  it('a sign-in while waiting cancels the attempts', async () => {
+    refreshMock.mockRejectedValue(new ApiError(503, undefined, {}, 'down'));
+    renderAuth();
+    await pass(0);
+    api.login.mockResolvedValue(tokens);
+    api.me.mockResolvedValue(profile);
+    await act(() => getAuth().login({ email: 'a@b.c', password: 'pw' }));
+
+    expect(screen.getByText('hello A')).toBeInTheDocument();
+    expect(getAuth().startupRetry).toBeNull();
+    await pass(60_000);
+    expect(refreshMock).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('AuthProvider startup and other session changes', () => {
+  async function renderWaiting(): Promise<void> {
+    refreshMock.mockRejectedValue(new ApiError(503, undefined, {}, 'down'));
+    renderAuth();
+    await waitFor(() => {
+      expect(getAuth().startupRetry?.retryAt).toBeTruthy();
+    });
+  }
+
+  it("another tab's token while waiting → signs in without the countdown", async () => {
+    await renderWaiting();
+    api.me.mockResolvedValue(profile);
+    act(() => {
+      window.dispatchEvent(new CustomEvent(AUTH_TOKEN_EVENT));
+    });
+    expect(await screen.findByText('hello A')).toBeInTheDocument();
+    expect(getAuth().startupRetry).toBeNull();
+  });
+
+  it('a sign-out in another tab while waiting → logged-out', async () => {
+    await renderWaiting();
+    act(() => {
+      window.dispatchEvent(
+        new CustomEvent(AUTH_LOGOUT_EVENT, { detail: { reason: 'user' } })
+      );
+    });
+    expect(screen.getByText('logged-out')).toBeInTheDocument();
+    expect(getAuth().startupRetry).toBeNull();
+    expect(toastMock).not.toHaveBeenCalled();
+  });
+
+  it('signing in over another restored account drops its cached data', async () => {
+    const { queryClient } = await renderSignedIn();
+    const clearSpy = vi.spyOn(queryClient, 'clear');
+    api.login.mockResolvedValue(tokens);
+    api.me.mockResolvedValue({ ...profile, id: '2', first_name: 'B' });
+    await act(() => getAuth().login({ email: 'b@b.c', password: 'pw' }));
+    expect(screen.getByText('hello B')).toBeInTheDocument();
+    expect(clearSpy).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe('AuthProvider login', () => {
   it('login stores token then loads me', async () => {
     await renderSignedOut();

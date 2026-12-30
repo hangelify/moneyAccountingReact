@@ -15,21 +15,25 @@ import { tokenStorage } from '@/auth/tokenStorage';
 import {
   AUTH_LOGOUT_EVENT,
   AUTH_TOKEN_EVENT,
-  refreshAccessToken,
   signOut,
+  withSessionLock,
 } from '@/auth/apiClient';
 import type { SignOutReason } from '@/auth/authChannel';
 import { authApi } from '@/api/auth';
+import { useSessionStartup, type StartupRetry } from './useSessionStartup';
 import { toast } from '@/components/ui/use-toast';
 import type {
   UserProfileDto,
   LoginRequest,
   RegisterRequest,
+  TokenResponseDto,
 } from '@/types/auth';
 
 interface AuthContextValue {
   user: UserProfileDto | null | undefined;
   isAuthenticated: boolean;
+  /** Set while `user` is undefined because startup could not reach the server. */
+  startupRetry: StartupRetry | null;
   login: (payload: LoginRequest) => Promise<void>;
   register: (payload: RegisterRequest) => Promise<void>;
   logout: () => Promise<void>;
@@ -93,19 +97,7 @@ export function AuthProvider({
     [navigate, queryClient, setUser, t]
   );
 
-  // Startup: the refresh cookie is HttpOnly, so always try it. In StrictMode
-  // both mounts share refreshAccessToken's in-flight promise; whichever
-  // resolves first sets the user, unless a sign-in/out already decided it.
-  useEffect(() => {
-    refreshAccessToken()
-      .then(() => authApi.me())
-      .then((profile) => {
-        if (userRef.current === undefined) setUser(profile);
-      })
-      .catch(() => {
-        if (userRef.current === undefined) setUser(null);
-      });
-  }, [setUser]);
+  const startupRetry = useSessionStartup({ user, userRef, setUser });
 
   useEffect(() => {
     const onLogout = (e: Event): void => {
@@ -113,20 +105,19 @@ export function AuthProvider({
       handleSignedOut(detail?.reason ?? 'expired');
     };
     // Another tab signed in or refreshed and its token is now ours: adopt its
-    // session if we have none, and switch user if it belongs to someone else
+    // session if we have none (also while startup keeps failing), and switch user if it belongs to someone else
     // (never show one account's data while requests run as another). A failed
     // me() leaves state alone; the interceptor handles 401s.
     const onToken = (): void => {
-      if (userRef.current === undefined) return; // startup decides
       authApi
         .me()
         .then((profile) => {
           const current = userRef.current;
-          if (current === null) {
+          if (current == null) {
             setUser(profile);
             return;
           }
-          if (current === undefined || current.id === profile.id) return;
+          if (current.id === profile.id) return;
           queryClient.clear();
           setUser(profile);
           void navigate('/dashboard', { replace: true });
@@ -141,24 +132,29 @@ export function AuthProvider({
     };
   }, [handleSignedOut, navigate, queryClient, setUser]);
 
-  const login = useCallback(
-    async (payload: LoginRequest): Promise<void> => {
-      const res = await authApi.login(payload);
-      tokenStorage.set(res);
+  const signIn = useCallback(
+    async (request: () => Promise<TokenResponseDto>): Promise<void> => {
+      await withSessionLock(async () => tokenStorage.set(await request()));
       const profile = await authApi.me();
+      // A startup attempt may have restored another account meanwhile.
+      if (userRef.current && userRef.current.id !== profile.id) {
+        queryClient.clear();
+      }
       setUser(profile);
     },
-    [setUser]
+    [queryClient, setUser]
+  );
+
+  const login = useCallback(
+    (payload: LoginRequest): Promise<void> =>
+      signIn(() => authApi.login(payload)),
+    [signIn]
   );
 
   const register = useCallback(
-    async (payload: RegisterRequest): Promise<void> => {
-      const res = await authApi.register(payload);
-      tokenStorage.set(res);
-      const profile = await authApi.me();
-      setUser(profile);
-    },
-    [setUser]
+    (payload: RegisterRequest): Promise<void> =>
+      signIn(() => authApi.register(payload)),
+    [signIn]
   );
 
   const logout = useCallback(async (): Promise<void> => {
@@ -186,6 +182,7 @@ export function AuthProvider({
       value={{
         user,
         isAuthenticated: user != null,
+        startupRetry,
         login,
         register,
         logout,
