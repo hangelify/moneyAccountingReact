@@ -117,7 +117,7 @@ it('lets a .light wrapper force the light tokens inside a dark page', () => {
 });
 
 describe.each(['root', 'dark'] as const)(
-  '%s destructive and muted text',
+  '%s theme: destructive, muted and chart colours',
   (theme) => {
     const over = (fg: string, bg: string, alpha: number): Rgb =>
       blend(token(theme, fg), token(theme, bg), alpha);
@@ -154,6 +154,19 @@ describe.each(['root', 'dark'] as const)(
         AA
       );
     });
+
+    // Non-text contrast: categories are filled with these, sub-categories
+    // outlined; their pale fills may stay below 3:1
+    it.each([1, 2, 3, 4, 5, 6, 7, 8])(
+      'chart-%i is 3:1 on card and page',
+      (n) => {
+        for (const surface of ['card', 'background']) {
+          expect(
+            contrast(token(theme, `chart-${String(n)}`), token(theme, surface))
+          ).toBeGreaterThanOrEqual(3);
+        }
+      }
+    );
   }
 );
 
