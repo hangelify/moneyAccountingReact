@@ -20,6 +20,9 @@ export function Header(): ReactElement {
   const [newBillTab, setNewBillTab] = useState<NewBillTab | undefined>();
   const [bankImportOpen, setBankImportOpen] = useState(false);
 
+  // The dialog must not open by itself after the next sign-in.
+  if (!isAuthenticated && bankImportOpen) setBankImportOpen(false);
+
   const openNewBill = (): void => {
     setNewBillTab(undefined);
     setNewBillOpen(true);

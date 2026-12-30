@@ -8,7 +8,7 @@ import { ThemeProvider } from '@/contexts/ThemeContext';
 import { HouseholdTestProvider } from '@/test/household';
 import { Header } from './Header';
 
-const auth = vi.hoisted(() => ({ isAuthenticated: true }));
+const auth = vi.hoisted(() => ({ isAuthenticated: true, userId: 'u1' }));
 const modal = vi.hoisted(() => ({
   last: null as { open: boolean; initialTab?: string } | null,
 }));
@@ -33,7 +33,9 @@ vi.mock('@/components/bankImports/BankImportDialog', () => ({
 vi.mock('@/contexts/AuthContext', () => ({
   useAuth: () => ({
     isAuthenticated: auth.isAuthenticated,
-    user: { email: 'a@b.co', first_name: 'Ann' },
+    user: auth.isAuthenticated
+      ? { id: auth.userId, email: 'a@b.co', first_name: 'Ann' }
+      : null,
     logout: vi.fn(),
   }),
 }));
@@ -49,8 +51,8 @@ vi.mock('@/components/bills/NewBillModal', () => ({
   },
 }));
 
-function renderHeader(): void {
-  render(
+function renderHeader(): () => void {
+  const tree = (): ReactElement => (
     <ThemeProvider>
       <HouseholdTestProvider>
         <MemoryRouter>
@@ -59,6 +61,8 @@ function renderHeader(): void {
       </HouseholdTestProvider>
     </ThemeProvider>
   );
+  const { rerender } = render(tree());
+  return () => rerender(tree());
 }
 
 describe('Header theme switch', () => {
@@ -107,6 +111,24 @@ describe('Header import from bank', () => {
       screen.getByRole('button', { name: 'Import from bank' })
     );
     expect(bankImport.last?.open).toBe(true);
+  });
+
+  it.each([
+    ['the same user', 'u1'],
+    ['another user', 'u2'],
+  ])('stays closed when %s signs in after a sign-out', async (_name, next) => {
+    auth.userId = 'u1';
+    const rerender = renderHeader();
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Import from bank' })
+    );
+    expect(bankImport.last?.open).toBe(true);
+    auth.isAuthenticated = false;
+    rerender();
+    auth.isAuthenticated = true;
+    auth.userId = next;
+    rerender();
+    expect(bankImport.last?.open).toBe(false);
   });
 
   it('is absent while the import is switched off', async () => {
