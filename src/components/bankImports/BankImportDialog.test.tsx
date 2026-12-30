@@ -128,14 +128,15 @@ describe('BankImportDialog', () => {
     expect(input).toHaveAttribute('accept', 'application/pdf,.pdf');
     await userEvent.upload(input, makeFile());
 
-    expect(screen.getByRole('status')).toHaveTextContent(READING);
+    await screen.findByText(READING, { selector: '[role=status]' });
     expect(area(READING)).toHaveAttribute('aria-disabled', 'true');
     await waitFor(() => expect(mock.history.post).toHaveLength(1));
     expect(onOpenChange).not.toHaveBeenCalled();
 
     answer([201, { id: 'i1' }]);
     await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
-    expect(location()).toBe('/bank-imports/i1?hid=hh-1');
+    // The router commits a navigation in a transition, so a moment later.
+    await waitFor(() => expect(location()).toBe('/bank-imports/i1?hid=hh-1'));
   });
 
   describe('budget', () => {
@@ -261,11 +262,13 @@ describe('BankImportDialog', () => {
     );
 
     it('a lost budget is left to the common message', async () => {
-      mock.onPost(UPLOAD_1).reply(403, {});
+      const answer = heldReply(mock);
       renderDialog();
       choose();
+      await screen.findByRole('button', { name: READING });
       await waitFor(() => expect(mock.history.post).toHaveLength(1));
-      await waitFor(() => expect(area()).toBeInTheDocument());
+      answer([403, {}]);
+      await screen.findByRole('button', { name: DROP });
       expect(screen.queryByRole('alert')).toBeNull();
     });
 
@@ -286,7 +289,7 @@ describe('BankImportDialog', () => {
       expect(link).toHaveAttribute('href', '/bank-imports/i9?hid=hh-1');
       await userEvent.click(link);
       expect(onOpenChange).toHaveBeenCalledWith(false);
-      expect(location()).toBe('/bank-imports/i9?hid=hh-1');
+      await waitFor(() => expect(location()).toBe('/bank-imports/i9?hid=hh-1'));
     });
 
     it('the same file after a lost connection leads to its import', async () => {
@@ -356,12 +359,12 @@ describe('BankImportDialog', () => {
       expect(screen.queryByRole('alert')).toBeNull();
     });
 
-    it('are gone when the next upload starts', () => {
+    it('are gone when the next upload starts', async () => {
       heldReply(mock);
       renderDialog();
       choose(makeFile('a.png', 'image/png'));
       choose();
-      expect(screen.getByRole('status')).toHaveTextContent(READING);
+      await screen.findByText(READING, { selector: '[role=status]' });
       expect(screen.queryByRole('alert')).toBeNull();
     });
   });
