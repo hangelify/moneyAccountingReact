@@ -26,6 +26,7 @@ import {
   AUTH_LOGOUT_EVENT,
   AUTH_TOKEN_EVENT,
   refreshAccessToken,
+  withSessionLock,
 } from './apiClient';
 import { tokenStorage } from './tokenStorage';
 import { ApiError } from './apiError';
@@ -480,5 +481,50 @@ describe('apiClient — refresh failure handling', () => {
     expect(logoutEvents[0]?.detail.reason).toBe('user');
     expect(channel.post).not.toHaveBeenCalled();
     expect(tokenStorage.getAccessToken()).toBeNull();
+  });
+});
+
+describe('withSessionLock', () => {
+  const signIn = (order: string[] = []): Promise<void> =>
+    withSessionLock(() => {
+      order.push('sign-in');
+      tokenStorage.set(tokenRes('b'), { broadcast: false });
+      return Promise.resolve();
+    });
+
+  it('a sign-in waits for the refresh in flight, so its token is the last one', async () => {
+    const order: string[] = [];
+    let answer!: (reply: [number, unknown]) => void;
+    replyRefresh(() => {
+      order.push('refresh');
+      return new Promise((resolve) => {
+        answer = resolve;
+      });
+    });
+    const refreshed = refreshAccessToken();
+    await vi.waitFor(() => expect(refreshCalls).toBe(1));
+    const signedIn = signIn(order);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(order).toEqual(['refresh']);
+
+    answer([200, tokenRes('a')]);
+    await Promise.all([refreshed, signedIn]);
+    expect(order).toEqual(['refresh', 'sign-in']);
+    expect(tokenStorage.getAccessToken()).toBe('b');
+  });
+
+  it('a refresh queued behind a sign-in does not reach the network', async () => {
+    replyRefresh(() => [200, tokenRes('a')]);
+    await Promise.all([signIn(), refreshAccessToken()]);
+    expect(refreshCalls).toBe(0);
+    expect(tokenStorage.getAccessToken()).toBe('b');
+  });
+
+  it('a failed change does not block the next one', async () => {
+    await expect(
+      withSessionLock(() => Promise.reject(new Error('no')))
+    ).rejects.toThrow('no');
+    await signIn();
+    expect(tokenStorage.getAccessToken()).toBe('b');
   });
 });

@@ -8,7 +8,11 @@ import { ThemeProvider } from '@/contexts/ThemeContext';
 import { HouseholdTestProvider } from '@/test/household';
 import { Header } from './Header';
 
-const auth = vi.hoisted(() => ({ isAuthenticated: true, userId: 'u1' }));
+const auth = vi.hoisted(() => ({
+  isAuthenticated: true,
+  userId: 'u1',
+  startupRetry: null as { retryAt: number } | null,
+}));
 const modal = vi.hoisted(() => ({
   last: null as { open: boolean; initialTab?: string } | null,
 }));
@@ -36,6 +40,7 @@ vi.mock('@/contexts/AuthContext', () => ({
     user: auth.isAuthenticated
       ? { id: auth.userId, email: 'a@b.co', first_name: 'Ann' }
       : null,
+    startupRetry: auth.startupRetry,
     logout: vi.fn(),
   }),
 }));
@@ -80,6 +85,25 @@ describe('Header theme switch', () => {
     expect(
       screen.getByRole('button', { name: 'Change theme' })
     ).toBeInTheDocument();
+  });
+});
+
+describe('Header sign-in links', () => {
+  const links = (): (string | null)[] =>
+    screen.getAllByRole('link').map((link) => link.textContent);
+
+  it('are shown to guests, but not while startup is being retried', () => {
+    auth.isAuthenticated = false;
+    const rerender = renderHeader();
+    expect(links()).toEqual(['AccountingApp', 'Login', 'Register']);
+
+    auth.startupRetry = { retryAt: 1 };
+    try {
+      rerender();
+      expect(links()).toEqual(['AccountingApp']);
+    } finally {
+      auth.startupRetry = null;
+    }
   });
 });
 

@@ -15,7 +15,7 @@ import { BANK_IMPORT_ENABLED } from '@/const/bankImports';
 
 export function Header(): ReactElement {
   const { t } = useTranslation('header');
-  const { isAuthenticated, user } = useAuth();
+  const { isAuthenticated, user, startupRetry } = useAuth();
   const [newBillOpen, setNewBillOpen] = useState(false);
   const [newBillTab, setNewBillTab] = useState<NewBillTab | undefined>();
   const [bankImportOpen, setBankImportOpen] = useState(false);
@@ -65,12 +65,17 @@ export function Header(): ReactElement {
           ) : (
             <>
               <ThemeToggle />
-              <Button variant="ghost" asChild>
-                <Link to="/login">{t('auth.login')}</Link>
-              </Button>
-              <Button asChild>
-                <Link to="/register">{t('auth.register')}</Link>
-              </Button>
+              {/* Until startup gets an answer this may not be a guest. */}
+              {!startupRetry && (
+                <>
+                  <Button variant="ghost" asChild>
+                    <Link to="/login">{t('auth.login')}</Link>
+                  </Button>
+                  <Button asChild>
+                    <Link to="/register">{t('auth.register')}</Link>
+                  </Button>
+                </>
+              )}
             </>
           )}
         </div>

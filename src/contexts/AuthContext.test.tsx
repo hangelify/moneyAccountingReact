@@ -301,6 +301,48 @@ describe('AuthProvider startup failures', () => {
   });
 });
 
+describe('AuthProvider startup and other session changes', () => {
+  async function renderWaiting(): Promise<void> {
+    refreshMock.mockRejectedValue(new ApiError(503, undefined, {}, 'down'));
+    renderAuth();
+    await waitFor(() => {
+      expect(getAuth().startupRetry?.retryAt).toBeTruthy();
+    });
+  }
+
+  it("another tab's token while waiting → signs in without the countdown", async () => {
+    await renderWaiting();
+    api.me.mockResolvedValue(profile);
+    act(() => {
+      window.dispatchEvent(new CustomEvent(AUTH_TOKEN_EVENT));
+    });
+    expect(await screen.findByText('hello A')).toBeInTheDocument();
+    expect(getAuth().startupRetry).toBeNull();
+  });
+
+  it('a sign-out in another tab while waiting → logged-out', async () => {
+    await renderWaiting();
+    act(() => {
+      window.dispatchEvent(
+        new CustomEvent(AUTH_LOGOUT_EVENT, { detail: { reason: 'user' } })
+      );
+    });
+    expect(screen.getByText('logged-out')).toBeInTheDocument();
+    expect(getAuth().startupRetry).toBeNull();
+    expect(toastMock).not.toHaveBeenCalled();
+  });
+
+  it('signing in over another restored account drops its cached data', async () => {
+    const { queryClient } = await renderSignedIn();
+    const clearSpy = vi.spyOn(queryClient, 'clear');
+    api.login.mockResolvedValue(tokens);
+    api.me.mockResolvedValue({ ...profile, id: '2', first_name: 'B' });
+    await act(() => getAuth().login({ email: 'b@b.c', password: 'pw' }));
+    expect(screen.getByText('hello B')).toBeInTheDocument();
+    expect(clearSpy).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe('AuthProvider login', () => {
   it('login stores token then loads me', async () => {
     await renderSignedOut();
