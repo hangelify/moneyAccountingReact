@@ -169,6 +169,8 @@ npm run verify
 ```
 
 It runs, in order and stopping at the first failure: `type-check` → `lint` → `format:check` → `arch` → `dup` → `knip` → `test:run`.
+A green run is remembered for that exact code (files, installed packages, Node major): running it again without
+changes finishes at once, also after committing the same files. Git-ignored files such as `.env` are not compared. `npm run verify -- --force` runs it anyway.
 "Done" means `npm run verify` is green. CI (`.github/workflows/ci.yml`) runs the same scripts as
 separate jobs plus `build`; keep both in sync when a step is added.
 
