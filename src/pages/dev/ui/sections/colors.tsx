@@ -15,6 +15,10 @@ const SURFACES = [
   { name: 'secondary', swatch: 'bg-secondary text-secondary-foreground' },
   { name: 'accent', swatch: 'bg-accent text-accent-foreground' },
   { name: 'foreground', swatch: 'bg-foreground text-background' },
+  {
+    name: 'destructive-text',
+    swatch: 'bg-destructive-text text-background',
+  },
 ];
 
 const STATES = [

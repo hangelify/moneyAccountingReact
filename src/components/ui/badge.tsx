@@ -13,7 +13,7 @@ const badgeVariants = cva(
         success: 'bg-success/10 text-success',
         warning: 'bg-warning/10 text-warning',
         info: 'bg-info/10 text-info',
-        // text-destructive is below AA on its own tint (HAN-112)
+        // Plain text on the red tint, by design (HAN-110)
         destructive:
           'border border-destructive/40 bg-destructive/10 text-foreground',
       },

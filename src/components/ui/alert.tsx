@@ -11,7 +11,7 @@ const alertVariants = cva(
         info: 'border-info/40 bg-info/10 text-info',
         success: 'border-success/40 bg-success/10 text-success',
         warning: 'border-warning/40 bg-warning/10 text-warning',
-        // text-destructive is below AA on its own tint (HAN-112)
+        // Plain text on the red tint, by design (HAN-110)
         destructive: 'border-destructive/40 bg-destructive/10 text-foreground',
       },
     },

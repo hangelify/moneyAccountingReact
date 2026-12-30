@@ -21,7 +21,8 @@
 | `primary` / `primary-foreground` | главная кнопка, акцент |
 | `secondary` / `secondary-foreground` | второстепенная кнопка |
 | `accent` / `accent-foreground` | подсветка при наведении, выбранный пункт |
-| `destructive` / `destructive-foreground` | ошибка, удаление |
+| `destructive` / `destructive-foreground` | заливка: кнопка удаления, тост ошибки |
+| `destructive-text` | красный текст, рамка и кольцо; `text-`, `border-` и `ring-destructive` берут его сами. Для тонкой красной графики — `bg-destructive-text` |
 | `success` / `success-foreground` | успех: сохранено, подтверждено |
 | `warning` / `warning-foreground` | внимание: расхождение сумм, возможный дубликат, низкая уверенность AI |
 | `info` / `info-foreground` | нейтральная подсказка |
@@ -33,7 +34,7 @@
 `DEFAULT` — насыщенный цвет, `foreground` — текст поверх него.
 
 - **Мягкая поверхность** (баннер, бейдж): `border-<state>/40 bg-<state>/10 text-<state>`.
-  У `destructive` на мягкой поверхности текст — `text-foreground`: `text-destructive` там не проходит AA (HAN-112).
+  У `destructive` на мягкой поверхности текст — `text-foreground`, так решено в HAN-110.
 - **Иконка или текст:** `text-<state>`.
 - **Сплошная заливка:** `bg-<state> text-<state>-foreground`.
 - **Всплывающие элементы** (тост, поповер) лежат поверх страницы и должны быть непрозрачными.

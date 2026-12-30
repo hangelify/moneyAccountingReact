@@ -70,7 +70,7 @@ describe('LimitReportRow', () => {
     const bar = screen.getByRole('progressbar', { name: 'Food' });
     expect(bar).toHaveAttribute('aria-valuenow', '100');
     expect(bar.getAttribute('aria-valuetext')).toBe('112%, Over by €12.00');
-    expect(bar.firstElementChild).toHaveClass('bg-destructive');
+    expect(bar.firstElementChild).toHaveClass('bg-destructive-text');
   });
 
   it('shows an ok row', () => {
