@@ -59,7 +59,7 @@ function reasonFrom(error: unknown): SignOutReason {
 }
 
 /** Only a 401 from /auth/refresh means the session is over. */
-function isSessionOver(error: unknown): boolean {
+export function isSessionOver(error: unknown): boolean {
   return error instanceof ApiError && error.status === 401;
 }
 

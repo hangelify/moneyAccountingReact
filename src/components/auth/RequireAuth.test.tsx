@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import { MemoryRouter, Routes, Route } from 'react-router-dom';
 import { RequireAuth } from './RequireAuth';
 
@@ -16,6 +16,8 @@ vi.mock('@/contexts/AuthContext', async () => {
   };
 });
 import { useAuth } from '@/contexts/AuthContext';
+import userEvent from '@testing-library/user-event';
+import '@/i18n';
 
 const profile = {
   id: '1',
@@ -26,6 +28,19 @@ const profile = {
   created_at: '2026-01-01',
   updated_at: '2026-01-01',
 } as const;
+
+type Auth = ReturnType<typeof useAuth>;
+
+function waiting(retry: Partial<NonNullable<Auth['startupRetry']>>): Auth {
+  return {
+    user: undefined,
+    isAuthenticated: false,
+    startupRetry: { retryAt: null, retryNow: vi.fn(), ...retry },
+    login: vi.fn(),
+    register: vi.fn(),
+    logout: vi.fn(),
+  };
+}
 
 function renderAt(initial: string): void {
   render(
@@ -64,5 +79,45 @@ describe('RequireAuth', () => {
     (useAuth as ReturnType<typeof vi.fn>).mockReturnValue({ user: profile });
     renderAt('/dashboard');
     expect(screen.getByText('secret')).toBeInTheDocument();
+  });
+
+  it('counts down to the next attempt, still on the same page', () => {
+    vi.useFakeTimers();
+    try {
+      vi.mocked(useAuth).mockReturnValue(
+        waiting({ retryAt: Date.now() + 24_000 })
+      );
+      renderAt('/dashboard');
+      expect(screen.getByRole('alert')).toHaveTextContent(
+        "Can't reach your account right now"
+      );
+      expect(screen.getByText('Trying again in 24 s')).toBeInTheDocument();
+      expect(screen.queryByText('login-page')).not.toBeInTheDocument();
+      expect(screen.queryByText('secret')).not.toBeInTheDocument();
+
+      act(() => {
+        vi.advanceTimersByTime(4_000);
+      });
+      expect(screen.getByText('Trying again in 20 s')).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('the button tries again at once', async () => {
+    const retryNow = vi.fn();
+    vi.mocked(useAuth).mockReturnValue(
+      waiting({ retryAt: Date.now() + 24_000, retryNow })
+    );
+    renderAt('/dashboard');
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(retryNow).toHaveBeenCalledTimes(1);
+  });
+
+  it('while an attempt runs the button is disabled', () => {
+    vi.mocked(useAuth).mockReturnValue(waiting({ retryAt: null }));
+    renderAt('/dashboard');
+    expect(screen.getByText('Trying again…')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeDisabled();
   });
 });

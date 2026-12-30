@@ -12,14 +12,10 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { tokenStorage } from '@/auth/tokenStorage';
-import {
-  AUTH_LOGOUT_EVENT,
-  AUTH_TOKEN_EVENT,
-  refreshAccessToken,
-  signOut,
-} from '@/auth/apiClient';
+import { AUTH_LOGOUT_EVENT, AUTH_TOKEN_EVENT, signOut } from '@/auth/apiClient';
 import type { SignOutReason } from '@/auth/authChannel';
 import { authApi } from '@/api/auth';
+import { useSessionStartup, type StartupRetry } from './useSessionStartup';
 import { toast } from '@/components/ui/use-toast';
 import type {
   UserProfileDto,
@@ -30,6 +26,8 @@ import type {
 interface AuthContextValue {
   user: UserProfileDto | null | undefined;
   isAuthenticated: boolean;
+  /** Set while `user` is undefined because startup could not reach the server. */
+  startupRetry: StartupRetry | null;
   login: (payload: LoginRequest) => Promise<void>;
   register: (payload: RegisterRequest) => Promise<void>;
   logout: () => Promise<void>;
@@ -93,19 +91,7 @@ export function AuthProvider({
     [navigate, queryClient, setUser, t]
   );
 
-  // Startup: the refresh cookie is HttpOnly, so always try it. In StrictMode
-  // both mounts share refreshAccessToken's in-flight promise; whichever
-  // resolves first sets the user, unless a sign-in/out already decided it.
-  useEffect(() => {
-    refreshAccessToken()
-      .then(() => authApi.me())
-      .then((profile) => {
-        if (userRef.current === undefined) setUser(profile);
-      })
-      .catch(() => {
-        if (userRef.current === undefined) setUser(null);
-      });
-  }, [setUser]);
+  const startupRetry = useSessionStartup({ user, userRef, setUser });
 
   useEffect(() => {
     const onLogout = (e: Event): void => {
@@ -186,6 +172,7 @@ export function AuthProvider({
       value={{
         user,
         isAuthenticated: user != null,
+        startupRetry,
         login,
         register,
         logout,
