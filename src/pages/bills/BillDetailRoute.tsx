@@ -3,11 +3,11 @@ import type { ReactElement } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { LoadingFallback } from '@/components/common/LoadingFallback';
+import { useLinkHousehold } from '@/hooks/useLinkHousehold';
 import { billDetailParent } from '@/lib/billDetailParent';
 import { useMediaQuery } from '@/lib/useMediaQuery';
 import { BillDetailDrawer } from './BillDetailDrawer';
 import { BillDetailPage } from './BillDetailPage';
-import { useBillLinkHousehold } from './useBillLinkHousehold';
 
 function BillInaccessible(): ReactElement {
   const { t } = useTranslation(['households', 'bills']);
@@ -29,7 +29,7 @@ function BillInaccessible(): ReactElement {
 // drawer over the list on mobile. A link's budget is applied first.
 export function BillDetailRoute(): ReactElement | null {
   const isDesktop = useMediaQuery('(min-width: 768px)');
-  const linkState = useBillLinkHousehold();
+  const linkState = useLinkHousehold();
   if (linkState === 'pending') return <LoadingFallback />;
   if (linkState === 'inaccessible') return <BillInaccessible />;
   return isDesktop ? <BillDetailPage /> : <BillDetailDrawer />;

@@ -1,0 +1,30 @@
+{
+  "page": {
+    "title": "Bank statement",
+    "bank": "Bank",
+    "unknownBank": "Unknown bank",
+    "status": "Status",
+    "uploaded": "Uploaded",
+    "total": "Operations",
+    "comingSoon": "Reviewing the operations and turning them into bills is coming soon.",
+    "notFound": "This import isn't in the current budget.",
+    "inaccessible": "This import is in a budget you can't access.",
+    "loadFailed": "Couldn't load the import.",
+    "toBills": "Go to bills"
+  },
+  "status": {
+    "processing": "Being read",
+    "pending": "Waiting for review",
+    "confirmed": "Imported",
+    "cancelled": "Cancelled",
+    "failed": "Not read"
+  },
+  "counts": {
+    "new": "New",
+    "created": "Bills created",
+    "linked": "Linked to bills",
+    "already_imported": "Imported before",
+    "skipped": "Not expenses",
+    "skipped_by_user": "Skipped by you"
+  }
+}

@@ -10,6 +10,7 @@ import households from './locales/en/households.json';
 import dashboard from './locales/en/dashboard.json';
 import limits from './locales/en/limits.json';
 import categoryGroups from './locales/en/categoryGroups.json';
+import bankImports from './locales/en/bankImports.json';
 
 void i18n.use(initReactI18next).init({
   resources: {
@@ -23,6 +24,7 @@ void i18n.use(initReactI18next).init({
       dashboard,
       limits,
       categoryGroups,
+      bankImports,
     },
   },
   lng: 'en',
@@ -38,6 +40,7 @@ void i18n.use(initReactI18next).init({
     'dashboard',
     'limits',
     'categoryGroups',
+    'bankImports',
   ],
   interpolation: { escapeValue: false },
 });
