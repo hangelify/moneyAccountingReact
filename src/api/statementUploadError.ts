@@ -5,10 +5,10 @@ const REPEATED_FILE_STATUSES = ['processing', 'pending', 'confirmed'] as const;
 type RepeatedFileStatus = (typeof REPEATED_FILE_STATUSES)[number];
 
 export type StatementUploadFailure =
+  | { kind: 'cancelled' }
+  | { kind: 'forbidden' }
   | {
       kind:
-        | 'cancelled'
-        | 'forbidden'
         | 'import_cancelled'
         | 'unsupported_file'
         | 'parse_failed'

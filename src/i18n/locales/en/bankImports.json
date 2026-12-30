@@ -1,4 +1,30 @@
 {
+  "dialog": {
+    "title": "Import from bank",
+    "description": "Upload a PDF statement from your bank. No bills are created until you review it.",
+    "noBudget": "No budget available. Statements can't be imported right now.",
+    "drop": "Drop a PDF here or click to choose",
+    "constraints": "One PDF file, up to 5 MB",
+    "reading": "Reading the statement…",
+    "openImport": "Open the import"
+  },
+  "problem": {
+    "unsupported_format": "Only PDF statements can be imported.",
+    "empty_file": "This file is empty. Choose another one.",
+    "too_large": "This file is larger than 5 MB.",
+    "unsupported_file": "We couldn't read this file as a bank statement. It may be password-protected, scanned, or from a bank we don't support yet.",
+    "parse_failed": "We recognized the bank, but couldn't read any operations in this statement.",
+    "import_cancelled": "This import was cancelled while the file was being read. Choose the file to upload it again.",
+    "busy": "Another statement is being read. Try again in {{seconds}} s.",
+    "rate_limited": "Too many uploads. Try again in {{seconds}} s.",
+    "connection": "The connection was lost. The statement may already be uploaded: choose the same file to check.",
+    "failed": "The statement wasn't imported. Please try again.",
+    "already_imported": {
+      "processing": "This file is being read right now.",
+      "pending": "This statement is already uploaded and waits for review.",
+      "confirmed": "This statement has already been imported."
+    }
+  },
   "page": {
     "title": "Bank statement",
     "bank": "Bank",

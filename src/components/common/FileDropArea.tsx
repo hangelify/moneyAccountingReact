@@ -8,7 +8,7 @@ interface FileDropAreaProps {
   disabled?: boolean | undefined;
   icon: ReactNode;
   title: string;
-  hint?: string;
+  hint?: string | undefined;
   /** Never called with an empty list. */
   onFiles: (files: File[]) => void;
 }
