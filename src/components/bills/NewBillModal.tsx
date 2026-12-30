@@ -26,7 +26,7 @@ import { tokenStorage } from '@/auth/tokenStorage';
 import { useAuth } from '@/contexts/AuthContext';
 import { useHouseholds } from '@/contexts/HouseholdContext';
 import { toParsePhotoFailure } from '@/api/parsePhotoError';
-import { HouseholdSelect } from './HouseholdSelect';
+import { HouseholdPicker } from './HouseholdPicker';
 import { SegmentedTabs } from '@/components/ui/segmented-tabs';
 import { ManualExpensesForm } from './manual/ManualExpensesForm';
 
@@ -72,16 +72,9 @@ export function NewBillModal({
   onOpenChange,
   initialTab,
 }: NewBillModalProps): ReactElement {
-  const { t } = useTranslation(['bills', 'common', 'errors', 'households']);
+  const { t } = useTranslation(['bills', 'common', 'errors']);
   const navigate = useNavigate();
-  const {
-    status,
-    households,
-    activeHousehold,
-    setActiveHouseholdId,
-    handleForbidden,
-    refetch,
-  } = useHouseholds();
+  const { status, activeHousehold, handleForbidden } = useHouseholds();
   const hid = status === 'ready' ? (activeHousehold?.id ?? null) : null;
   const setDraft = useBillDraftStore((s) => s.setDraft);
   const userId = useAuth().user?.id ?? null;
@@ -420,34 +413,10 @@ export function NewBillModal({
             </DialogDescription>
           </DialogHeader>
 
-          {households.length > 1 && activeHousehold && (
-            <HouseholdSelect
-              households={households}
-              value={activeHousehold.id}
-              onChange={setActiveHouseholdId}
-              disabled={busy || manualSending}
-            />
-          )}
-          {status === 'empty' && (
-            <p className="text-sm text-muted-foreground">
-              {t('bills:newBillModal.noHousehold')}
-            </p>
-          )}
-          {status === 'error' && (
-            <div className="flex items-center justify-between gap-2 text-sm">
-              <p className="font-medium text-destructive">
-                {t('households:loadFailed')}
-              </p>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => void refetch()}
-              >
-                {t('households:retry')}
-              </Button>
-            </div>
-          )}
+          <HouseholdPicker
+            disabled={busy || manualSending}
+            emptyText={t('bills:newBillModal.noHousehold')}
+          />
 
           <SegmentedTabs
             aria-label={t('bills:newBillModal.tabs.label')}

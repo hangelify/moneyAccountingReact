@@ -4,6 +4,7 @@ import type { ReactElement } from 'react';
 import { Header } from '@/components/Header';
 import { RequireAuth } from '@/components/auth/RequireAuth';
 import { LoadingFallback } from '@/components/common/LoadingFallback';
+import { BANK_IMPORT_ENABLED } from '@/const/bankImports';
 
 // Lazy load pages
 const HouseholdsPage = lazy(() =>
@@ -83,6 +84,11 @@ const BillDetailRoute = lazy(() =>
     default: m.BillDetailRoute,
   }))
 );
+const BankImportPage = lazy(() =>
+  import('@/pages/bankImports/BankImportPage').then((m) => ({
+    default: m.BankImportPage,
+  }))
+);
 
 // Component showcase (HAN-107): dev builds only. In production the condition
 // is a constant false and Vite drops the import with the page.
@@ -126,6 +132,12 @@ function App(): ReactElement {
             <Route path="/bills" element={guard(<BillsCards />)}>
               <Route path=":id" element={<BillDetailRoute />} />
             </Route>
+            {BANK_IMPORT_ENABLED && (
+              <Route
+                path="/bank-imports/:id"
+                element={guard(<BankImportPage />)}
+              />
+            )}
             <Route path="/households" element={guard(<HouseholdsPage />)} />
             <Route
               path="/households/:id/limits"

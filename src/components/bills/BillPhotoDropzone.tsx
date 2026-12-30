@@ -6,9 +6,13 @@ import {
 } from 'react';
 import { ImageIcon, Plus, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { FileDropArea } from '@/components/common/FileDropArea';
 import { Button } from '@/components/ui/button';
 import { BATCH_MAX_FILES, BILL_IMAGE_MIME_TYPES } from '@/const/bills';
+import { droppedFiles, takeInputFiles } from '@/lib/fileInput';
 import { cn } from '@/lib/utils';
+
+const ACCEPT = BILL_IMAGE_MIME_TYPES.join(',');
 
 export interface SelectedPhoto {
   file: File;
@@ -41,16 +45,15 @@ export function BillPhotoDropzone({
   };
 
   const handleInput = (e: ChangeEvent<HTMLInputElement>): void => {
-    const picked = Array.from(e.target.files ?? []);
+    const picked = takeInputFiles(e.target);
     if (picked.length > 0) onAdd(picked);
-    e.target.value = '';
   };
 
   const handleDrop = (e: DragEvent<HTMLElement>): void => {
     e.preventDefault();
     if (disabled) return;
-    const dropped = Array.from(e.dataTransfer.files);
-    if (dropped.length > 0) onAdd(multiple ? dropped : dropped.slice(0, 1));
+    const dropped = droppedFiles(e.dataTransfer, multiple);
+    if (dropped.length > 0) onAdd(dropped);
   };
 
   const removeLabel = t('newBillModal.dropzone.remove');
@@ -59,14 +62,16 @@ export function BillPhotoDropzone({
 
   return (
     <div className="space-y-2">
-      <input
-        ref={inputRef}
-        type="file"
-        accept={BILL_IMAGE_MIME_TYPES.join(',')}
-        multiple={multiple}
-        className="hidden"
-        onChange={handleInput}
-      />
+      {first && (
+        <input
+          ref={inputRef}
+          type="file"
+          accept={ACCEPT}
+          multiple={multiple}
+          className="hidden"
+          onChange={handleInput}
+        />
+      )}
 
       {photos.length > 1 ? (
         <ul
@@ -167,36 +172,19 @@ export function BillPhotoDropzone({
           )}
         </div>
       ) : (
-        <div
-          role="button"
-          tabIndex={disabled ? -1 : 0}
-          aria-disabled={disabled}
-          onClick={openPicker}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' || e.key === ' ') {
-              e.preventDefault();
-              openPicker();
-            }
-          }}
-          onDragOver={(e) => e.preventDefault()}
-          onDrop={handleDrop}
-          className={cn(
-            'flex cursor-pointer flex-col items-center justify-center gap-2 rounded-md border-2 border-dashed p-8 text-center transition-colors',
-            disabled
-              ? 'pointer-events-none opacity-50'
-              : 'hover:border-primary hover:bg-accent/30'
-          )}
-        >
-          <ImageIcon className="h-8 w-8 text-muted-foreground" />
-          <p className="text-sm font-medium">
-            {t('newBillModal.dropzone.empty')}
-          </p>
-          <p className="text-xs text-muted-foreground">
-            {multiple
+        <FileDropArea
+          accept={ACCEPT}
+          multiple={multiple}
+          disabled={disabled}
+          icon={<ImageIcon className="h-8 w-8 text-muted-foreground" />}
+          title={t('newBillModal.dropzone.empty')}
+          hint={
+            multiple
               ? t('newBillModal.dropzone.constraints')
-              : t('newBillModal.dropzone.constraintsSingle')}
-          </p>
-        </div>
+              : t('newBillModal.dropzone.constraintsSingle')
+          }
+          onFiles={onAdd}
+        />
       )}
 
       {clientError && (

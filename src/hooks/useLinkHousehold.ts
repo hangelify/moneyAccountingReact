@@ -4,17 +4,17 @@ import { useTranslation } from 'react-i18next';
 import { toast } from '@/components/ui/use-toast';
 import { useHouseholds } from '@/contexts/HouseholdContext';
 
-export type BillLinkState = 'ready' | 'pending' | 'inaccessible';
+export type LinkState = 'ready' | 'pending' | 'inaccessible';
 
 /** A link's budget, tagged with the history entry the link opened. */
-interface BillLink {
+interface HouseholdLink {
   hid: string;
   key: string;
 }
 
-const LINK_STATE = 'billLink';
+const LINK_STATE = 'householdLink';
 
-function readPendingLink(state: unknown): BillLink | null {
+function readPendingLink(state: unknown): HouseholdLink | null {
   if (typeof state !== 'object' || state === null) return null;
   const link = (state as Record<string, unknown>)[LINK_STATE];
   if (typeof link !== 'object' || link === null) return null;
@@ -25,20 +25,21 @@ function readPendingLink(state: unknown): BillLink | null {
 }
 
 /**
- * Applies the budget a bill link carries (`?hid=`): switches to it once per
- * link, then drops `hid` from the address so a later manual switch sticks.
+ * Applies the budget a link to a bill or an import carries (`?hid=`):
+ * switches to it once per link, then drops `hid` from the address so a later
+ * manual switch sticks.
  * Until the switch lands, the link waits in history state. An unknown
  * budget triggers one list refetch per link before it counts as
  * inaccessible.
  */
-export function useBillLinkHousehold(): BillLinkState {
+export function useLinkHousehold(): LinkState {
   const { t } = useTranslation('households');
   const { status, households, activeHousehold, setActiveHouseholdId, refetch } =
     useHouseholds();
   const location = useLocation();
   const navigate = useNavigate();
   const urlHid = new URLSearchParams(location.search).get('hid');
-  const link: BillLink | null =
+  const link: HouseholdLink | null =
     urlHid === null
       ? readPendingLink(location.state)
       : { hid: urlHid, key: location.key };
@@ -56,7 +57,7 @@ export function useBillLinkHousehold(): BillLinkState {
   useEffect(() => {
     if (linkHid === null || linkKey === null || !ready) return;
     // Drops hid from the address; `pending` keeps the link until it lands.
-    const settle = (pending: BillLink | null): void => {
+    const settle = (pending: HouseholdLink | null): void => {
       const params = new URLSearchParams(location.search);
       params.delete('hid');
       const qs = params.toString();

@@ -7,6 +7,8 @@ import type { ReactElement } from 'react';
 interface DesktopNavProps {
   onOpenNewBill: () => void;
   onOpenQuickEntry: () => void;
+  /** Without it there is no import button. */
+  onOpenBankImport?: (() => void) | undefined;
 }
 
 const navLinkClass = ({ isActive }: { isActive: boolean }): string =>
@@ -20,10 +22,11 @@ const navLinkClass = ({ isActive }: { isActive: boolean }): string =>
 export function DesktopNav({
   onOpenNewBill,
   onOpenQuickEntry,
+  onOpenBankImport,
 }: DesktopNavProps): ReactElement {
   const { t } = useTranslation('header');
   return (
-    <nav className="hidden items-center gap-6 md:flex">
+    <nav className="hidden items-center gap-4 xl:flex">
       <NavLink to="/" end className={navLinkClass}>
         {t('nav.home')}
       </NavLink>
@@ -39,6 +42,11 @@ export function DesktopNav({
       <Button variant="outline" size="sm" onClick={onOpenQuickEntry}>
         {t('nav.quickEntry')}
       </Button>
+      {onOpenBankImport && (
+        <Button variant="outline" size="sm" onClick={onOpenBankImport}>
+          {t('nav.bankImport')}
+        </Button>
+      )}
       <Button variant="default" size="sm" onClick={onOpenNewBill}>
         {t('nav.newBill')}
       </Button>

@@ -63,7 +63,7 @@ export function UserMenu({
             <User className="h-4 w-4" />
           </span>
           {!compact && (
-            <span className="max-w-[10rem] truncate text-sm font-medium">
+            <span className="max-w-[7rem] truncate text-sm font-medium">
               {name}
             </span>
           )}
