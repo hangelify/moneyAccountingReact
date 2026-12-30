@@ -34,6 +34,12 @@ interface Tip {
 const radii = (arc: SunburstArc): readonly [number, number] =>
   arc.ring === 'inner' ? RADII.inner : RADII.outer;
 
+// Wider with an outline: the neighbouring arc covers part of a shared edge.
+function strokeWidth(outlined: boolean, active: boolean): number {
+  if (outlined) return active ? 0.03 : 0.012;
+  return active ? 0.02 : 0.006;
+}
+
 export function SpendingSunburst({
   data,
   centreLabel,
@@ -178,6 +184,7 @@ export function SpendingSunburst({
         {arcs.map((arc) => {
           const [r0, r1] = radii(arc);
           const active = arc.key === highlightedKey || arc.key === tip?.arc.key;
+          const style = segmentStyle(arc, hatch);
           return (
             <path
               key={`${arc.ring}-${arc.key}`}
@@ -194,9 +201,9 @@ export function SpendingSunburst({
                 amount: money(arc.total),
                 share: arc.share.toFixed(2),
               })}
-              style={segmentStyle(arc, hatch)}
+              style={style}
               stroke="hsl(var(--card))"
-              strokeWidth={active ? 0.02 : 0.006}
+              strokeWidth={strokeWidth(style.stroke !== undefined, active)}
               className="cursor-pointer outline-none transition-[stroke-width] focus-visible:opacity-80"
               onClick={() => activate(arc)}
               onKeyDown={(e) => onKeyDown(e, arc)}

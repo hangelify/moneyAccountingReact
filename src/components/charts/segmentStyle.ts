@@ -15,41 +15,62 @@ const chartColor = (colorIndex: number): string =>
 export const hatchId = (prefix: string, colorIndex: number): string =>
   `${prefix}-hatch-${colorIndex}`;
 
+interface Paint {
+  color: string; // a CSS variable reference, without `hsl()`
+  opacity: number;
+  outline?: string;
+}
+
+// A pale fill does not reach 3:1 against the card by itself: the full-strength
+// outline does (HAN-112).
+function paint({ colorIndex, tint, muted, uncategorized }: SegmentLook): Paint {
+  const grey = 'var(--muted-foreground)';
+  if (muted) return { color: grey, opacity: 0.35, outline: grey };
+  if (uncategorized) {
+    return { color: 'var(--muted)', opacity: 1, outline: grey };
+  }
+  const color = chartColor(colorIndex);
+  if (tint === 0) return { color, opacity: 1 };
+  return {
+    color,
+    opacity: Math.max(0.45, 0.85 - (tint - 1) * 0.1),
+    outline: color,
+  };
+}
+
+const isHatched = ({ noSub, muted, uncategorized }: SegmentLook): boolean =>
+  noSub && !muted && !uncategorized;
+
 /**
- * Fill for a sunburst arc or its legend swatch. A no-sub-category arc needs
- * `hatchPrefix`, the prefix its chart's hatch patterns were drawn with.
+ * Fill and outline for a sunburst arc; no `stroke` means no outline. A
+ * no-sub-category arc needs `hatchPrefix`, the prefix its chart's hatch
+ * patterns were drawn with.
  */
 export function segmentStyle(
-  { colorIndex, tint, muted, uncategorized, noSub }: SegmentLook,
+  look: SegmentLook,
   hatchPrefix?: string
 ): CSSProperties {
-  if (muted) {
-    return { fill: 'hsl(var(--muted-foreground))', fillOpacity: 0.35 };
+  const { color, opacity, outline } = paint(look);
+  const stroke = outline === undefined ? {} : { stroke: `hsl(${outline})` };
+  if (isHatched(look) && hatchPrefix !== undefined) {
+    return {
+      fill: `url(#${hatchId(hatchPrefix, look.colorIndex)})`,
+      ...stroke,
+    };
   }
-  if (uncategorized) {
-    return { fill: 'hsl(var(--muted))', stroke: 'hsl(var(--border))' };
-  }
-  if (noSub && hatchPrefix !== undefined) {
-    return { fill: `url(#${hatchId(hatchPrefix, colorIndex)})` };
-  }
-  return {
-    fill: `hsl(${chartColor(colorIndex)})`,
-    fillOpacity: tint === 0 ? 1 : Math.max(0.45, 0.85 - (tint - 1) * 0.1),
-  };
+  return { fill: `hsl(${color})`, fillOpacity: opacity, ...stroke };
 }
 
 /** The same look as a CSS background, for HTML swatches. */
 export function swatchStyle(look: SegmentLook): CSSProperties {
-  if (look.noSub && !look.muted) {
-    const c = chartColor(look.colorIndex);
+  const { color, opacity, outline } = paint(look);
+  const border =
+    outline === undefined ? {} : { border: `1px solid hsl(${outline})` };
+  if (isHatched(look)) {
     return {
-      backgroundImage: `repeating-linear-gradient(45deg, hsl(${c}) 0 2px, hsl(${c} / 0.3) 2px 4px)`,
+      backgroundImage: `repeating-linear-gradient(45deg, hsl(${color}) 0 2px, hsl(${color} / 0.3) 2px 4px)`,
+      ...border,
     };
   }
-  const s = segmentStyle(look);
-  return {
-    backgroundColor: s.fill,
-    opacity: s.fillOpacity,
-    border: s.stroke ? `1px solid ${s.stroke}` : undefined,
-  };
+  return { backgroundColor: `hsl(${color} / ${String(opacity)})`, ...border };
 }
