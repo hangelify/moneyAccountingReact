@@ -17,12 +17,14 @@ function Harness({
   variant,
   onChange,
   idPrefix,
+  fullWidth,
 }: {
   initial?: V;
   disabled?: V[];
   variant?: SegmentedVariant;
   onChange?: (v: V) => void;
   idPrefix?: string;
+  fullWidth?: boolean;
 }): ReactElement {
   const [value, setValue] = useState<V>(initial);
   return (
@@ -30,6 +32,7 @@ function Harness({
       aria-label="Views"
       variant={variant}
       idPrefix={idPrefix}
+      fullWidth={fullWidth}
       value={value}
       onValueChange={(v) => {
         onChange?.(v);
@@ -141,6 +144,18 @@ describe('SegmentedTabs', () => {
     expect(tab('A')).toHaveClass('text-foreground');
     expect(tab('A')).not.toHaveClass('text-muted-foreground');
     expect(tab('B')).not.toHaveClass('bg-background');
+  });
+
+  it('fullWidth: equal columns and compact tabs', () => {
+    render(<Harness fullWidth />);
+    const list = screen.getByRole('tablist');
+    expect(list).toHaveClass('grid', 'w-full', 'auto-cols-fr', 'bg-muted');
+    expect(list).not.toHaveClass('inline-flex');
+    expect(list).not.toHaveClass('w-fit');
+    expect(tab('A')).toHaveClass('text-[11px]', 'py-1.5', 'px-0');
+    expect(tab('A')).not.toHaveClass('px-3');
+    expect(tab('A')).toHaveClass('bg-background', 'text-foreground');
+    expect(tab('B')).toHaveClass('hover:text-foreground');
   });
 
   it('underline variant classes', () => {

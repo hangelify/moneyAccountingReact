@@ -3,8 +3,10 @@ import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { DateRangePicker } from '@/components/common/DateRangePicker';
 import { PeriodStepper } from '@/components/common/PeriodStepper';
+import { SegmentedTabs } from '@/components/ui/segmented-tabs';
 import { SPENDING_PERIODS } from '@/const/dashboard';
 import { addDays } from '@/lib/isoDate';
+import { useMediaQuery } from '@/lib/useMediaQuery';
 import { cn } from '@/lib/utils';
 import type {
   SpendingBreakdownParams,
@@ -34,6 +36,8 @@ export function PeriodPicker({
   onChange,
 }: PeriodPickerProps): ReactElement {
   const { t } = useTranslation('dashboard');
+  // Desktop: separate buttons. Phone: one segmented row that fits all six.
+  const isDesktop = useMediaQuery('(min-width: 768px)');
 
   const pick = (period: SpendingPeriod): void => {
     if (period === params.period) return;
@@ -50,30 +54,40 @@ export function PeriodPicker({
       {/* One toolbar on desktop: range type on the left, range value on the
           right. On mobile it wraps into two rows. */}
       <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-        {/* Mobile: a segmented control that fits all six options. Desktop:
-            separate outline buttons. */}
-        <div className="grid grid-cols-6 rounded-lg bg-muted p-1 md:flex md:gap-2 md:bg-transparent md:p-0">
-          {SPENDING_PERIODS.map((p) => {
-            const selected = p === params.period;
-            return (
-              <button
-                key={p}
-                type="button"
-                aria-pressed={selected}
-                className={cn(
-                  'inline-flex items-center justify-center whitespace-nowrap rounded-md py-1.5 text-[11px] font-medium min-[360px]:text-xs transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring',
-                  'md:h-8 md:border md:px-3 md:py-0 md:text-sm md:shadow-sm',
-                  selected
-                    ? 'bg-background text-foreground shadow-sm md:border-primary md:bg-primary md:text-primary-foreground'
-                    : 'text-muted-foreground hover:text-foreground md:border-input md:bg-background md:text-foreground md:hover:bg-accent'
-                )}
-                onClick={() => pick(p)}
-              >
-                {t(`period.${p}`)}
-              </button>
-            );
-          })}
-        </div>
+        {isDesktop ? (
+          <div className="flex gap-2">
+            {SPENDING_PERIODS.map((p) => {
+              const selected = p === params.period;
+              return (
+                <button
+                  key={p}
+                  type="button"
+                  aria-pressed={selected}
+                  className={cn(
+                    'inline-flex h-8 items-center justify-center whitespace-nowrap rounded-md border px-3 text-sm font-medium shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring',
+                    selected
+                      ? 'border-primary bg-primary text-primary-foreground'
+                      : 'border-input bg-background text-foreground hover:bg-accent'
+                  )}
+                  onClick={() => pick(p)}
+                >
+                  {t(`period.${p}`)}
+                </button>
+              );
+            })}
+          </div>
+        ) : (
+          <SegmentedTabs
+            fullWidth
+            aria-label={t('periodType')}
+            items={SPENDING_PERIODS.map((p) => ({
+              value: p,
+              label: t(`period.${p}`),
+            }))}
+            value={params.period}
+            onValueChange={pick}
+          />
+        )}
 
         <PeriodStepper
           label={label}

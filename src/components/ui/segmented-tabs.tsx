@@ -11,6 +11,10 @@ const listVariants = cva('', {
       pill: 'inline-flex w-fit gap-1 rounded-lg bg-muted p-1',
       underline: 'flex gap-1 border-b',
     },
+    fullWidth: {
+      true: 'grid w-full auto-cols-fr grid-flow-col gap-0',
+      false: '',
+    },
   },
 });
 
@@ -23,12 +27,22 @@ const itemVariants = cva(
         underline: '-mb-px border-b-2 px-3 py-2',
       },
       active: { true: '', false: '' },
+      fullWidth: {
+        true: 'whitespace-nowrap px-0 py-1.5 text-[11px] min-[360px]:text-xs',
+        false: '',
+      },
     },
     compoundVariants: [
       {
         variant: 'pill',
         active: true,
         className: 'bg-background text-foreground shadow-sm',
+      },
+      {
+        variant: 'pill',
+        active: false,
+        fullWidth: true,
+        className: 'hover:text-foreground',
       },
       {
         variant: 'underline',
@@ -60,6 +74,8 @@ export interface SegmentedTabsProps<V extends string> {
   // With it, tab ids are `${idPrefix}-tab-${value}` and every tab controls
   // `${idPrefix}-panel`, which the caller renders.
   idPrefix?: string | undefined;
+  // Equal columns over the whole width, compact text: many tabs on a phone.
+  fullWidth?: boolean | undefined;
   className?: string;
 }
 
@@ -72,6 +88,7 @@ export function SegmentedTabs<V extends string>({
   variant = 'pill',
   'aria-label': ariaLabel,
   idPrefix,
+  fullWidth = false,
   className,
 }: SegmentedTabsProps<V>): React.ReactElement {
   const refs = React.useRef<(HTMLButtonElement | null)[]>([]);
@@ -104,7 +121,7 @@ export function SegmentedTabs<V extends string>({
     <div
       role="tablist"
       aria-label={ariaLabel}
-      className={cn(listVariants({ variant }), className)}
+      className={cn(listVariants({ variant, fullWidth }), className)}
       onKeyDown={onKeyDown}
     >
       {items.map((item, i) => (
@@ -120,7 +137,9 @@ export function SegmentedTabs<V extends string>({
           aria-controls={idPrefix ? `${idPrefix}-panel` : undefined}
           tabIndex={i === stop ? 0 : -1}
           disabled={item.disabled}
-          className={cn(itemVariants({ variant, active: i === selected }))}
+          className={cn(
+            itemVariants({ variant, fullWidth, active: i === selected })
+          )}
           onClick={() => onValueChange(item.value)}
         >
           {item.label}
