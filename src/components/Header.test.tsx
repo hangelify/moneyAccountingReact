@@ -116,6 +116,29 @@ describe('Header new bill actions', () => {
     await userEvent.click(screen.getByRole('button', { name: 'New Bill' }));
     expect(modal.last?.initialTab).toBeUndefined();
   });
+
+  it.each([
+    ['the same user', 'New Bill', 'u1'],
+    ['another user', 'New Bill', 'u2'],
+    ['the same user', 'Quick entry', 'u1'],
+    ['another user', 'Quick entry', 'u2'],
+  ])(
+    'stays closed when %s signs in after a sign-out (%s)',
+    async (_name, action, next) => {
+      auth.isAuthenticated = true;
+      auth.userId = 'u1';
+      const rerender = renderHeader();
+      await userEvent.click(screen.getByRole('button', { name: action }));
+      expect(modal.last?.open).toBe(true);
+      auth.isAuthenticated = false;
+      rerender();
+      modal.last = null;
+      auth.isAuthenticated = true;
+      auth.userId = next;
+      rerender();
+      expect(modal.last).toMatchObject({ open: false });
+    }
+  );
 });
 
 describe('Header import from bank', () => {
