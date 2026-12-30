@@ -7,7 +7,11 @@ import {
   waitFor,
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import {
+  onlineManager,
+  QueryClient,
+  QueryClientProvider,
+} from '@tanstack/react-query';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import MockAdapter from 'axios-mock-adapter';
 import type { ReactElement } from 'react';
@@ -117,6 +121,7 @@ describe('BankImportDialog', () => {
   });
   afterEach(() => {
     vi.useRealTimers();
+    onlineManager.setOnline(true);
     mock.restore();
   });
 
@@ -260,6 +265,48 @@ describe('BankImportDialog', () => {
         expect((await screen.findByRole('alert')).textContent).toBe(CONNECTION);
       }
     );
+
+    it('without a network it fails at once instead of waiting for one', async () => {
+      onlineManager.setOnline(false);
+      mock.onPost(UPLOAD_1).networkError();
+      renderDialog();
+      choose();
+      expect(await screen.findByText(CONNECTION)).toBeInTheDocument();
+      expect(mock.history.post).toHaveLength(1);
+      expect(area()).toHaveAttribute('aria-disabled', 'false');
+    });
+
+    it('of one budget are not shown in another', async () => {
+      const answer = heldReply(mock);
+      const { update } = renderDialog();
+      choose();
+      await waitFor(() => expect(mock.history.post).toHaveLength(1));
+      update({ value: second });
+      answer([
+        409,
+        {
+          reason: 'file_already_imported',
+          import_id: 'i9',
+          status: 'pending',
+        },
+      ]);
+      await screen.findByRole('button', { name: DROP });
+      expect(screen.queryByRole('alert')).toBeNull();
+      expect(screen.queryByRole('link')).toBeNull();
+    });
+
+    it('a countdown started in one budget holds in another', async () => {
+      const answer = heldReply(mock);
+      const { update } = renderDialog();
+      choose();
+      await waitFor(() => expect(mock.history.post).toHaveLength(1));
+      update({ value: second });
+      answer([503, { reason: 'busy' }]);
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+        'Another statement is being read.'
+      );
+      expect(area()).toHaveAttribute('aria-disabled', 'true');
+    });
 
     it('a lost budget is left to the common message', async () => {
       const answer = heldReply(mock);

@@ -8,10 +8,13 @@ import {
 import { useCountdown } from '@/hooks/useCountdown';
 import { validateStatementFile } from '@/lib/statementValidation';
 
-export type StatementProblem =
+type ProblemReason =
   | Exclude<StatementUploadFailure, { kind: 'cancelled' | 'forbidden' }>
   // too_large is shared by the check before sending and the server's answer.
   | { kind: 'unsupported_format' | 'empty_file' };
+
+/** Why there is no import, and the budget the file was meant for. */
+export type StatementProblem = ProblemReason & { hid: string };
 
 interface UploadVars {
   hid: string;
@@ -27,14 +30,16 @@ interface StatementUpload {
   /** Forgets the problem, but not a countdown. */
   reset: () => void;
   isUploading: boolean;
+  /** Of the active budget; a countdown holds in every budget. */
   problem: StatementProblem | null;
   secondsLeft: number;
 }
 
-const isCountdown = (problem: StatementProblem | null): boolean =>
-  problem?.kind === 'busy' || problem?.kind === 'rate_limited';
+const isCountdown = ({ kind }: StatementProblem): boolean =>
+  kind === 'busy' || kind === 'rate_limited';
 
 export function useStatementUpload(
+  activeHid: string | null,
   onUploaded: (id: string, hid: string) => void
 ): StatementUpload {
   const { secondsLeft, start } = useCountdown();
@@ -46,26 +51,33 @@ export function useStatementUpload(
 
   // A 403 is explained by the central handler in HouseholdContext.
   const mutation = useMutation({
+    // By default a request without a network waits for one, then goes out by
+    // itself: the user must see the lost connection instead.
+    networkMode: 'always',
     mutationFn: ({ hid, file, controller }: UploadVars) =>
       bankImportsApi.upload(hid, file, { signal: controller.signal }),
     onSuccess: ({ id }, { hid, controller }) => {
       if (!controller.signal.aborted) onUploaded(id, hid);
     },
-    onError: (err, { controller }) => {
+    onError: (err, { hid, controller }) => {
       if (controller.signal.aborted) return;
       const failure = toStatementUploadFailure(err);
       if (failure.kind === 'cancelled' || failure.kind === 'forbidden') return;
       if (failure.kind === 'busy' || failure.kind === 'rate_limited') {
         start(failure.retryAfterSec);
       }
-      setProblem(failure);
+      setProblem({ ...failure, hid });
     },
   });
+
+  const isShown =
+    problem !== null &&
+    (isCountdown(problem) ? secondsLeft > 0 : problem.hid === activeHid);
 
   return {
     upload: (hid, file) => {
       const kind = validateStatementFile(file);
-      setProblem(kind && { kind });
+      setProblem(kind && { kind, hid });
       if (kind !== null) return;
       const controller = new AbortController();
       current.current = controller;
@@ -76,9 +88,10 @@ export function useStatementUpload(
       // At once, even if the request is waiting for a token refresh.
       mutation.reset();
     },
-    reset: () => setProblem((prev) => (isCountdown(prev) ? prev : null)),
+    reset: () =>
+      setProblem((prev) => (prev && isCountdown(prev) ? prev : null)),
     isUploading: mutation.isPending,
-    problem: isCountdown(problem) && secondsLeft <= 0 ? null : problem,
+    problem: isShown ? problem : null,
     secondsLeft,
   };
 }

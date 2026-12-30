@@ -34,7 +34,7 @@ export function BankImportDialog({
   const navigate = useNavigate();
   const hid = useActiveHouseholdId();
   const { upload, cancel, reset, isUploading, problem, secondsLeft } =
-    useStatementUpload((id, sentHid) => {
+    useStatementUpload(hid, (id, sentHid) => {
       onOpenChange(false);
       void navigate(bankImportPath(id, sentHid));
     });
@@ -96,7 +96,6 @@ export function BankImportDialog({
           <StatementUploadProblem
             problem={problem}
             secondsLeft={secondsLeft}
-            hid={hid}
             onOpenImport={() => onOpenChange(false)}
           />
         )}

@@ -8,15 +8,12 @@ import type { StatementProblem } from './useStatementUpload';
 interface StatementUploadProblemProps {
   problem: StatementProblem;
   secondsLeft: number;
-  /** The budget the statement was sent to. */
-  hid: string | null;
   onOpenImport: () => void;
 }
 
 export function StatementUploadProblem({
   problem,
   secondsLeft,
-  hid,
   onOpenImport,
 }: StatementUploadProblemProps): ReactElement {
   const { t } = useTranslation('bankImports');
@@ -29,9 +26,9 @@ export function StatementUploadProblem({
     // Only additions: a countdown must not be read out every second.
     <Alert variant="destructive" role="alert" aria-relevant="additions">
       <p>{text}</p>
-      {problem.kind === 'already_imported' && hid !== null && (
+      {problem.kind === 'already_imported' && (
         <Link
-          to={bankImportPath(problem.importId, hid)}
+          to={bankImportPath(problem.importId, problem.hid)}
           onClick={onOpenImport}
           className="font-medium underline underline-offset-4"
         >
