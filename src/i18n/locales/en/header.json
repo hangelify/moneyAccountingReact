@@ -6,7 +6,8 @@
     "newBill": "New Bill",
     "bills": "Bills",
     "confirmedBills": "Confirmed bills",
-    "quickEntry": "Quick entry"
+    "quickEntry": "Quick entry",
+    "bankImport": "Import from bank"
   },
   "menu": {
     "openMenu": "Open menu",

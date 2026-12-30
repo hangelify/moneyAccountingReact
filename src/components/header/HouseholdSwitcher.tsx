@@ -53,7 +53,7 @@ export function HouseholdSwitcher(): ReactElement | null {
           aria-label={t('switcher.label', { name: activeHousehold.name })}
         >
           <Wallet className="h-4 w-4" />
-          <span className="hidden max-w-[10rem] truncate text-sm font-medium md:inline">
+          <span className="hidden max-w-[7rem] truncate text-sm font-medium md:inline">
             {activeHousehold.name}
           </span>
           <ChevronDown className="hidden h-4 w-4 md:block" />

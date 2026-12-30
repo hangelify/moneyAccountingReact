@@ -16,6 +16,8 @@ import { cn } from '@/lib/utils';
 interface MobileNavProps {
   onOpenNewBill: () => void;
   onOpenQuickEntry: () => void;
+  /** Without it there is no import button. */
+  onOpenBankImport?: (() => void) | undefined;
 }
 
 const linkClass = ({ isActive }: { isActive: boolean }): string =>
@@ -26,9 +28,28 @@ const linkClass = ({ isActive }: { isActive: boolean }): string =>
       : 'text-muted-foreground hover:bg-accent hover:text-foreground'
   );
 
+function OutlineItem({
+  label,
+  onClick,
+}: {
+  label: string;
+  onClick: () => void;
+}): ReactElement {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="rounded-md border px-3 py-2 text-left text-base font-medium"
+    >
+      {label}
+    </button>
+  );
+}
+
 export function MobileNav({
   onOpenNewBill,
   onOpenQuickEntry,
+  onOpenBankImport,
 }: MobileNavProps): ReactElement {
   const { t } = useTranslation('header');
   const { t: tHouseholds } = useTranslation('households');
@@ -37,13 +58,9 @@ export function MobileNav({
 
   const close = (): void => setOpen(false);
 
-  const handleNewBill = (): void => {
-    setOpen(false);
-    onOpenNewBill();
-  };
-  const handleQuickEntry = (): void => {
-    setOpen(false);
-    onOpenQuickEntry();
+  const closeAnd = (action: () => void) => (): void => {
+    close();
+    action();
   };
 
   return (
@@ -52,7 +69,7 @@ export function MobileNav({
         <Button
           variant="ghost"
           size="icon"
-          className="md:hidden"
+          className="xl:hidden"
           aria-label={t('menu.openMenu')}
         >
           <Menu className="h-5 w-5" />
@@ -86,18 +103,21 @@ export function MobileNav({
           </NavLink>
           <button
             type="button"
-            onClick={handleNewBill}
+            onClick={closeAnd(onOpenNewBill)}
             className="mt-2 rounded-md bg-primary px-3 py-2 text-left text-base font-medium text-primary-foreground"
           >
             {t('nav.newBill')}
           </button>
-          <button
-            type="button"
-            onClick={handleQuickEntry}
-            className="rounded-md border px-3 py-2 text-left text-base font-medium"
-          >
-            {t('nav.quickEntry')}
-          </button>
+          <OutlineItem
+            label={t('nav.quickEntry')}
+            onClick={closeAnd(onOpenQuickEntry)}
+          />
+          {onOpenBankImport && (
+            <OutlineItem
+              label={t('nav.bankImport')}
+              onClick={closeAnd(onOpenBankImport)}
+            />
+          )}
         </nav>
       </SheetContent>
     </Sheet>
