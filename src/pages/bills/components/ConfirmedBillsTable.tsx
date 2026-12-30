@@ -104,7 +104,7 @@ export function ConfirmedBillsTable({
             className={cn(
               'cursor-pointer outline-none focus-visible:bg-accent hover:bg-accent/40',
               // Shown only with "Show duplicates"; not counted in totals.
-              b.status === 'duplicate' && 'opacity-60',
+              b.status === 'duplicate' && 'text-muted-foreground',
               selection?.isSelected(b.id) && 'bg-accent/60'
             )}
           >

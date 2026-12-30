@@ -54,7 +54,7 @@ export function BillCard({
       asChild
       className={cn(
         'flex w-full flex-col gap-3 text-left shadow-sm outline-none transition-colors hover:bg-accent/40 focus-visible:ring-2 focus-visible:ring-ring',
-        isDuplicate && 'opacity-60',
+        isDuplicate && 'text-muted-foreground',
         checked && 'ring-2 ring-primary',
         selection && !selectable && 'cursor-default hover:bg-card'
       )}

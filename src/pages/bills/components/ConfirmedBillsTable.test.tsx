@@ -69,7 +69,7 @@ describe('ConfirmedBillsTable', () => {
 });
 
 describe('ConfirmedBillsTable duplicate', () => {
-  it('dims a duplicate row and shows a badge', () => {
+  it('greys out a duplicate row and shows a badge', () => {
     const [first, second] = fixtures as [BillResponseDto, BillResponseDto];
     render(
       <ConfirmedBillsTable
@@ -81,9 +81,28 @@ describe('ConfirmedBillsTable duplicate', () => {
       />
     );
     const rows = screen.getAllByRole('button');
-    expect(rows[0]).toHaveClass('opacity-60');
-    expect(rows[1]).not.toHaveClass('opacity-60');
+    expect(rows[0]).toHaveClass('text-muted-foreground');
+    expect(rows[0]).not.toHaveClass('opacity-60');
+    expect(rows[1]).not.toHaveClass('text-muted-foreground');
     expect(screen.getAllByText('Duplicate')).toHaveLength(1);
+  });
+
+  it('greys out a duplicate while bills are being picked', () => {
+    const [first] = fixtures as [BillResponseDto];
+    render(
+      <ConfirmedBillsTable
+        bills={[{ ...first, status: 'duplicate', duplicate_of_id: 'b2' }]}
+        onRowClick={vi.fn()}
+        selection={{
+          isSelectable: () => false,
+          isSelected: () => false,
+          toggle: vi.fn(),
+        }}
+      />
+    );
+    expect(screen.getByText('Duplicate').closest('tr')).toHaveClass(
+      'text-muted-foreground'
+    );
   });
 });
 

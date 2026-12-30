@@ -142,22 +142,32 @@ describe('BillCard', () => {
 });
 
 describe('BillCard duplicate', () => {
-  it('dims a duplicate and shows a badge', () => {
+  it('greys out a duplicate and shows a badge', () => {
     render(
       <BillCard
-        bill={{ ...bill, status: 'duplicate', duplicate_of_id: 'b0' }}
+        bill={{
+          ...bill,
+          status: 'duplicate',
+          duplicate_of_id: 'b0',
+          amount_mismatch: true,
+        }}
         onClick={vi.fn()}
       />
     );
-    expect(screen.getByRole('button')).toHaveClass('opacity-60');
-    expect(screen.getByText('Duplicate')).toBeInTheDocument();
+    const card = screen.getByRole('button');
+    expect(card).toHaveClass('text-muted-foreground');
+    expect(card).not.toHaveClass('opacity-60');
+    expect(screen.getByText('Duplicate')).toHaveClass(
+      'text-secondary-foreground'
+    );
+    expect(screen.getByText(/don't add up/i)).toHaveClass('text-warning');
   });
 
   it('leaves a confirmed bill as is', () => {
     render(
       <BillCard bill={{ ...bill, status: 'confirmed' }} onClick={vi.fn()} />
     );
-    expect(screen.getByRole('button')).not.toHaveClass('opacity-60');
+    expect(screen.getByRole('button')).not.toHaveClass('text-muted-foreground');
     expect(screen.queryByText('Duplicate')).toBeNull();
   });
 });
