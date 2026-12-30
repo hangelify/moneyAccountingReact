@@ -12,10 +12,10 @@
 
 ## Global Constraints
 
-- **Waiting for the owner** (spec, «Открытые вопросы»): the header widths (Task 5, steps marked Q1) and closing the dialog while reading (Task 4, steps marked Q2). Get the answers before starting those tasks.
 - PDF only: MIME `application/pdf` **or** a name ending in `.pdf` in any case; not empty; at most `5 * 1024 * 1024` bytes. `accept="application/pdf,.pdf"`.
 - Never show the server's `message`; all texts come from `src/i18n/locales/en/bankImports.json`. The word "household" never appears in a text.
 - `NewBillModal.tsx` must not grow. No new `eslint-disable`, no `as unknown as`, no edits to lint, jscpd or knip configs and baselines. Functions up to 80 lines, `.tsx` up to 250.
+- The row of links shows from 1280 px (`xl`), the menu button below it.
 - `docs/` is gitignored but tracked: add new files there with `git add -f`.
 - Run locally only `npm run type-check`, `npx eslint --max-warnings 0 <changed files>` and `npx vitest run <paths>`. `npm run verify`, the whole suite and the build run on GitHub CI.
 - Commits: `enh(bank-import): … (HAN-43)`, configured git identity, no trailers.
@@ -222,7 +222,7 @@ Texts:
   - other problems disappear after close and reopen, after a budget change and when the next upload starts.
   - `fireEvent.drop` on the dialog title returns `false`.
   - unmounting while reading: the request's `signal` is aborted and a late 201 does not navigate.
-  - **Q2:** while reading, Escape and an outside click do not close the dialog and there is no close button; `Cancel` aborts, the area is enabled, no `alert`, a late 201 does not navigate.
+  - while reading, Escape and an outside click do not close the dialog and there is no close button; `Cancel` aborts, the area is enabled, no `alert`, a late 201 does not navigate.
 - [ ] **Step 2: Run** `npx vitest run src/components/bankImports` — FAIL.
 - [ ] **Step 3: Extract `HouseholdPicker`** from `NewBillModal.tsx` (the three blocks after `DialogHeader`), pass `t('bills:newBillModal.noHousehold')` as `emptyText`. Run `npx vitest run src/components/bills` — PASS.
 - [ ] **Step 4: Implement the hook and the dialog.**
@@ -230,14 +230,14 @@ Texts:
   - `reset()` keeps `busy` and `rate_limited`; those are shown only while `secondsLeft > 0`.
   - While reading, the same `FileDropArea` stays mounted, disabled, with a spinner icon and the `reading` title; announce it with `role="status"`.
   - `DialogContent` prevents the default of `dragover` and `drop`.
-  - **Q2:** `hideCloseButton`, `onEscapeKeyDown` and `onInteractOutside` as in `NewBillModal`; `Cancel` is `common:actions.cancel`.
+  - While reading: `hideCloseButton`, `onEscapeKeyDown` and `onInteractOutside` as in `NewBillModal`; the `Cancel` button is `common:actions.cancel`.
 - [ ] **Step 5: Run** `npx vitest run src/components/bankImports src/components/bills` — PASS; type-check and ESLint on the changed files — clean.
 - [ ] **Step 6: Commit** `enh(bank-import): statement upload dialog (HAN-43)`.
 
 ### Task 5: Header and mobile menu
 
 **Files:**
-- Modify: `src/components/Header.tsx`, `src/components/header/DesktopNav.tsx`, `MobileNav.tsx`, `src/i18n/locales/en/header.json` (`nav.bankImport`: `"Import from bank"`); **Q1:** `HouseholdSwitcher.tsx`, `UserMenu.tsx`
+- Modify: `src/components/Header.tsx`, `src/components/header/DesktopNav.tsx`, `MobileNav.tsx`, `src/i18n/locales/en/header.json` (`nav.bankImport`: `"Import from bank"`); `HouseholdSwitcher.tsx`, `UserMenu.tsx`
 - Test: `src/components/Header.test.tsx`, `src/components/header/MobileNav.test.tsx`
 
 **Interfaces:**
@@ -247,7 +247,7 @@ Texts:
 - [ ] **Step 1: Write failing tests.** `Header.test.tsx` (mock `BankImportDialog` like `NewBillModal`, and the flag with a getter): on → `Import from bank` opens the dialog; off → no button and the dialog is not rendered; signed out → neither. `MobileNav.test.tsx`: the item closes the menu and calls `onOpenBankImport`; without the prop there is no item.
 - [ ] **Step 2: Run** `npx vitest run src/components/Header.test.tsx src/components/header` — FAIL.
 - [ ] **Step 3: Implement.** Order in the row: Quick entry, Import from bank (both `outline`, `sm`), New Bill. In the mobile menu: New Bill, Quick entry, Import from bank. Only `Header.tsx` reads the flag.
-- [ ] **Step 4 (Q1): Fit the header.** `DesktopNav` `md:flex` → `xl:flex` and `gap-6` → `gap-4`; the `MobileNav` trigger `md:hidden` → `xl:hidden`; the budget and user names `max-w-[10rem]` → `max-w-[7rem]`. The `md` switches of the right side stay.
+- [ ] **Step 4: Fit the header.** This ships to all users at once. `DesktopNav` `md:flex` → `xl:flex` and `gap-6` → `gap-4`; the `MobileNav` trigger `md:hidden` → `xl:hidden`; the budget and user names `max-w-[10rem]` → `max-w-[7rem]`. The `md` switches of the right side stay.
 - [ ] **Step 5: Run** the same tests — PASS.
 - [ ] **Step 6: Look at it.** `npm run dev`, signed in, at 768, 1024, 1279, 1280 and 1440 px, with a short and a long budget and user name, and with the upload bell visible: one line, no wrapped link, no horizontal scroll. At 1280 px keep a vertical scrollbar on the page.
 - [ ] **Step 7: Commit** `enh(bank-import): open the import from the header and the menu (HAN-43)`.
@@ -256,4 +256,4 @@ Texts:
 
 - [ ] **Step 1:** `npm run type-check`; `npx eslint --max-warnings 0` on every file changed since `origin/dev`; `npx vitest run src/components/bankImports src/components/bills src/components/common/FileDropArea.test.tsx src/components/header src/components/Header.test.tsx src/pages/bankImports src/pages/bills/BillDetailRoute.test.tsx src/api/bankImports.test.ts src/api/statementUploadError.test.ts src/lib/statementValidation.test.ts src/i18n src/App.test.tsx src/App.bankImport.test.tsx` — all green.
 - [ ] **Step 2:** Try it against the local server: a maib PDF opens its page; the same file again shows the link; a password-protected PDF shows the shared text.
-- [ ] **Step 3:** Push `enh/han-43-statement-upload`, open a PR into `dev` with `Fixes HAN-43`. List in it the owner's manual check: choosing a PDF from Files on a real iPhone and Android phone. The full verify, the whole suite and the build must be green on CI.
+- [ ] **Step 3:** Push `enh/han-43-statement-upload`, open a PR into `dev` with `Fixes HAN-43`. Say in it that the header change is visible to everyone, and list the owner's manual check: choosing a PDF from Files on a real iPhone and Android phone. The full verify, the whole suite and the build must be green on CI.
