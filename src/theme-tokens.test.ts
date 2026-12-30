@@ -1,3 +1,5 @@
+import loadConfig from 'tailwindcss/loadConfig';
+import resolveConfig from 'tailwindcss/resolveConfig';
 import { describe, expect, it } from 'vitest';
 import css from './index.css?raw';
 
@@ -90,7 +92,7 @@ describe.each(['root', 'dark'] as const)('%s theme tokens', (theme) => {
     expect(contrast(text, surface)).toBeGreaterThanOrEqual(AA);
   });
 
-  // Badge and Alert: `text-destructive` itself is below AA there (HAN-112)
+  // Plain text on the red tint, by design (HAN-110)
   it('foreground is AA on the destructive /10 surface', () => {
     const surface = blend(
       token(theme, 'destructive'),
@@ -112,4 +114,80 @@ describe.each(['root', 'dark'] as const)('%s theme tokens', (theme) => {
 // The /dev/ui showcase renders a light column inside a dark page.
 it('lets a .light wrapper force the light tokens inside a dark page', () => {
   expect(css).toContain(':root,\n  .light {');
+});
+
+describe.each(['root', 'dark'] as const)(
+  '%s theme: destructive, muted and chart colours',
+  (theme) => {
+    const over = (fg: string, bg: string, alpha: number): Rgb =>
+      blend(token(theme, fg), token(theme, bg), alpha);
+
+    it.each(['background', 'card', 'popover', 'muted', 'accent'])(
+      'destructive-text and muted-foreground are AA on %s',
+      (surface) => {
+        for (const text of ['destructive-text', 'muted-foreground']) {
+          expect(
+            contrast(token(theme, text), token(theme, surface))
+          ).toBeGreaterThanOrEqual(AA);
+        }
+      }
+    );
+
+    it('destructive-text is AA on the destructive /10 surface', () => {
+      expect(
+        contrast(
+          token(theme, 'destructive-text'),
+          over('destructive', 'background', 0.1)
+        )
+      ).toBeGreaterThanOrEqual(AA);
+    });
+
+    // Button, its hover at /90, and ToastDescription at `opacity-90`
+    it('destructive-foreground is AA on the solid color', () => {
+      const text = token(theme, 'destructive-foreground');
+      const solid = token(theme, 'destructive');
+      expect(contrast(text, solid)).toBeGreaterThanOrEqual(AA);
+      expect(
+        contrast(text, over('destructive', 'background', 0.9))
+      ).toBeGreaterThanOrEqual(AA);
+      expect(contrast(blend(text, solid, 0.9), solid)).toBeGreaterThanOrEqual(
+        AA
+      );
+    });
+
+    // Non-text contrast: categories are filled with these, sub-categories
+    // outlined; their pale fills may stay below 3:1
+    it.each([1, 2, 3, 4, 5, 6, 7, 8])(
+      'chart-%i is 3:1 on card and page',
+      (n) => {
+        for (const surface of ['card', 'background']) {
+          expect(
+            contrast(token(theme, `chart-${String(n)}`), token(theme, surface))
+          ).toBeGreaterThanOrEqual(3);
+        }
+      }
+    );
+  }
+);
+
+it('text, border and ring take destructive-text, the fill keeps destructive', () => {
+  // Not new URL(relative, import.meta.url): Vite rewrites that to an asset URL.
+  const testFile = new URL(import.meta.url).pathname;
+  const { theme } = resolveConfig(
+    loadConfig(
+      testFile.replace('src/theme-tokens.test.ts', 'tailwind.config.js')
+    )
+  );
+  const text = 'hsl(var(--destructive-text))';
+  expect(theme.textColor).toHaveProperty('destructive.DEFAULT', text);
+  expect(theme.borderColor).toHaveProperty('destructive.DEFAULT', text);
+  expect(theme.ringColor).toHaveProperty('destructive.DEFAULT', text);
+  expect(theme.backgroundColor).toHaveProperty(
+    'destructive.DEFAULT',
+    'hsl(var(--destructive))'
+  );
+  expect(theme.textColor).toHaveProperty(
+    'destructive.foreground',
+    'hsl(var(--destructive-foreground))'
+  );
 });

@@ -5,7 +5,7 @@ import { cn } from '@/lib/utils';
 const FILL = {
   ok: 'bg-success',
   warning: 'bg-warning',
-  over: 'bg-destructive',
+  over: 'bg-destructive-text',
 } as const;
 
 interface LimitBarProps {

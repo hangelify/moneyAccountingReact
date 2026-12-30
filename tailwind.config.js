@@ -1,3 +1,11 @@
+// `text-`, `border-` and `ring-destructive` take the readable shade; `bg-destructive` stays the fill.
+const destructiveText = {
+  destructive: {
+    DEFAULT: 'hsl(var(--destructive-text))',
+    foreground: 'hsl(var(--destructive-foreground))',
+  },
+};
+
 /** @type {import('tailwindcss').Config} */
 export default {
   darkMode: ['class'],
@@ -44,6 +52,7 @@ export default {
         destructive: {
           DEFAULT: 'hsl(var(--destructive))',
           foreground: 'hsl(var(--destructive-foreground))',
+          text: 'hsl(var(--destructive-text))',
         },
         success: {
           DEFAULT: 'hsl(var(--success))',
@@ -74,6 +83,9 @@ export default {
           foreground: 'hsl(var(--card-foreground))',
         },
       },
+      textColor: destructiveText,
+      borderColor: destructiveText,
+      ringColor: destructiveText,
       borderRadius: {
         lg: 'var(--radius)',
         md: 'calc(var(--radius) - 2px)',

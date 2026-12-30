@@ -158,6 +158,24 @@ describe('SpendingSunburst', () => {
     expect(screen.getByRole('tooltip')).toHaveTextContent('archived');
   });
 
+  it('gives an outlined slice a wider stroke than a plain one', () => {
+    renderChart();
+    const other = screen.getByRole('button', { name: /^Uncategorized,/ });
+    const food = screen.getByRole('button', { name: /^Food,/ });
+    expect(other).toHaveAttribute('stroke-width', '0.012');
+    expect(other.style.stroke).toBe('hsl(var(--muted-foreground))');
+    expect(food).toHaveAttribute('stroke-width', '0.006');
+    expect(food.style.stroke).toBe('');
+  });
+
+  it('makes a highlighted outlined slice clearly wider', () => {
+    renderChart({ highlightedKey: 'dairy' });
+    const dairy = screen.getByRole('button', { name: /^Dairy,/ });
+    const bread = screen.getByRole('button', { name: /^Bread,/ });
+    expect(dairy).toHaveAttribute('stroke-width', '0.03');
+    expect(bread).toHaveAttribute('stroke-width', '0.012');
+  });
+
   describe('no sub-category slice', () => {
     const noSubArcs = (): HTMLElement[] =>
       screen.getAllByRole('button', { name: /^No sub-category,/ });
